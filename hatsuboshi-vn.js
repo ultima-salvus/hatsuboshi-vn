@@ -3,6 +3,7 @@
 //@api 3.0
 //@version 1.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
+//@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
 //@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2). 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b1 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
