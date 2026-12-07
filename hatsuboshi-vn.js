@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.2
+//@version 1.2.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2). 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b1 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2.1). 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b1 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.2";
+    const VERSION = "1.2.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.2";
+    const APP_LABEL = "하츠보시 VN 1.2.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -12999,7 +12999,53 @@ u[data-rt]::after {
 .hb-vn-fms-modal-wrap .hb-fms-detail-title{font-family:'Mbc1961GLM',sans-serif !important;font-weight:400 !important;}
 .hb-fms-close-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 11px;margin-left:6px;cursor:pointer;border:1px solid #dfd7ca;border-radius:999px;color:#5f6b7f;background:#fff;font:inherit;font-size:.66rem;font-weight:800;line-height:1;white-space:nowrap;flex-shrink:0;transition:border-color .15s ease,color .15s ease,background .15s ease;}
 .hb-fms-close-btn:hover{color:#232a3a;border-color:#ff7a1a;background:#fff8f0;}
-@media(max-width:720px){.hb-vn-fms-modal-wrap{width:94vw;aspect-ratio:1 / 1;max-height:90vh;}}
+@media(max-width:767px){
+#hb-vn-modal.is-fms,#hb-vn-modal:has(.hb-vn-fms-modal-wrap){padding:0;}
+.hb-vn-fms-modal-wrap{width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;}
+.hb-vn-fms-modal-wrap .hb-fms{width:100%;height:100%;border-radius:0;border:0;box-shadow:none;}
+.hb-vn-fms-modal-wrap .hb-fms-header{flex-shrink:0;height:auto;min-height:50px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;gap:8px;}
+.hb-vn-fms-modal-wrap .hb-fms-head-left{min-width:0;flex:1 1 auto;gap:9px;}
+.hb-vn-fms-modal-wrap .hb-fms-head-left>div{min-width:0;flex:1 1 auto;overflow:hidden;}
+.hb-vn-fms-modal-wrap .hb-fms-head-small{font-size:.44rem;letter-spacing:.10em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hb-vn-fms-modal-wrap .hb-fms-head-main{font-size:.82rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hb-vn-fms-modal-wrap .hb-fms-brand{gap:6px;flex-shrink:0;}
+.hb-vn-fms-modal-wrap .hb-fms-brand-text{display:none !important;}
+.hb-vn-fms-modal-wrap .hb-fms-close-btn{margin-left:0;height:28px;padding:0 10px;font-size:.64rem;}
+.hb-vn-fms-modal-wrap .hb-fms-list-screen{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(16px + env(safe-area-inset-bottom,0px));}
+.hb-vn-fms-modal-wrap .hb-fms-hero{flex-shrink:0;padding:18px 16px 16px;}
+.hb-vn-fms-modal-wrap .hb-fms-list-title{font-size:1.14rem;}
+.hb-vn-fms-modal-wrap .hb-fms-grid{flex:1 0 auto;grid-template-columns:1fr;gap:10px;padding:14px 14px 0;align-content:stretch;}
+.hb-vn-fms-modal-wrap .hb-fms-card{min-height:102px;padding:14px 15px 13px 18px;}
+.hb-vn-fms-modal-wrap .hb-fms-list-footer{flex-shrink:0;margin-top:14px;padding:0 15px;font-size:.50rem;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-screen{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-top{flex-shrink:0;height:auto;min-height:44px;padding:7px 14px;gap:8px;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-main{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;grid-template-columns:1fr;}
+.hb-vn-fms-modal-wrap .hb-fms-stage{order:-1;flex:1 0 clamp(240px,38dvh,380px);min-height:clamp(240px,38dvh,380px);padding:46px 16px 16px;border-left:0;border-bottom:1px solid var(--line);}
+.hb-vn-fms-modal-wrap .hb-fms-stage.is-free{flex:1 0 clamp(190px,30dvh,280px);min-height:clamp(190px,30dvh,280px);padding:24px 18px;}
+.hb-vn-fms-modal-wrap .hb-fms-stage-banner{max-width:min(260px,74vw);}
+.hb-vn-fms-modal-wrap .hb-fms-stage.is-free .hb-fms-stage-banner{max-width:min(310px,82vw);}
+.hb-vn-fms-modal-wrap .hb-fms-detail-copy{flex:0 0 auto;padding:18px 16px 20px;justify-content:flex-start;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-title{font-size:1.44rem;}
+.hb-vn-fms-modal-wrap .hb-fms-brief{margin-top:12px;padding:12px 13px;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-bottom{flex-shrink:0;min-height:62px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));gap:10px;flex-wrap:nowrap;}
+.hb-vn-fms-modal-wrap .hb-fms-episode-label,.hb-vn-fms-modal-wrap .hb-fms-episode-meta{display:none;}
+.hb-vn-fms-modal-wrap .hb-fms-episode-wrap{flex:1 1 auto;min-width:0;gap:6px;}
+.hb-vn-fms-modal-wrap .hb-fms-episode-list{gap:6px;}
+.hb-vn-fms-modal-wrap .hb-fms-episode-choice{width:36px;height:36px;font-size:.68rem;padding:2px 0 0 0;}
+.hb-vn-fms-modal-wrap .hb-fms-start{flex:0 0 auto;min-width:118px;min-height:40px;padding:0 14px;font-size:.74rem;margin-left:0;white-space:nowrap;}
+}
+@media(min-width:768px) and (max-height:520px){
+#hb-vn-modal.is-fms,#hb-vn-modal:has(.hb-vn-fms-modal-wrap){padding:0;}
+.hb-vn-fms-modal-wrap{width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;}
+.hb-vn-fms-modal-wrap .hb-fms{width:100%;height:100%;border-radius:0;border:0;box-shadow:none;}
+.hb-vn-fms-modal-wrap .hb-fms-header{height:44px;flex-shrink:0;padding:0 max(16px,env(safe-area-inset-right,16px)) 0 max(16px,env(safe-area-inset-left,16px));}
+.hb-vn-fms-modal-wrap .hb-fms-detail-screen{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-top{height:38px;flex-shrink:0;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-main{flex:1 1 auto;min-height:0;overflow:hidden;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-copy{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 18px;justify-content:flex-start;}
+.hb-vn-fms-modal-wrap .hb-fms-stage{min-height:0;height:100%;padding:36px 16px 12px;}
+.hb-vn-fms-modal-wrap .hb-fms-detail-bottom{min-height:52px;flex-shrink:0;padding:6px max(16px,env(safe-area-inset-right,16px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,16px));}
+}
 </style>
 <div id="hb-vn-root">
   <div id="hb-vn-bg"></div>
@@ -13665,11 +13711,12 @@ u[data-rt]::after {
         const modal = document.getElementById('hb-vn-modal');
         if (!modal) return;
         if (!vnSubModal) {
-            modal.classList.remove('active');
+            modal.classList.remove('active', 'is-fms');
             modal.innerHTML = '';
             return;
         }
         modal.classList.add('active');
+        modal.classList.toggle('is-fms', vnSubModal === 'fms');
 
         if (vnSubModal === 'log') {
             const rows = vnSteps.map((st, idx) => `
@@ -13860,7 +13907,7 @@ u[data-rt]::after {
       </div>
       <div class="hb-fms-brand">
         <span class="hb-fms-brand-badge">★ 初星</span>
-        <span>HATSUBOSHI</span>
+        <span class="hb-fms-brand-text">HATSUBOSHI</span>
         <button type="button" class="hb-fms-close-btn" id="hb-vn-m-close">✕ 닫기</button>
       </div>
     </div>
