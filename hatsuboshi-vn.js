@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.2.2
+//@version 1.2.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2.2). TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b1 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2.3). TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b1 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.2.2";
+    const VERSION = "1.2.3";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.2.2";
+    const APP_LABEL = "하츠보시 VN 1.2.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -11761,13 +11761,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     object-fit: contain;
 }
 
-/* 에피소드 사인 타이틀 인트로 애니메이션 (인게임 커뮤 오프닝 0:05~0:06 스타일: 잠깐 멋지게 떴다 사라짐) */
+/* 에피소드 사인 타이틀 인트로 애니메이션 (인게임 커뮤 오프닝 스타일: 어두운 배경 + 재생 중 본문 숨김) */
 #hb-vn-intro {
     position: absolute; inset: 0; z-index: 19;
     display: none; align-items: center; justify-content: center;
     padding-bottom: 8vh; box-sizing: border-box;
     pointer-events: none;
-    background: radial-gradient(circle at 50% 46%, rgba(10,14,24,0.34) 0%, rgba(10,14,24,0.12) 55%, transparent 80%);
+    background: radial-gradient(circle at 50% 46%, rgba(4, 7, 15, 0.84) 0%, rgba(4, 7, 15, 0.72) 56%, rgba(4, 7, 15, 0.58) 100%);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+}
+#hb-vn-root.intro-playing #hb-vn-dialog-wrap,
+#hb-vn-root.intro-playing #hb-vn-nvl-layer {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 0.32s ease !important;
 }
 #hb-vn-intro.playing {
     display: flex;
@@ -12036,13 +12044,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 }
 .gaku-msg-mist { display: none; }
 
-/* 속마음 대사창 — 학마스 인게임 원본 재현 (이름 텍스트 분리 + 사방 그라데이션 확산 + 반투명 안개) */
+/* 속마음 대사창 — 학마스 인게임 원본 재현 (후광 제거 + 살짝 도톰한 이름표 + 위쪽 안개 겹침) */
 .gaku-vn-box.is-thought .gaku-name-tag {
-    height: 25px; min-width: 196px; padding: 2px 46px 0 14px; margin-bottom: 4px;
+    height: 29px; min-width: 196px; padding: 2px 46px 0 14px; margin-bottom: -8px; z-index: 3;
     background: transparent !important; box-shadow: none;
 }
 .gaku-vn-box.is-thought .gaku-name-bg {
-    inset: 0px -3px; border-radius: 999px; box-shadow: none;
+    inset: -1px -4px; border-radius: 999px; box-shadow: none;
     filter: blur(5.5px); -webkit-filter: blur(5.5px); opacity: 0.92;
     -webkit-mask-image: none; mask-image: none;
 }
@@ -12053,26 +12061,26 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     background: transparent !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
     border-radius: 0; box-shadow: none !important;
-    padding-top: 16px; padding-bottom: 22px;
+    padding-top: 20px; padding-bottom: 22px;
 }
 .gaku-vn-box.is-thought .gaku-msg-mist {
-    display: block; position: absolute; inset: -14px -26px; z-index: 1;
+    display: block; position: absolute; top: -32px; right: -26px; bottom: -14px; left: -26px; z-index: 1;
     pointer-events: none; border-radius: 56px;
-    background: radial-gradient(ellipse 92% 84% at 50% 48%, rgba(255,255,255,0.56) 0%, rgba(255,255,255,0.45) 48%, rgba(255,255,255,0.20) 76%, rgba(255,255,255,0) 100%);
+    background: radial-gradient(ellipse 92% 86% at 50% 50%, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.46) 48%, rgba(255,255,255,0.20) 76%, rgba(255,255,255,0) 100%);
     backdrop-filter: none; -webkit-backdrop-filter: none;
     filter: blur(12px); -webkit-filter: blur(12px);
     -webkit-mask-image:
         linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%),
-        linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+        linear-gradient(to bottom, transparent 0%, black 22%, black 84%, transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
         linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%),
-        linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+        linear-gradient(to bottom, transparent 0%, black 22%, black 84%, transparent 100%);
     mask-composite: intersect;
 }
 .gaku-thought {
     font-style: normal; font-weight: 700; color: #16181d;
-    text-shadow: 0 0 10px rgba(255,255,255,0.95), 0 0 4px rgba(255,255,255,0.92);
+    text-shadow: none;
 }
 
 u[data-rt] { position: relative; text-decoration: none; display: inline-block; font-weight: 700; }
@@ -12903,7 +12911,7 @@ u[data-rt]::after {
             }
         }
 
-        // 4-b) 에피소드 사인 타이틀 인트로 애니메이션 (턴 첫 진입 스텝 0에서 1회 자동 실행!)
+        // 4-b) 에피소드 사인 타이틀 인트로 애니메이션 (턴 첫 진입 스텝 0에서 1회 자동 실행 + 재생 중 본문 텍스트 숨김!)
         const introEl = document.getElementById('hb-vn-intro');
         const introImg = document.getElementById('hb-vn-intro-img');
         const curIntroKey = `${vnChatIdx}_${vnMsgIdx}`;
@@ -12911,10 +12919,21 @@ u[data-rt]::after {
             vnPlayedIntroKey = curIntroKey;
             introImg.src = vnIntroBannerUrl;
             introEl.classList.remove('playing');
+            root.classList.remove('intro-playing');
             void introEl.offsetWidth;
             introEl.classList.add('playing');
+            root.classList.add('intro-playing');
             clearTimeout(introEl._hideT);
-            introEl._hideT = setTimeout(() => introEl.classList.remove('playing'), 2500);
+            introEl._hideT = setTimeout(() => {
+                introEl.classList.remove('playing');
+                root.classList.remove('intro-playing');
+            }, 2480);
+        } else if (introEl && (vnStepIdx !== 0 || vnSubModal)) {
+            if (introEl.classList.contains('playing')) {
+                clearTimeout(introEl._hideT);
+                introEl.classList.remove('playing');
+            }
+            root.classList.remove('intro-playing');
         }
 
         // 5) 스탠딩 & CG 렌더링
