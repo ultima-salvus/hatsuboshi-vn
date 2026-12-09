@@ -10232,9 +10232,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     const VN_WORLD_MAPS = {
         campus: {
-            label: '🏫 하츠보시 캠퍼스',
+            label: '하츠보시 학원 캠퍼스',
             exits: [
-                { to: 'city', label: '↙ 시가지 · 도심으로', x: 20, y: 86 }
+                { to: 'city', label: '↙ 시가지로', x: 20, y: 86 }
             ],
             pins: [
                 { id: 'auditorium', name: '대강당 · 스타디움', x: 51, y: 24, color: '#ec4899', rooms: [
@@ -10301,10 +10301,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             ]
         },
         city: {
-            label: '🌆 시가지 · 도심 · 쿠라모토 저택',
+            label: '시가지',
             exits: [
-                { to: 'campus', label: '↙ 하츠보시 캠퍼스로', x: 13, y: 89 },
-                { to: 'resort', label: '교외 · 해변 · 산 ↗', x: 89, y: 40 }
+                { to: 'campus', label: '↙ 하츠보시 학원 캠퍼스로', x: 15, y: 89 },
+                { to: 'resort', label: '교외로 ↗', x: 91, y: 40 }
             ],
             pins: [
                 { id: 'jogging', name: '조깅 코스·주택가', x: 22, y: 17, color: '#22c55e', rooms: [
@@ -10328,18 +10328,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     { loc: 'rstrn-famiresu', name: '패밀리 레스토랑' },
                     { loc: 'rstrn-fancy', name: '고급 레스토랑' },
                     { loc: 'bar', name: '칵테일 바' },
-                    { loc: 'izakaya', name: '이자카야' },
-                    { loc: 'cityscape', name: '도시 전경(야경)' },
-                    { loc: 'elevator', name: '빌딩 엘리베이터' }
+                    { loc: 'izakaya', name: '이자카야' }
                 ] },
                 { id: 'station', name: '전철역·터미널', x: 37, y: 73, color: '#0ea5e9', rooms: [
                     { loc: 'mtr-station', name: '전철역 대합실' },
                     { loc: 'mtr-platform', name: '전철 승강장' },
-                    { loc: 'mtr-train', name: '전철 내부' },
                     { loc: 'bus-stop', name: '버스 정류장' },
-                    { loc: 'bus-inside', name: '버스 내부' },
-                    { loc: 'parkinglot', name: '주차장' },
-                    { loc: 'car', name: '자동차 실내' }
+                    { loc: 'parkinglot', name: '주차장' }
                 ] },
                 { id: 'hotel', name: '도심 호텔가', x: 61, y: 54, color: '#8b5cf6', rooms: [
                     { loc: 'bshtl-recep', name: '비즈니스 호텔 로비' },
@@ -10372,14 +10367,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             ]
         },
         resort: {
-            label: '🏖️ 교외 · 해변 · 산 · 온천',
+            label: '교외',
             exits: [
-                { to: 'city', label: '↙ 시가지 · 도심으로', x: 14, y: 89 }
+                { to: 'city', label: '↙ 시가지로', x: 14, y: 89 }
             ],
             pins: [
                 { id: 'airport', name: '해상 공항', x: 23, y: 15, color: '#0ea5e9', rooms: [
-                    { loc: 'airport', name: '공항 터미널' },
-                    { loc: 'plane', name: '여객기 내부' }
+                    { loc: 'airport', name: '공항 터미널' }
                 ] },
                 { id: 'shrine', name: '언덕 위 신사', x: 17, y: 40, color: '#ef4444', rooms: [
                     { loc: 'shrine', name: '전통 신사' }
@@ -10396,9 +10390,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 ] },
                 { id: 'mountain', name: '등산로·산 정상', x: 58, y: 22, color: '#10b981', rooms: [
                     { loc: 'mt-trail', name: '등산로' },
-                    { loc: 'mt-top', name: '산 정상 전망대' },
-                    { loc: 'starry', name: '별하늘 관측지' },
-                    { loc: 'starry-ss', name: '유성우 언덕' }
+                    { loc: 'mt-top', name: '산 정상 전망대' }
                 ] },
                 { id: 'ryokan', name: '온천 료칸', x: 84, y: 35, color: '#d97706', rooms: [
                     { loc: 'ryokan-recep', name: '료칸 로비' },
@@ -14513,15 +14505,11 @@ ${specials.map((sp) => `
             modal.innerHTML = `
 <div class="hb-vn-modal-box map-wide">
   <div class="hb-vn-modal-hd">
-    <span>🗺️ 하츠보시 월드맵 · ${sl.icon} ${sl.label} (${sl.clock})</span>
+    <span>🗺️ 아마가와 시 · ${esc(mDef.label)} (${sl.icon} ${sl.label} ${sl.clock})</span>
     <button class="hb-vn-btn" id="hb-vn-m-close">닫기</button>
   </div>
   <div class="hb-vn-map-top">
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button type="button" class="hb-vn-tab ${vnMapTab === 'campus' ? 'active' : ''}" data-map-tab="campus">🏫 하츠보시 캠퍼스</button>
-      <button type="button" class="hb-vn-tab ${vnMapTab === 'city' ? 'active' : ''}" data-map-tab="city">🌆 시가지 · 도심 · 저택</button>
-      <button type="button" class="hb-vn-tab ${vnMapTab === 'resort' ? 'active' : ''}" data-map-tab="resort">🏖️ 교외 · 해변 · 산 · 온천</button>
-    </div>
+    <div style="font-size:12px;font-weight:800;color:#78716c;">지도 위 길목 화살표로 구역을 이동하고, 건물 핀을 눌러 세부 장소를 선택하세요.</div>
     <button type="button" class="hb-vn-map-switch ${cal.freeMove ? 'is-on' : ''}" id="hb-vn-map-free-toggle">
       ${cal.freeMove ? '🟢 시간 소모 없이 자유 이동 ON' : '⏱️ 이동 시 1슬롯 진행'}
     </button>
