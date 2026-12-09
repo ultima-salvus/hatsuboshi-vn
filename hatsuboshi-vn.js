@@ -10421,7 +10421,6 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         Tsubame: ['gaku-council', 'gaku-auditorium', 'gaku-corridor', 'nia-stg', 'gaku-gate'],
         Yu: ['gaku-produce', 'gaku-snackbar', 'city-street', 'gaku-corridor', 'gaku-gate'],
         Asari: ['gaku-produce', 'gaku-classroom', 'gaku-cafeteria', 'gaku-entrance', 'gaku-corridor'],
-        Kunio: ['gaku-council', 'gaku-auditorium', 'gaku-gate', 'gaku-entrance'],
         Vocal: ['special-vocal', 'special-studio', 'special-corridor'],
         Dance: ['special-dance', 'gaku-gym', 'special-corridor'],
         Visual: ['special-visual', 'gaku-outsidestg', 'special-corridor'],
@@ -10520,8 +10519,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return map;
     }
 
-    function vnComputeSlotPresence(day, slot, seasonIdx) {
-        let seed = ((day || 1) * 2654435761 + (slot || 0) * 1597334677 + (seasonIdx || 0) * 97531) >>> 0;
+    function vnComputeSlotPresence(day, slot, seasonIdx, turnIdx) {
+        let seed = ((day || 1) * 2654435761 + (slot || 0) * 1597334677 + (seasonIdx || 0) * 97531 + (turnIdx || 0) * 2246822519) >>> 0;
         const rnd = () => {
             seed = (seed * 1664525 + 1013904223) >>> 0;
             return seed / 4294967296;
@@ -14469,7 +14468,7 @@ ${specials.map((sp) => `
             const cal = vnGetCalState();
             const sl = VN_CAL_SLOTS[cal.slot || 0] || VN_CAL_SLOTS[0];
             const mDef = VN_WORLD_MAPS[vnMapTab] || VN_WORLD_MAPS.campus;
-            const byRoom = vnComputeSlotPresence(cal.day, cal.slot, cal.seasonIdx);
+            const byRoom = vnComputeSlotPresence(cal.day, cal.slot, cal.seasonIdx, vnMsgIdx);
             const avMap = vnGetCharAvatarMap();
 
             const pinHtml = mDef.pins.map(pin => {
