@@ -10430,6 +10430,27 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     let vnMapTab = 'campus';
     let vnMapSelectedPinId = null;
     let vnLastExamResult = null;
+    let vnLockedIdolKey = '';
+
+    const VN_PRODUCE_IDOLS = ['Saki','Temari','Kotone','Lilja','Sumika','Ume','Hiro','China','Misuzu','Kanae','Mao','Rinami','Sena','Tsubame'];
+    const VN_IDOL_ID_TO_KEY = {
+        saki: 'Saki', temari: 'Temari', kotone: 'Kotone', lilja: 'Lilja', sumika: 'Sumika',
+        ume: 'Ume', hiro: 'Hiro', china: 'China', misuzu: 'Misuzu', kanae: 'Kanae',
+        mao: 'Mao', rinami: 'Rinami', sena: 'Sena', tsubame: 'Tsubame'
+    };
+
+    function vnGetActiveIdolKey() {
+        const cal = vnGetCalState();
+        if (cal.idolKey && VN_PRODUCE_IDOLS.includes(cal.idolKey)) return cal.idolKey;
+        if (vnLockedIdolKey && VN_PRODUCE_IDOLS.includes(vnLockedIdolKey)) return vnLockedIdolKey;
+        for (let i = vnSteps.length - 1; i >= 0; i--) {
+            const st = vnSteps[i];
+            if (st?.speakerKey && VN_PRODUCE_IDOLS.includes(st.speakerKey)) return st.speakerKey;
+            const sk = st?.slots?.[0]?.charKey;
+            if (sk && VN_PRODUCE_IDOLS.includes(sk)) return sk;
+        }
+        return 'Saki';
+    }
 
     function vnGetCalState() {
         if (!vnBondState.cal || typeof vnBondState.cal !== 'object') {
@@ -10450,6 +10471,24 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         }
         if (!Array.isArray(cal.history)) cal.history = [];
         return cal;
+    }
+
+    function vnResetCalState(idolKey = '') {
+        vnBondState.cal = {
+            active: false,
+            seasonIdx: 0,
+            day: 1,
+            slot: 0,
+            dDay: VN_CAL_SEASONS[0].defaultDays,
+            customDays: VN_CAL_SEASONS.map(s => s.defaultDays),
+            freeMove: false,
+            history: [],
+            idolKey: idolKey || '',
+            clock: '',
+            lastSyncMsgIdx: -999
+        };
+        vnLastExamResult = null;
+        return vnBondState.cal;
     }
 
     function vnFormatCalBadge(cal) {
@@ -10493,8 +10532,46 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 cal.dDay = Math.max(0, (cal.dDay || 0) - 1);
             }
         }
+        cal.clock = '';
         void vnSaveBondState();
         void vnSyncCalToRisuChat();
+    }
+
+    function vnSyncTimeFromScene(episode, bgCode, msgIdx) {
+        const cal = vnGetCalState();
+        if (cal.lastSyncMsgIdx === msgIdx) return;
+        const locStr = String(episode?.loc || '');
+        const bgStr = String(bgCode || '').toLowerCase();
+        let detectedSlot = null;
+        let detectedClock = '';
+
+        // 1) 에피소드 헤더의 시계 표기 파싱 (예: 04:25PM, 08:32AM, 19:30)
+        const tmM = locStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+        if (tmM) {
+            let h = parseInt(tmM[1], 10);
+            const min = tmM[2];
+            const ap = (tmM[3] || '').toUpperCase();
+            detectedClock = ap ? `${String(h).padStart(2, '0')}:${min}${ap}` : `${String(h).padStart(2, '0')}:${min}`;
+            if (ap === 'PM' && h < 12) h += 12;
+            if (ap === 'AM' && h === 12) h = 0;
+            if (h >= 5 && h < 12) detectedSlot = 0;
+            else if (h >= 12 && h < 19) detectedSlot = 1;
+            else detectedSlot = 2;
+        }
+        // 2) 시계 표기가 없으면 배경 코드(.mrng./.noon./.even./.nght./.dark.)로 판별
+        if (detectedSlot === null && bgStr) {
+            if (/\.mrng(\.|$)/.test(bgStr)) detectedSlot = 0;
+            else if (/\.(noon|even)(\.|$)/.test(bgStr)) detectedSlot = 1;
+            else if (/\.(nght|dark)(\.|$)/.test(bgStr)) detectedSlot = 2;
+        }
+
+        if (detectedSlot !== null) {
+            cal.slot = detectedSlot;
+            cal.clock = detectedClock;
+            cal.lastSyncMsgIdx = msgIdx;
+            void vnSaveBondState();
+            void vnSyncCalToRisuChat();
+        }
     }
 
     function vnGetCharAvatarMap() {
@@ -10516,6 +10593,24 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return map;
     }
 
+    function vnGetCurrentSceneLocAndChars() {
+        const curStep = vnSteps[Math.min(vnStepIdx, Math.max(0, vnSteps.length - 1))];
+        const rawBg = String(curStep?.bgCode || vnBgCode || '').trim().toLowerCase();
+        const curLoc = rawBg ? rawBg.split('.')[0] : '';
+        const sceneChars = new Set();
+        // 현재 씬(같은 배경)에 등장한 화자 및 스탠딩 캐릭터 수집
+        for (let i = vnSteps.length - 1; i >= 0; i--) {
+            const st = vnSteps[i];
+            const stLoc = String(st?.bgCode || vnBgCode || '').trim().toLowerCase().split('.')[0];
+            if (curLoc && stLoc && stLoc !== curLoc) break;
+            if (st?.speakerKey && VN_CHAR_HABITS[st.speakerKey]) sceneChars.add(st.speakerKey);
+            for (const sl of (st?.slots || [])) {
+                if (sl?.charKey && VN_CHAR_HABITS[sl.charKey]) sceneChars.add(sl.charKey);
+            }
+        }
+        return { curLoc, sceneChars };
+    }
+
     function vnComputeSlotPresence(day, slot, seasonIdx, turnIdx) {
         let seed = ((day || 1) * 2654435761 + (slot || 0) * 1597334677 + (seasonIdx || 0) * 97531 + (turnIdx || 0) * 2246822519) >>> 0;
         const rnd = () => {
@@ -10523,16 +10618,25 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             return seed / 4294967296;
         };
         const byRoom = {};
+        const { curLoc, sceneChars } = vnGetCurrentSceneLocAndChars();
+
+        // 현재 대화 중인 캐릭터는 현재 장소(curLoc)에 정확히 고정! (다른 방으로 순간이동 방지)
+        if (curLoc && sceneChars.size > 0) {
+            byRoom[curLoc] = [...sceneChars].slice(0, 3);
+        }
+
         const allKeys = Object.keys(VN_CHAR_HABITS);
         for (const ck of allKeys) {
+            if (sceneChars.has(ck)) continue;
             const locs = VN_CHAR_HABITS[ck];
             if (!locs || !locs.length) continue;
-            // 밤 시간대엔 기숙사/저택/시가지 확률 소폭 상승, 약 72% 캐릭터가 맵 어딘가에 등장
+            // 밤 시간대엔 기숙사/저택/시가지 확률 소폭 상승, 약 76% 캐릭터가 맵 어딘가에 등장
             if (rnd() > 0.76) continue;
             let pick = locs[Math.floor(rnd() * locs.length)];
             if (slot === 2 && ['Saki','Temari','Kotone','Lilja','Sumika','Ume','Hiro','Misuzu','Mao','Rinami'].includes(ck) && rnd() < 0.35) {
                 pick = rnd() < 0.5 ? 'domi-lounge' : 'domi-room';
             }
+            if (pick === curLoc) continue;
             if (!byRoom[pick]) byRoom[pick] = [];
             if (byRoom[pick].length < 3) byRoom[pick].push(ck);
         }
@@ -11709,6 +11813,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     const ci = await api.getCurrentCharacterIndex();
                     const chi = await api.getCurrentChatIndex();
                     const chat = await api.getChatFromIndex(ci, chi);
+            const stLocked = String(chat?.scriptstate?.['$hb_tr_locked_idol'] || '').toLowerCase();
+            if (stLocked && VN_IDOL_ID_TO_KEY[stLocked]) vnLockedIdolKey = VN_IDOL_ID_TO_KEY[stLocked];
                     if (chat && Array.isArray(chat.message)) {
                         chat.message.push({ role: 'user', data: msg, time: Date.now() });
                         await api.setChatToIndex(ci, chi, chat);
@@ -11796,7 +11902,19 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 chat.scriptstate['$hb_first_episode'] = '';
                 chat.scriptstate['$hb_fms_preview'] = fmsGrp;
                 chat.scriptstate['$hb_fms_episode'] = fmsEp;
-                chat.scriptstate['$hb_tr_locked_idol'] = fmsIdolMap[fmsKey] ?? '';
+                const lockedLow = fmsIdolMap[fmsKey] ?? '';
+                chat.scriptstate['$hb_tr_locked_idol'] = lockedLow;
+                vnLockedIdolKey = VN_IDOL_ID_TO_KEY[lockedLow] || '';
+                if (chat.message.length <= 1) {
+                    vnResetCalState(vnLockedIdolKey);
+                    chat.scriptstate['$hb_cal_badge'] = '';
+                    chat.scriptstate['$hb_cal_active'] = '0';
+                    chat.scriptstate['$hb_cal_dday'] = String(VN_CAL_SEASONS[0].defaultDays);
+                } else {
+                    const calLock = vnGetCalState();
+                    calLock.idolKey = vnLockedIdolKey || '';
+                }
+                void vnSaveBondState();
                 if (initBg) {
                     chat.scriptstate['$hb_bg'] = initBg;
                     chat.scriptstate['$hb_bg_ok'] = '1';
@@ -11857,6 +11975,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (msgs[i] && msgs[i].role === 'char') vnTotalAiMsgs.push(i);
             }
             if (!vnTotalAiMsgs.length) {
+                if (msgs.length === 0 && vnBondState.cal && (vnBondState.cal.active || vnBondState.cal.day > 1 || vnBondState.cal.history?.length)) {
+                    vnResetCalState('');
+                    vnLockedIdolKey = '';
+                    void vnSaveBondState();
+                    void vnSyncCalToRisuChat();
+                }
                 // 새 채팅방 (아직 프롤로그 미선택) -> 자동으로 VN 프롤로그 선택 화면 오픈!
                 vnMsgIdx = -1;
                 vnEpisode = { loc: '하츠보시 학원', title: '프롤로그 에피소드 선택' };
@@ -11910,6 +12034,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             vnIntroBannerUrl = parsed.introBanner ? await vnResolveAssetUrl(parsed.introBanner) : '';
             vnEpisode = parsed.episode;
             vnBgCode = parsed.bgCode;
+            const lastStepWithEp = [...(parsed.steps || [])].reverse().find(s => s?.episode?.loc || s?.bgCode);
+            vnSyncTimeFromScene(lastStepWithEp?.episode || parsed.episode, lastStepWithEp?.bgCode || parsed.bgCode, idx);
             if (bgUrl) vnBgUrl = bgUrl;
             vnSteps = parsed.steps;
             vnChoices = parsed.choices.slice(0, 3);
@@ -13110,6 +13236,29 @@ u[data-rt]::after {
     background: linear-gradient(135deg, #ff3e8d, #ff7a1a);
     border-color: #fef08a; animation: hbVnGlow 1.6s infinite alternate;
 }
+#hb-vn-tts-ind {
+    display: none; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    background: rgba(18, 24, 38, 0.82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(255, 255, 255, 0.25); color: #fff;
+    font-size: 11.5px; font-weight: 800; letter-spacing: -0.01em;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3); pointer-events: auto; white-space: nowrap;
+    transition: opacity 0.25s ease, transform 0.15s ease, border-color 0.2s ease;
+}
+#hb-vn-tts-ind.show { display: inline-flex; }
+#hb-vn-tts-ind.is-tr { border-color: #c084fc; background: rgba(59, 7, 100, 0.82); color: #f3e8ff; }
+#hb-vn-tts-ind.is-gen { border-color: #38bdf8; background: rgba(12, 74, 110, 0.84); color: #e0f2fe; }
+#hb-vn-tts-ind.is-done { border-color: #34d399; background: rgba(6, 78, 59, 0.84); color: #d1fae5; }
+#hb-vn-tts-ind.is-err { border-color: #fb7185; background: rgba(136, 19, 55, 0.84); color: #ffe4e6; }
+.hb-vn-tts-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0;
+    animation: hbVnTtsPulse 1.1s infinite ease-in-out;
+}
+#hb-vn-tts-ind.is-done .hb-vn-tts-dot { animation: none; }
+@keyframes hbVnTtsPulse {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.2); }
+}
 .hb-vn-mode-btn.map { background: rgba(16, 185, 129, 0.88); }
 .hb-vn-mode-btn.exam {
     background: linear-gradient(135deg, #ff3e8d, #ff7a1a);
@@ -13389,6 +13538,7 @@ u[data-rt]::after {
       <button type="button" id="hb-vn-cal-pill" title="프로듀스 캘린더 · 시즌 관리">📅 자유 일상</button>
     </div>
     <div class="hb-vn-hud-right">
+      <button type="button" id="hb-vn-tts-ind" title="클릭하면 TTS 오버레이 열기/닫기"></button>
       <button class="hb-vn-btn is-exit" id="hb-vn-btn-exit">✕ 채팅</button>
     </div>
   </div>
@@ -13754,7 +13904,7 @@ u[data-rt]::after {
         const trEl = document.getElementById('hb-vn-train-screen');
         if (trEl) {
             if (vnTrainMode && !vnWaitingResponse) {
-                const activeKey = step?.speakerKey || step?.slots?.[0]?.charKey || 'default';
+                const activeKey = vnGetActiveIdolKey();
                 const activeChar = activeKey !== 'default' ? vnGetCharLabel(activeKey) : '아이돌';
                 const st = vnGetTrainStats(activeKey);
                 const statsMeta = [
@@ -13877,6 +14027,7 @@ u[data-rt]::after {
         // 8) 서브 모달 & 내장 TTS 오버레이 렌더링
         vnRenderSubModal();
         vnRefreshTtsOverlay();
+        vnUpdateTtsIndicator();
     }
 
     // VN TTS 오버레이에서 번역문 클릭 -> VN 설정(오디오 관리) 해당 대사로 점프 + 닫기 시 자동 복귀
@@ -13903,6 +14054,79 @@ u[data-rt]::after {
         };
         setTimeout(focusTarget, 140);
     }
+
+    let vnTtsIndLastState = '';
+    let vnTtsIndDoneHideAt = 0;
+
+    function vnUpdateTtsIndicator() {
+        const el = document.getElementById('hb-vn-tts-ind');
+        if (!el) return;
+        if (!vnActive || !isTtsSystemEnabled()) {
+            el.className = '';
+            return;
+        }
+        const segList = Array.isArray(segments) ? segments : [];
+        const total = segList.length;
+        const isTranslating = (typeof translationBusyCount !== 'undefined' && translationBusyCount > 0)
+            || segList.some(s => s && s.translationState === 'pending')
+            || (typeof segmentBuildJob !== 'undefined' && !!segmentBuildJob);
+        const busyCount = (typeof busy !== 'undefined' && busy)
+            ? Object.values(busy).filter(Boolean).length : 0;
+        const queueLen = (typeof reqQueue !== 'undefined' && Array.isArray(reqQueue)) ? reqQueue.length : 0;
+        const isGenerating = busyCount > 0 || queueLen > 0 || (typeof audioPreloadJob !== 'undefined' && !!audioPreloadJob);
+        let readyCount = 0;
+        if (typeof cache !== 'undefined' && cache) {
+            for (let i = 0; i < total; i++) {
+                if (cache[i]) readyCount++;
+            }
+        }
+        const hasErr = segList.some(s => s && s.translationState === 'error');
+
+        let cls = '';
+        let label = '';
+        const now = Date.now();
+
+        if (isTranslating) {
+            cls = 'show is-tr';
+            label = '🌐 본문 번역 중...';
+            vnTtsIndLastState = 'tr';
+            vnTtsIndDoneHideAt = 0;
+        } else if (isGenerating) {
+            cls = 'show is-gen';
+            label = total > 0 ? `🎙️ 음성 생성 중 (${readyCount}/${total})` : '🎙️ 음성 생성 중...';
+            vnTtsIndLastState = 'gen';
+            vnTtsIndDoneHideAt = 0;
+        } else if (hasErr && readyCount < total) {
+            cls = 'show is-err';
+            label = `⚠️ 번역 일부 오류 (${readyCount}/${total})`;
+            vnTtsIndLastState = 'err';
+        } else if (total > 0 && readyCount >= total && (vnTtsIndLastState === 'tr' || vnTtsIndLastState === 'gen' || vnTtsIndDoneHideAt > now)) {
+            if (!vnTtsIndDoneHideAt) vnTtsIndDoneHideAt = now + 3800;
+            if (now < vnTtsIndDoneHideAt) {
+                cls = 'show is-done';
+                label = `✅ 음성 준비 완료 (${readyCount}/${total})`;
+                vnTtsIndLastState = 'done';
+            } else {
+                vnTtsIndLastState = 'idle';
+                vnTtsIndDoneHideAt = 0;
+            }
+        } else {
+            vnTtsIndLastState = 'idle';
+            vnTtsIndDoneHideAt = 0;
+        }
+
+        if (cls) {
+            if (el.className !== cls) el.className = cls;
+            const nextHtml = `<span class="hb-vn-tts-dot"></span><span>${label}</span>`;
+            if (el.innerHTML !== nextHtml) el.innerHTML = nextHtml;
+        } else if (el.className) {
+            el.className = '';
+        }
+    }
+
+    setInterval(() => {
+        if (vnActive) vnUpdateTtsIndicator();
+    }, 450);
 
     function vnRefreshTtsOverlay() {
         const ovl = document.getElementById('hb-vn-tts-ovl');
@@ -14079,9 +14303,7 @@ u[data-rt]::after {
         });
         document.getElementById('hb-vn-act-exam')?.addEventListener('click', (e) => {
             e.stopPropagation();
-            const curStep = vnSteps[Math.min(vnStepIdx, Math.max(0, vnSteps.length - 1))];
-            const ak = curStep?.speakerKey || curStep?.slots?.[0]?.charKey || 'Saki';
-            vnLastExamResult = vnRunExamEvaluation(ak);
+            vnLastExamResult = vnRunExamEvaluation(vnGetActiveIdolKey());
             vnSubModal = 'exam';
             vnRenderSubModal();
         });
@@ -14493,10 +14715,12 @@ ${specials.map((sp) => `
                     avMap[ck] ? `<span class="hb-vn-map-av" title="${esc(vnGetCharLabel(ck))}" style="background-image:url('${avMap[ck]}');"></span>` : ''
                 ).join('');
                 const whoTxt = rChars.length ? rChars.map(vnGetCharLabel).join(' · ') : '조용한 분위기';
+                const { curLoc: mapCurLoc } = vnGetCurrentSceneLocAndChars();
+                const hereTag = (mapCurLoc && rm.loc === mapCurLoc) ? '<span class="hb-vn-room-wip" style="background:#fff7ed;color:#ea580c;border:1px solid #fdba74;">📍 현재 위치</span>' : '';
                 const wipTag = VN_R2_BG_LOCS.has(rm.loc) ? '' : '<span class="hb-vn-room-wip">배경 예정</span>';
                 return `<button type="button" class="hb-vn-room-card" data-move-loc="${rm.loc}" data-move-name="${esc(rm.name)}" data-move-chars="${esc(rChars.join(','))}">
                   <div>
-                    <div class="hb-vn-room-name">${esc(rm.name)}${wipTag}</div>
+                    <div class="hb-vn-room-name">${esc(rm.name)}${hereTag}${wipTag}</div>
                     <div class="hb-vn-room-sub">${esc(whoTxt)}</div>
                   </div>
                   ${rAvs ? `<div class="hb-vn-map-pin-avs">${rAvs}</div>` : ''}
@@ -14506,7 +14730,7 @@ ${specials.map((sp) => `
             modal.innerHTML = `
 <div class="hb-vn-modal-box map-wide">
   <div class="hb-vn-modal-hd">
-    <span>🗺️ 아마가와 시 · ${esc(mDef.label)} (${sl.icon} ${sl.label} ${sl.clock})</span>
+    <span>🗺️ 아마가와 시 · ${esc(mDef.label)} (${sl.icon} ${sl.label} ${cal.clock || sl.clock})</span>
     <button class="hb-vn-btn" id="hb-vn-m-close">닫기</button>
   </div>
   <div class="hb-vn-map-top">
@@ -14573,7 +14797,7 @@ ${specials.map((sp) => `
                     const calHint = cal.active ? ` | 일정: Day ${cal.day} ${sl.label} (${VN_CAL_SEASONS[Math.min(cal.seasonIdx || 0, 3)].name} D-${cal.dDay})` : '';
                     vnSubModal = null;
                     vnRenderSubModal();
-                    void vnSendToRisuChat(`[장소 이동: ${rName} | 배경 코드: ${bgCode} | 시간대: ${sl.label} ${sl.clock}${calHint}]\n${encTxt}`);
+                    void vnSendToRisuChat(`[장소 이동: ${rName} | 배경 코드: ${bgCode} | 시간대: ${sl.label} ${cal.clock || sl.clock}${calHint}]\n${encTxt}`);
                 });
             });
         } else if (vnSubModal === 'calendar') {
@@ -14605,7 +14829,7 @@ ${specials.map((sp) => `
       <div>
         <div style="font-size:11px;font-weight:800;color:#93c5fd;letter-spacing:0.08em;">${cal.active ? `PRODUCE SEASON ACTIVE · DAY ${cal.day}` : 'FREE DAILY RP MODE (시즌 대기 중)'}</div>
         <div class="hb-vn-cal-dday">${cal.active ? ((cal.dDay || 0) <= 0 ? `🎤 ${esc(curSeason.name)} D-DAY!` : `${esc(curSeason.name)} D-${cal.dDay}`) : '자유 일상 모드'}</div>
-        <div style="font-size:12.5px;color:#dbeafe;margin-top:4px;">현재 시간대: <strong>${sl.icon} ${sl.label} (${sl.clock})</strong> · 목표 무대: ${esc(curSeason.venue)}</div>
+        <div style="font-size:12.5px;color:#dbeafe;margin-top:4px;">현재 시간대: <strong>${sl.icon} ${sl.label} (${cal.clock || sl.clock})</strong> · 목표 무대: ${esc(curSeason.venue)}</div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
         ${!cal.active
@@ -14620,7 +14844,13 @@ ${specials.map((sp) => `
     <div class="hb-vn-cal-steps">${seasonCards}</div>
 
     <div style="padding:12px 14px;border-radius:14px;background:#faf5eb;border:1px solid #eadcc6;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-      <div style="font-size:12.5px;font-weight:800;color:#44403c;">⚙ 현재 단계 남은 일수 조정 (커스텀)</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12.5px;font-weight:800;color:#44403c;">★ 담당 아이돌</span>
+        <select id="hb-vn-cal-idol-sel" style="padding:4px 10px;border-radius:999px;border:1.5px solid #e7d7c1;background:#fff;font-size:12px;font-weight:800;color:#1c1917;">
+          ${VN_PRODUCE_IDOLS.map(k => `<option value="${k}" ${k === vnGetActiveIdolKey() ? 'selected' : ''}>${esc(vnGetCharLabel(k))}</option>`).join('')}
+        </select>
+        <span style="font-size:12.5px;font-weight:800;color:#44403c;margin-left:6px;">⚙ 남은 일수</span>
+      </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <button type="button" class="hb-vn-btn" id="hb-vn-cal-d-minus">-1일</button>
         <span style="font-size:13px;font-weight:900;min-width:52px;text-align:center;">D-${cal.dDay}</span>
@@ -14636,6 +14866,12 @@ ${specials.map((sp) => `
   </div>
 </div>`;
 
+            document.getElementById('hb-vn-cal-idol-sel')?.addEventListener('change', (e) => {
+                cal.idolKey = e.target.value;
+                vnLockedIdolKey = e.target.value;
+                void vnSaveBondState();
+                vnRenderStage();
+            });
             document.getElementById('hb-vn-cal-start')?.addEventListener('click', () => {
                 cal.active = true;
                 if (cal.dDay == null) cal.dDay = cal.customDays[cal.seasonIdx || 0] || 7;
@@ -14675,9 +14911,7 @@ ${specials.map((sp) => `
                 vnRenderStage();
             });
             document.getElementById('hb-vn-cal-open-exam')?.addEventListener('click', () => {
-                const curStep = vnSteps[Math.min(vnStepIdx, Math.max(0, vnSteps.length - 1))];
-                const ak = curStep?.speakerKey || curStep?.slots?.[0]?.charKey || 'Saki';
-                vnLastExamResult = vnRunExamEvaluation(ak);
+                vnLastExamResult = vnRunExamEvaluation(vnGetActiveIdolKey());
                 vnSubModal = 'exam';
                 vnRenderSubModal();
             });
@@ -14743,7 +14977,7 @@ ${specials.map((sp) => `
                 const nextTxt = res.passed
                     ? (res.seasonIdx < VN_CAL_SEASONS.length - 1 ? `합격하여 다음 목표(${VN_CAL_SEASONS[res.seasonIdx + 1].name}) 진출 확정!` : 'H.I.F 최종 우승/완주 달성! 감동적인 피날레 연출!')
                     : '아쉽게 커트라인 미달이지만, 좌절을 딛고 3일 뒤 보강 재심사에 도전하기로 결의하는 성장 드라마 연출!';
-                const prompt = `[SYSTEM EVENT: ${res.season.name} 라이브 무대 및 결과 발표] (권장 배경: ${res.season.bg})\n담당 아이돌: ${res.idolName} | 최종 성적: ${res.myPlace}위 · 랭크 ${res.rank} (${res.myScore}pt / 기준 ${res.target}pt)\n전체 순위표: ${boardTxt}\n결과 분기: ${nextTxt}\n위 확정 결과를 바탕으로 화려한 무대 퍼포먼스와 결과 발표, 라이벌들의 반응을 극적으로 연출해 줘.`;
+                const prompt = `【SYSTEM EVENT · ${res.season.name} 라이브 무대 및 결과 발표】 (권장 배경: ${res.season.bg})\n담당 아이돌: ${res.idolName} | 최종 성적: ${res.myPlace}위 · 랭크 ${res.rank} (${res.myScore}pt / 기준 ${res.target}pt)\n전체 순위표: ${boardTxt}\n결과 분기: ${nextTxt}\n위 확정 결과를 바탕으로 화려한 무대 퍼포먼스와 결과 발표, 라이벌들의 반응을 극적으로 연출해 줘.`;
                 vnSubModal = null;
                 vnRenderSubModal();
                 void vnSendToRisuChat(prompt);
@@ -14794,6 +15028,12 @@ ${specials.map((sp) => `
         document.getElementById('hb-vn-btn-menu')?.addEventListener('click', (e) => {
             e.stopPropagation();
             vnMenuOpen = !vnMenuOpen;
+            vnRenderStage();
+        });
+        document.getElementById('hb-vn-tts-ind')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!isTtsSystemEnabled()) return;
+            vnTtsOvlOpen = !vnTtsOvlOpen;
             vnRenderStage();
         });
         document.getElementById('hb-vn-btn-exit')?.addEventListener('click', (e) => {
