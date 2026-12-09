@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.2.4
+//@version 1.2.5
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2.4). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.2.5). Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.2.4";
+    const VERSION = "1.2.5";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.2.4";
+    const APP_LABEL = "하츠보시 VN 1.2.5";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -10497,11 +10497,63 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         })();
     }, 350);
 
+    const VN_R2_BASE = 'https://pub-e6a7b820ee3f42fea327714cc6e484cf.r2.dev';
+    const VN_R2_CHAR_CASING = {
+        saki: 'Saki', temari: 'Temari', kotone: 'Kotone', sumika: 'Sumika', lilja: 'Lilja',
+        hiro: 'Hiro', china: 'China', kanae: 'Kanae', ume: 'Ume', misuzu: 'Misuzu',
+        yu: 'Yu', rinami: 'Rinami', mao: 'Mao', sena: 'Sena', tsubame: 'Tsubame',
+        asari: 'Asari', rinha: 'Rinha', nadeshiko: 'Nadeshiko', shion: 'Shion',
+        gekka: 'Gekka', vocal: 'Vocal', dance: 'Dance', visual: 'Visual'
+    };
+    const VN_R2_EMO_FAMILIES = new Set([
+        'happy', 'laugh', 'shy', 'angry', 'sad', 'surprise', 'fear', 'nervous',
+        'contempt', 'smug', 'lust', 'love', 'pout', 'evil', 'tired', 'confused',
+        'thinking', 'endure', 'excited', 'proud', 'suspicious', 'determined',
+        'jealous', 'cozy'
+    ]);
+    const VN_R2_EMO_LEVELS = new Set(['subtle', 'clear', 'overflowing']);
+    const VN_R2_BG_LOCS = new Set(["city-resistreet", "city-street", "club-entrance", "club-room", "cntry-street", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "nia-stg", "restroom", "shopping-dist", "shower", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "toilet"]);
+    const VN_R2_BG_TIMES = new Set(['mrng', 'noon', 'even', 'nght', 'dark']);
+    const VN_R2_BG_WEATHERS = new Set(['cl', 'cd', 'rn', 'ts', 'sn']);
+
+    function vnResolveR2Url(rawName) {
+        const s = String(rawName || '').trim();
+        if (!s) return '';
+        const clean = s.replace(/\.(webp|png|jpe?g|gif)$/i, '');
+        const parts = clean.split('.');
+        if (parts.length >= 2) {
+            const p0 = parts[0].toLowerCase();
+            // 1) 23인 V3 감정 에셋 -> R2 /emo/
+            if (VN_R2_CHAR_CASING[p0]) {
+                const ck = VN_R2_CHAR_CASING[p0];
+                const p1 = parts[1].toLowerCase();
+                if (p1 === 'neutral' && (parts.length === 2 || parts[2].toLowerCase() === 'neutral')) {
+                    return `${VN_R2_BASE}/emo/${ck}.neutral.webp`;
+                }
+                if (parts.length === 3 && VN_R2_EMO_FAMILIES.has(p1) && VN_R2_EMO_LEVELS.has(parts[2].toLowerCase())) {
+                    return `${VN_R2_BASE}/emo/${ck}.${p1}.${parts[2].toLowerCase()}.webp`;
+                }
+            }
+            // 2) 54곳 동적 배경 -> R2 /bg/
+            if (VN_R2_BG_LOCS.has(p0) && VN_R2_BG_TIMES.has(parts[1].toLowerCase())) {
+                const tm = parts[1].toLowerCase();
+                const wt = (parts[2] && VN_R2_BG_WEATHERS.has(parts[2].toLowerCase())) ? parts[2].toLowerCase() : 'cl';
+                return `${VN_R2_BASE}/bg/${p0}.${tm}.${wt}.webp`;
+            }
+        }
+        return '';
+    }
+
     async function vnResolveAssetUrl(assetName) {
         const raw = String(assetName || '').trim();
         if (!raw) return '';
         const low = raw.toLowerCase();
         if (vnAssetUrlCache[low]) return vnAssetUrlCache[low];
+        const r2Url = vnResolveR2Url(raw);
+        if (r2Url) {
+            vnAssetUrlCache[low] = r2Url;
+            return r2Url;
+        }
 
         const map = await vnEnsureAssetIndex(false);
         const candidates = [
