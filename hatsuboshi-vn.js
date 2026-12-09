@@ -10356,6 +10356,11 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     { loc: 'amuse-mgr', name: '회전목마' },
                     { loc: 'aquarium', name: '아쿠아리움' }
                 ] },
+                { id: 'gokugetsu', name: '고쿠게츠 학원', x: 51, y: 13, color: '#7c3aed', rooms: [
+                    { loc: 'gokugetsu-gate', name: '고쿠게츠 학원 정문' },
+                    { loc: 'gokugetsu-main', name: '고쿠게츠 학원 본관' },
+                    { loc: 'gokugetsu-stage', name: '고쿠게츠 전용 스테이지' }
+                ] },
                 { id: 'kuramoto', name: '쿠라모토 가 저택', x: 83, y: 72, color: '#d97706', rooms: [
                     { loc: 'krmt-gate', name: '저택 정문' },
                     { loc: 'krmt-garden', name: '저택 정원' },
@@ -10424,10 +10429,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         Vocal: ['special-vocal', 'special-studio', 'special-corridor'],
         Dance: ['special-dance', 'gaku-gym', 'special-corridor'],
         Visual: ['special-visual', 'gaku-outsidestg', 'special-corridor'],
-        Rinha: ['nia-stg', 'greenroom', 'city-street', 'stdm-outside', 'gaku-gate'],
-        Nadeshiko: ['nia-stg', 'greenroom', 'shopping-dist', 'stdm-outside', 'krmt-gate'],
-        Shion: ['nia-stg', 'greenroom', 'stdm-backstage', 'city-street', 'stdm-outside'],
-        Gekka: ['stdm-stg', 'nia-stg', 'greenroom', 'stdm-outside', 'city-resistreet']
+        Rinha: ['gokugetsu-main', 'gokugetsu-gate', 'nia-stg', 'greenroom', 'city-street', 'gaku-gate'],
+        Nadeshiko: ['gokugetsu-main', 'gokugetsu-gate', 'nia-stg', 'shopping-dist', 'krmt-gate'],
+        Shion: ['gokugetsu-main', 'gokugetsu-stage', 'nia-stg', 'greenroom', 'city-street'],
+        Gekka: ['gokugetsu-stage', 'gokugetsu-main', 'stdm-stg', 'nia-stg', 'greenroom']
     };
 
     let vnMapTab = 'campus';
