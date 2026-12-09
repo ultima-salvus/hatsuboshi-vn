@@ -11320,9 +11320,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
 
             // 8) 캐릭터 감정/스탠딩 에셋 태그: <img src="{{raw::...}}"> 또는 <div class="gaku-illust">...</div> 또는 [^Char.emo^]
-            const rawImgM = line.match(/<img\s+[^>]*src=["']\{\{raw::([^"']+)\}\}["'][^>]*>/i);
+            const rawImgM = line.match(/<img\s+[^>]*src=["'](?:\{\{raw::([^"']+)\}\}|https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/([^"']+))["'][^>]*>/i);
             if (rawImgM) {
-                const assetName = rawImgM[1].trim();
+                const assetName = (rawImgM[1] || rawImgM[2] || '').trim();
                 // 에피소드 사인 로고(* episode.png)는 인트로 애니메이션 전용으로 분리!
                 if (/\bepisode\.(?:png|webp|jpe?g)$/i.test(assetName) || /^free start\./i.test(assetName)) {
                     introBanner = assetName;
