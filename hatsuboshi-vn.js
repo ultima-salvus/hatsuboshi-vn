@@ -11791,8 +11791,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     if (bgM2) initBg = `${bgM2[1].toLowerCase()}.${bgM2[2].toLowerCase()}.cl`;
                 }
                 chat.scriptstate = (chat.scriptstate && typeof chat.scriptstate === 'object') ? chat.scriptstate : {};
-                chat.scriptstate['$hb_first_message'] = fmsGrp;
-                chat.scriptstate['$hb_first_episode'] = fmsEp;
+                // 가상 first_mes(카드 기본 첫 메시지)가 중복 렌더링되지 않도록 비워두고, 실제 프롤로그는 chat.message[0] 1건만 표시!
+                chat.scriptstate['$hb_first_message'] = '';
+                chat.scriptstate['$hb_first_episode'] = '';
                 chat.scriptstate['$hb_fms_preview'] = fmsGrp;
                 chat.scriptstate['$hb_fms_episode'] = fmsEp;
                 chat.scriptstate['$hb_tr_locked_idol'] = fmsIdolMap[fmsKey] ?? '';
