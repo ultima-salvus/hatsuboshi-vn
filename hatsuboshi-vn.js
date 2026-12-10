@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.3.1
+//@version 1.3.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.1). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.2). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.3.1";
+    const VERSION = "1.3.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.3.1";
+    const APP_LABEL = "하츠보시 VN 1.3.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -13277,6 +13277,50 @@ u[data-rt]::after {
     0%, 100% { opacity: 0.35; transform: scale(0.85); }
     50% { opacity: 1; transform: scale(1.2); }
 }
+#hb-vn-upd-toast {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 99990;
+    width: min(440px, calc(100vw - 24px));
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: rgba(18, 24, 38, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(255, 184, 48, 0.72);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    color: #f8fafc;
+    font-size: 12px;
+    line-height: 1.5;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#hb-vn-upd-toast.show { display: flex; opacity: 1; transform: translateX(-50%) translateY(0); }
+.hb-vn-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-vn-upd-title { font-weight: 900; font-size: 12.5px; color: #fde68a; letter-spacing: -0.01em; }
+.hb-vn-upd-x {
+    background: transparent; border: none; color: #cbd5e1; font-size: 14px; font-weight: 800;
+    cursor: pointer; padding: 2px 6px; border-radius: 6px; line-height: 1;
+}
+.hb-vn-upd-x:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.hb-vn-upd-msg { color: #e2e8f0; font-size: 11.8px; }
+.hb-vn-upd-note { color: #cbd5e1; font-size: 11.2px; opacity: 0.9; }
+.hb-vn-upd-actions { display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.hb-vn-upd-btn {
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1); color: #f8fafc;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+}
+.hb-vn-upd-btn:hover { background: rgba(255,255,255,0.2); }
+.hb-vn-upd-btn.primary {
+    background: linear-gradient(135deg, #ff7a1a, #ffb830); border-color: #fde68a; color: #182235;
+}
 .hb-vn-mode-btn.map { background: rgba(16, 185, 129, 0.88); }
 .hb-vn-mode-btn.exam {
     background: linear-gradient(135deg, #ff3e8d, #ff7a1a);
@@ -13563,6 +13607,7 @@ u[data-rt]::after {
 
   <div id="hb-vn-tts-ovl"></div>
   <div id="hb-vn-bond-toast"></div>
+  <div id="hb-vn-upd-toast" role="status" aria-live="polite"></div>
 
   <div id="hb-vn-nvl-layer">
     <div class="hb-vn-nvl-inner">
@@ -15198,6 +15243,119 @@ ${specials.map((sp) => `
         });
     }
 
+    /* ══ V1.3.2 VN 자동 업데이트 알림 (GitHub version.json · 6시간 캐시) ══ */
+    const VN_UPD_URL = 'https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/version.json';
+    const VN_UPD_CACHE_KEY = 'hb_vn_upd_cache_v1';
+    const VN_UPD_DISMISS_KEY = 'hb_vn_upd_dismiss_v1';
+    const VN_UPD_TTL_MS = 6 * 60 * 60 * 1000;
+    let vnUpdClosedInSession = false;
+
+    function vnCompareSemver(a, b) {
+        const pa = String(a || '').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
+        const pb = String(b || '').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
+        const len = Math.max(pa.length, pb.length);
+        for (let i = 0; i < len; i++) {
+            const da = pa[i] || 0;
+            const db = pb[i] || 0;
+            if (da !== db) return da > db ? 1 : -1;
+        }
+        return 0;
+    }
+
+    function vnEscUpd(s) {
+        return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function vnFetchUpdateMeta() {
+        try {
+            const raw = localStorage.getItem(VN_UPD_CACHE_KEY);
+            if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached && cached.ts && (Date.now() - cached.ts) < VN_UPD_TTL_MS && cached.data) {
+                    return cached.data;
+                }
+            }
+        } catch (_) { }
+        try {
+            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+            const res = await fetch(VN_UPD_URL + '?t=' + Math.floor(Date.now() / 60000), {
+                cache: 'no-store',
+                signal: ctrl ? ctrl.signal : undefined
+            });
+            if (timer) clearTimeout(timer);
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (!data || typeof data !== 'object') return null;
+            try { localStorage.setItem(VN_UPD_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch (_) { }
+            return data;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function vnCheckForUpdate() {
+        if (vnUpdClosedInSession || !vnActive) return;
+        const meta = await vnFetchUpdateMeta();
+        if (!meta || !vnActive) return;
+
+        const remotePlugin = typeof meta.plugin === 'string' ? meta.plugin.trim() : '';
+        const remoteCard = typeof meta.card === 'string' ? meta.card.trim() : '';
+        const hasPluginUpd = !!(remotePlugin && vnCompareSemver(remotePlugin, VERSION) > 0);
+
+        let localCard = '';
+        try {
+            const ch = await api.getCharacter();
+            localCard = String(ch?.character_version || ch?.data?.character_version || '').trim();
+        } catch (_) { }
+        const hasCardUpd = !!(remoteCard && /^\d+\.\d+/.test(localCard) && vnCompareSemver(remoteCard, localCard) > 0);
+
+        if (!hasPluginUpd && !hasCardUpd) return;
+
+        const verSig = `${hasPluginUpd ? remotePlugin : ''}|${hasCardUpd ? remoteCard : ''}`;
+        try {
+            if (localStorage.getItem(VN_UPD_DISMISS_KEY) === verSig) return;
+        } catch (_) { }
+
+        const el = document.getElementById('hb-vn-upd-toast');
+        if (!el || !vnActive) return;
+
+        const parts = [];
+        if (hasPluginUpd) parts.push(`플러그인 V${vnEscUpd(remotePlugin)}`);
+        if (hasCardUpd) parts.push(`캐릭터 카드 v${vnEscUpd(remoteCard)}`);
+        const guides = [];
+        if (hasPluginUpd) guides.push('RisuAI 플러그인 목록에서 원클릭 업데이트할 수 있어요.');
+        if (hasCardUpd) guides.push('최신 배포글에서 캐릭터 카드를 업데이트해 주세요.');
+        const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn';
+        const noteHtml = (typeof meta.note === 'string' && meta.note.trim())
+            ? `<div class="hb-vn-upd-note">• ${vnEscUpd(meta.note.trim())}</div>` : '';
+
+        el.innerHTML = `
+            <div class="hb-vn-upd-head">
+                <span class="hb-vn-upd-title">✨ 새 버전 출시 (${parts.join(' · ')})</span>
+                <button type="button" class="hb-vn-upd-x" id="hb-vn-upd-close" title="닫기">✕</button>
+            </div>
+            <div class="hb-vn-upd-msg">${guides.join(' ')}</div>
+            ${noteHtml}
+            <div class="hb-vn-upd-actions">
+                <a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer">↗ GitHub 열기</a>
+                <button type="button" class="hb-vn-upd-btn" id="hb-vn-upd-dismiss">이 버전 숨기기</button>
+            </div>`;
+        el.classList.add('show');
+
+        document.getElementById('hb-vn-upd-close')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            vnUpdClosedInSession = true;
+            el.classList.remove('show');
+        });
+        document.getElementById('hb-vn-upd-dismiss')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            vnUpdClosedInSession = true;
+            try { localStorage.setItem(VN_UPD_DISMISS_KEY, verSig); } catch (_) { }
+            el.classList.remove('show');
+        });
+    }
+
     async function openVnStage(targetMsgIdx = null, restoreStepIdx = 0, initialModal = null) {
         if (!(await isHatsuboshiCard(true))) {
             api.alertNormal('하츠보시 학원 캐릭터 카드 전용 플러그인입니다.');
@@ -15216,6 +15374,7 @@ ${specials.map((sp) => `
         await api.showContainer('fullscreen');
         const validIdx = (typeof targetMsgIdx === 'number' && Number.isFinite(targetMsgIdx) && targetMsgIdx >= 0) ? targetMsgIdx : null;
         await vnLoadChatMessage(validIdx, restoreStepIdx);
+        void vnCheckForUpdate();
         if (initialModal) {
             vnSubModal = initialModal;
             if (initialModal === 'fms') vnFmsStage = 'list';
