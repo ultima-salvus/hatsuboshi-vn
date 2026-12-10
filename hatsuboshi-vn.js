@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.3.0
+//@version 1.3.0.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.0). 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.0.1). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.3.0";
+    const VERSION = "1.3.0.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.3.0";
+    const APP_LABEL = "하츠보시 VN 1.3.0.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -81,7 +81,7 @@
         openRouterApiKey: "",
         openRouterModel: "fish-audio/s2.1-pro",
         baseUrl: "https://api.fish.audio/v1/tts",
-        apiModel: "s2.1-pro-free",
+        apiModel: "s3-pro-free",
         latency: "balanced",      // Fish 생성 방식: normal 최고 품질 · balanced 균형 · low 가장 빠름
         mp3Bitrate: 128,          // Fish mp3 음질: 64 · 128 · 192 kbps
         pronunciationDict: DEFAULT_PRONUNCIATION_DICT, // 👈 기본 발음 사전 프리셋 적용
@@ -1311,7 +1311,7 @@
 
     function directionStyle() {
         const model = G.provider === 'openrouter' ? G.openRouterModel : G.apiModel;
-        return /(?:^|\/)(?:s2(?:\.\d+)?(?:-|$)|drama-3(?:-|$))/i.test(model || 's2.1-pro-free') ? 'natural' : 'listed';
+        return /(?:^|\/)(?:s[23](?:\.\d+)?(?:-|$)|drama-3(?:-|$))/i.test(model || 's3-pro-free') ? 'natural' : 'listed';
     }
     function sanitizeEmotionTags(text, style = directionStyle()) {
         if (!text || typeof text !== 'string') return text;
@@ -3372,7 +3372,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             "Authorization": "Bearer " + apiKey,
             "Content-Type": "application/json"
         };
-        if (!isOpenRouter) headers["model"] = settings.apiModel || "s2.1-pro-free";
+        if (!isOpenRouter) headers["model"] = settings.apiModel || "s3-pro-free";
 
         const providerName = isOpenRouter ? "OpenRouter" : "Fish Audio";
         // The endpoint may be user-configured. Log only its host, never URL
@@ -6728,7 +6728,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
       </div>
       <div style="flex:1;">
         <label style="font-size:12px;color:#bac2de;">API Model</label>
-        <input type="text" class="ft-in" id="s-mdl" value="${esc(G.apiModel || 's2.1-pro-free')}" style="padding:8px;margin-top:4px;">
+        <input type="text" class="ft-in" id="s-mdl" value="${esc(G.apiModel || 's3-pro-free')}" style="padding:8px;margin-top:4px;">
       </div>
     </div>
   </div>
