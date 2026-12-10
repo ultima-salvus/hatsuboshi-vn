@@ -11527,7 +11527,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     // 현재 대사/나레이션 스텝에 해당하는 TTS 세그먼트 범위({from, to}) 찾기
     function vnIsVoiceableStep(step) {
-        return !!(step && (step.kind === 'dialogue' || step.kind === 'narration') && !step.isFmsPrompt);
+        if (!step || step.isFmsPrompt) return false;
+        if (step.kind === 'narration' && typeof G !== 'undefined' && G?.dialogueOnly) return false;
+        return step.kind === 'dialogue' || step.kind === 'narration';
     }
 
     function vnIsNarratorSeg(seg) {
@@ -11576,12 +11578,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const target = vnNormMatchText(step.plain || '');
         if (!target) return null;
         const isNarr = step.kind === 'narration';
+        if (isNarr && typeof G !== 'undefined' && G?.dialogueOnly) return null;
         const spk = String(step.speaker || '').trim().toLowerCase();
         let bestIdx = -1;
         let bestScore = 0;
         const normList = segments.map(seg => vnNormMatchText(seg?.rawText || seg?.text || ''));
         for (let i = 0; i < segments.length; i++) {
             const seg = segments[i];
+            const segIsNarr = vnIsNarratorSeg(seg);
+            // 서술(나레이션) 스텝은 절대 캐릭터 대사 세그먼트와 매칭하지 않음 (반대도 동일)
+            if (isNarr && !segIsNarr) continue;
+            if (!isNarr && segIsNarr) continue;
             const raw = normList[i];
             if (!raw) continue;
             let score = 0;
@@ -11598,13 +11605,11 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 }
             }
             if (score <= 0) continue;
-            const segIsNarr = vnIsNarratorSeg(seg);
             if (isNarr) {
-                score += segIsNarr ? 25 : -15;
+                score += 25;
             } else {
                 const segSpk = String(seg.speaker || '').trim().toLowerCase();
                 if (segSpk && spk && (spk.includes(segSpk) || segSpk.includes(spk))) score += 25;
-                else if (segIsNarr) score -= 20;
             }
             if (score > bestScore) {
                 bestScore = score;
@@ -12230,7 +12235,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     position: absolute; inset: 0;
     background-size: cover; background-position: center;
     background-color: #161b26;
-    transition: background-image 0.55s ease, filter 0.45s ease, opacity 0.35s ease;
+    transition: background-image 0.55s ease, filter 0.4s ease, transform 0.4s ease, opacity 0.35s ease;
     z-index: 1;
 }
 #hb-vn-root.is-flashback #hb-vn-bg {
@@ -12245,7 +12250,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #hb-vn-bg::after {
     content: ''; position: absolute; inset: 0;
     background: linear-gradient(180deg, rgba(10,14,22,0.22) 0%, rgba(10,14,22,0.04) 45%, rgba(10,14,22,0.42) 100%);
+    transition: background 0.38s ease;
     pointer-events: none;
+}
+/* 속마음 대사창 출력 시 인게임 연출: 배경만 부드럽게 암전·살짝 블러 처리 (스탠딩 캐릭터 선명도 유지) */
+#hb-vn-root.is-thought-scene #hb-vn-bg {
+    filter: brightness(0.42) saturate(0.86) blur(2.2px);
+    transform: scale(1.02);
+}
+#hb-vn-root.is-thought-scene.is-flashback #hb-vn-bg {
+    filter: sepia(0.36) saturate(0.72) brightness(0.40) blur(2.2px);
+    transform: scale(1.02);
+}
+#hb-vn-root.is-thought-scene #hb-vn-bg::after {
+    background: radial-gradient(ellipse at 50% 45%, rgba(8,10,16,0.32) 22%, rgba(4,6,10,0.70) 100%);
 }
 
 /* 스탠딩 레이어 (PC 최대 3인 / 모바일 화자 중앙 포커스, 머리~무릎 규격 하단 앵커) */
@@ -13654,6 +13672,7 @@ u[data-rt]::after {
         const activeEp = (step?.episode && (step.episode.loc || step.episode.title)) ? step.episode : vnEpisode;
         const isFlashback = /회상|과거|기억\s*속/.test(activeEp?.title || '') || /회상/.test(activeEp?.loc || '');
         root.classList.toggle('is-flashback', isFlashback);
+        root.classList.toggle('is-thought-scene', !isEndScreen && !vnTrainMode && !!step?.isThought);
         if (epWrap) {
             if (activeEp.loc || activeEp.title) {
                 epWrap.style.display = 'inline-flex';
