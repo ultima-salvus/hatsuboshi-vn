@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.3.2
+//@version 1.3.4
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.2). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.3.4). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 프롤로그 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 프롤로그 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.3.2";
+    const VERSION = "1.3.4";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.3.2";
+    const APP_LABEL = "하츠보시 VN 1.3.4";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -4185,7 +4185,14 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         } catch (err) { logError('[채팅 감시 실패]', err); }
         finally { _watching = false; }
     }
-    setInterval(watchChatState, G.pollMs || 800);
+    let _idleWatchTicks = 0;
+    setInterval(() => {
+        if (!vnActive && !isTtsSystemEnabled()) {
+            _idleWatchTicks = (_idleWatchTicks + 1) % 3;
+            if (_idleWatchTicks !== 0) return;
+        }
+        void watchChatState();
+    }, G.pollMs || 800);
 
     /* 미연시가 열려 있는 동안 문단 선택은 S2D.VN이 맡고, 음성·번역·캐시는 기존 엔진을 쓴다 */
     const VN_CHANNEL = 'rpvn.tts.v1';
@@ -11262,7 +11269,61 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return merged;
     }
 
-    function vnParseMessageToScene(rawText, harvestedImgUrls) {
+    function vnExtractEndingCg(rawMsg) {
+        const lines = String(rawMsg || '').split(/\r?\n/);
+        let bgLoc = '';
+        let endCg = null;
+        let hasEp = false;
+        let epKey = '';
+        for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line) continue;
+            const epM = line.match(/^\|?\[\|?\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|?\]\|?$/);
+            if (epM) {
+                const nk = epM[1].trim() + '|' + epM[2].trim();
+                if (hasEp && nk !== epKey) endCg = null;
+                epKey = nk;
+                hasEp = true;
+                continue;
+            }
+            const bgM = line.match(/^\[>\s*([a-zA-Z0-9_-]+\.[a-zA-Z]+(?:\.[a-zA-Z]+)?)\s*<\]$/);
+            if (bgM) {
+                const loc = bgM[1].trim().split('.')[0];
+                if (bgLoc && loc !== bgLoc) endCg = null;
+                bgLoc = loc;
+                continue;
+            }
+            const exitM = line.match(/^\[(?:exit|퇴장)\s*:\s*([^\]]+)\]$/i);
+            if (exitM && endCg) {
+                const ck = vnResolveCharKey(exitM[1].trim());
+                if (ck && endCg.charKey === ck) endCg = null;
+                continue;
+            }
+            const rawImgM = line.match(/<img\b[^>]*\bsrc\s*=\s*["']\s*(?:\{\{raw::([^}]+)\}\}|https?:\/\/[^"'\s]+\/emo\/([^"'\s]+?))\s*["'][^>]*>/i)
+                || line.match(/^\{\{raw::([^}]+)\}\}$/i);
+            if (rawImgM) {
+                const assetName = (rawImgM[1] || rawImgM[2] || '').trim();
+                if (/\bepisode\.(?:png|webp|jpe?g)$/i.test(assetName) || /^free start\./i.test(assetName)) continue;
+                const info = vnClassifyAsset(assetName);
+                if (info && info.charKey) {
+                    if (info.kind === 'cg') endCg = { assetName: info.name, url: null, charKey: info.charKey, bgLoc };
+                    else endCg = null;
+                }
+                continue;
+            }
+            const gokuM = line.match(/^\[\^(Gekka|Shion|Nadeshiko|Kanae)\.([a-zA-Z]+)\^\]$/i);
+            if (gokuM) {
+                const info = vnClassifyAsset(`${gokuM[1]}.${gokuM[2]}`);
+                if (info && info.charKey) {
+                    if (info.kind === 'cg') endCg = { assetName: info.name, url: null, charKey: info.charKey, bgLoc };
+                    else endCg = null;
+                }
+            }
+        }
+        return endCg;
+    }
+
+    function vnParseMessageToScene(rawText, harvestedImgUrls, initialCg = null) {
         const text = vnReplaceUserMacro(String(rawText || '')).replace(/\r\n/g, '\n');
         let nvlParaSeq = 0;
         const lines = text.split('\n');
@@ -11277,7 +11338,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
         // 현재 스탠딩 슬롯 상태 (최대 3인, LRU)
         let slots = []; // [{ charKey, assetName, url, lastTouched }]
-        let activeCg = null; // { assetName, url } | null
+        let activeCg = initialCg ? { assetName: initialCg.assetName, url: initialCg.url || null, charKey: initialCg.charKey || null, bgLoc: initialCg.bgLoc || "" } : null; // { assetName, url, charKey, bgLoc } | null
         let pendingAsset = null; // 다음 대사/묘사에 붙을 에셋
         let imgCursor = 0;
 
@@ -11294,7 +11355,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         function applyStanding(assetInfo, url, stepIdx) {
             if (!assetInfo || !assetInfo.charKey) return;
             if (assetInfo.kind === 'cg') {
-                activeCg = { assetName: assetInfo.name, url };
+                activeCg = { assetName: assetInfo.name, url, charKey: assetInfo.charKey, bgLoc: bgCode ? bgCode.split('.')[0] : '' };
                 return;
             }
             activeCg = null;
@@ -11355,10 +11416,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const bgM = line.match(/^\[>\s*([a-zA-Z0-9_-]+\.[a-zA-Z]+(?:\.[a-zA-Z]+)?)\s*<\]$/);
             if (bgM) {
                 const nextBg = bgM[1].trim();
-                if (steps.length > 0 && bgCode && nextBg.split('.')[0] !== bgCode.split('.')[0]) {
+                const nextLoc = nextBg.split('.')[0];
+                if (steps.length > 0 && bgCode && nextLoc !== bgCode.split('.')[0]) {
                     slots = [];
                     activeCg = null;
                     pendingAsset = null;
+                } else if (activeCg && activeCg.bgLoc && nextLoc !== activeCg.bgLoc) {
+                    activeCg = null;
                 }
                 bgCode = nextBg;
                 continue;
@@ -11368,7 +11432,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const exitM = line.match(/^\[(?:exit|퇴장)\s*:\s*([^\]]+)\]$/i);
             if (exitM) {
                 const ck = vnResolveCharKey(exitM[1].trim());
-                if (ck) slots = slots.filter(s => s.charKey !== ck);
+                if (ck) {
+                    slots = slots.filter(s => s.charKey !== ck);
+                    if (activeCg && activeCg.charKey === ck) activeCg = null;
+                }
                 continue;
             }
 
@@ -11775,6 +11842,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
         vnWaitingResponse = true;
         vnSubModal = null;
+        vnTrainMode = false;
+        if (vnStepIdx >= vnSteps.length && vnSteps.length > 0) {
+            vnStepIdx = vnSteps.length - 1;
+        }
         vnRenderStage();
 
         // 최초 1회(또는 플러그인 업데이트 직후) sendChat 권한 확인 팝업이 풀스크린 컨테이너 뒤에 가려지지 않도록 보호
@@ -11803,6 +11874,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 await api.showContainer('fullscreen');
             }
             // sendChat이 완료되면 AI 답변 생성도 끝난 상태이므로 최신 턴 즉시 로드!
+            vnWaitingResponse = false;
             if (vnActive) {
                 await vnLoadChatMessage(null);
             }
@@ -12034,7 +12106,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
             await vnResolveUserName();
             vnCurrentRawMsg = rawMsg;
-            const parsed = vnParseMessageToScene(rawMsg, []);
+            let initialCg = null;
+            const curAiPos = vnTotalAiMsgs.indexOf(idx);
+            if (curAiPos > 0) {
+                const prevAiMsg = msgs[vnTotalAiMsgs[curAiPos - 1]];
+                if (prevAiMsg && prevAiMsg.data) {
+                    initialCg = vnExtractEndingCg(String(prevAiMsg.data));
+                }
+            }
+            const parsed = vnParseMessageToScene(rawMsg, [], initialCg);
             const bgUrl = await vnResolveAllSceneMedia(parsed);
             vnIntroBannerUrl = parsed.introBanner ? await vnResolveAssetUrl(parsed.introBanner) : '';
             vnEpisode = parsed.episode;
@@ -12044,9 +12124,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             if (bgUrl) vnBgUrl = bgUrl;
             vnSteps = parsed.steps;
             vnChoices = parsed.choices.slice(0, 3);
-            vnStepIdx = Math.max(0, Math.min(Number(restoreStepIdx) || 0, vnSteps.length));
+            if (targetMsgIdx === null) vnWaitingResponse = false;
+            const maxStepIdx = vnWaitingResponse ? Math.max(0, vnSteps.length - 1) : vnSteps.length;
+            vnStepIdx = Math.max(0, Math.min(Number(restoreStepIdx) || 0, maxStepIdx));
             vnLastPlayedStepKey = '';
-            vnWaitingResponse = false;
 
             // 이 씬에 등장한 캐릭터들 자동 '만남(met)' 해금 (도감 첫인상 오픈!)
             let metChanged = false;
@@ -12106,11 +12187,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     function vnScheduleAutoNext(step, voiceStarted) {
         clearTimeout(vnAutoTimer);
-        if (!vnAutoPlay || !vnActive || vnSubModal || vnWaitingResponse) return;
-        if (vnStepIdx >= vnSteps.length) return;
+        if (!vnAutoPlay || !vnActive || vnSubModal) return;
+        const autoMax = vnWaitingResponse ? Math.max(0, vnSteps.length - 1) : vnSteps.length;
+        if (vnStepIdx >= autoMax) return;
 
         const go = () => {
-            if (!vnAutoPlay || !vnActive || vnSubModal || vnWaitingResponse) return;
+            if (!vnAutoPlay || !vnActive || vnSubModal) return;
             vnNextStep(true);
         };
 
@@ -12172,7 +12254,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     }
 
     function vnNextStep(fromAuto = false, fromEodBtn = false) {
-        if (vnWaitingResponse || vnSubModal) return;
+        if (vnSubModal) return;
         if (vnHiddenUi) {
             vnHiddenUi = false;
             vnRenderStage();
@@ -12180,6 +12262,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         }
         const curStep = vnSteps[vnStepIdx];
         if (curStep?.isFmsPrompt) {
+            if (vnWaitingResponse) {
+                vnShowToast('응답 생성 중에는 프롤로그를 변경할 수 없어!');
+                return;
+            }
             vnFmsStage = 'list';
             vnSubModal = 'fms';
             vnRenderStage();
@@ -12193,14 +12279,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             vnFinishTypingImmediate();
             return;
         }
-        if (vnStepIdx < vnSteps.length) {
+        const maxStep = vnWaitingResponse ? Math.max(0, vnSteps.length - 1) : vnSteps.length;
+        if (vnStepIdx < maxStep) {
             vnStepIdx += 1;
             vnRenderStage();
+        } else if (vnWaitingResponse && !fromAuto) {
+            vnShowToast('다음 응답 생성 중이야! 이전 턴·대사를 자유롭게 둘러볼 수 있어!');
         }
     }
 
     function vnPrevStep() {
-        if (vnWaitingResponse || vnSubModal) return;
+        if (vnSubModal) return;
         if (vnStepIdx > 0) {
             vnStepIdx -= 1;
             vnRenderStage();
@@ -12345,19 +12434,41 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     .gaku-vn-box { width: 78vw; max-width: 78vw; }
 }
 
-/* 이벤트 CG 컷인 레이어 */
+/* 이벤트 CG 풀배경 레이어 (Option B: PC 풀스크린 커버 / 모바일 세로 잘림 없는 전체 표시 + 블러 백드롭) */
 #hb-vn-cg {
     position: absolute; inset: 0; z-index: 3;
     display: none; align-items: center; justify-content: center;
-    padding: 58px 20px 180px 20px; box-sizing: border-box;
+    padding: 0; box-sizing: border-box;
+    overflow: hidden; background: #0a0d14;
     pointer-events: none;
 }
 #hb-vn-cg.active { display: flex; }
+#hb-vn-cg-bg {
+    position: absolute; inset: -24px; z-index: 0;
+    background-size: cover; background-position: center;
+    filter: blur(22px) brightness(0.45) saturate(1.1);
+    transform: scale(1.06);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
 #hb-vn-cg img {
-    max-width: min(860px, 94vw); max-height: 100%;
-    border-radius: 16px;
-    box-shadow: 0 18px 48px rgba(0,0,0,0.55), 0 0 0 2px rgba(255,255,255,0.28);
-    object-fit: contain;
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: center 25%;
+    border-radius: 0; box-shadow: none;
+    transition: opacity 0.35s ease, filter 0.35s ease;
+}
+#hb-vn-root.is-thought-scene #hb-vn-cg img {
+    filter: brightness(0.55) saturate(0.85);
+}
+@media (max-aspect-ratio: 1/1) {
+    #hb-vn-cg-bg { opacity: 1; }
+    #hb-vn-cg img {
+        width: 100%; height: auto;
+        max-width: 100%; max-height: 100%;
+        object-fit: contain; object-position: center;
+        box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+    }
 }
 
 /* 에피소드 사인 타이틀 인트로 애니메이션 (인게임 커뮤 오프닝 스타일: 어두운 배경 + 재생 중 본문 숨김) */
@@ -13509,11 +13620,13 @@ u[data-rt]::after {
 
 /* 로딩 & 토스트 */
 #hb-vn-wait {
-    position: absolute; bottom: 170px; left: 50%; transform: translateX(-50%);
-    z-index: 20; display: none; padding: 10px 20px; border-radius: 999px;
-    background: rgba(15, 20, 30, 0.82); color: #fff; font-size: 13px; font-weight: 700;
-    border: 1px solid rgba(255,165,0,0.6); box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 52px); left: 50%; transform: translateX(-50%);
+    z-index: 20; display: none; padding: 7px 16px; border-radius: 999px;
+    background: rgba(15, 20, 30, 0.86); color: #fde68a; font-size: 12px; font-weight: 800;
+    border: 1.5px solid rgba(255,165,0,0.65); box-shadow: 0 6px 20px rgba(0,0,0,0.38);
+    pointer-events: none; white-space: nowrap; backdrop-filter: blur(8px);
 }
+#hb-vn-root.is-waiting #hb-vn-btn-map { opacity: 0.45; }
 #hb-vn-wait.active { display: block; }
 #hb-vn-toast {
     position: absolute; top: 70px; left: 50%; transform: translateX(-50%) translateY(-8px);
@@ -13588,7 +13701,7 @@ u[data-rt]::after {
 <div id="hb-vn-root">
   <div id="hb-vn-bg"></div>
   <div id="hb-vn-chars"></div>
-  <div id="hb-vn-cg"><img id="hb-vn-cg-img" alt=""></div>
+  <div id="hb-vn-cg"><div id="hb-vn-cg-bg"></div><img id="hb-vn-cg-img" alt=""></div>
   <div id="hb-vn-intro"><img id="hb-vn-intro-img" alt=""></div>
 
   <div id="hb-vn-hud">
@@ -13660,7 +13773,7 @@ u[data-rt]::after {
   <div id="hb-vn-end"></div>
   <div id="hb-vn-train-screen"></div>
   <div id="hb-vn-modal"></div>
-  <div id="hb-vn-wait">✨ 다음 장면을 준비하고 있어...</div>
+  <div id="hb-vn-wait">✨ 다음 응답 생성 중... (이전 턴·대사 감상 가능)</div>
   <div id="hb-vn-toast"></div>
 </div>`;
     }
@@ -13701,6 +13814,7 @@ u[data-rt]::after {
 
         const waitEl = document.getElementById('hb-vn-wait');
         if (waitEl) waitEl.classList.toggle('active', vnWaitingResponse);
+        root.classList.toggle('is-waiting', vnWaitingResponse);
 
         // 4) 현재 스텝 결정 (턴 종료 화면일 때는 마지막 스텝의 배경/스탠딩 유지)
         const isEndScreen = vnStepIdx >= vnSteps.length;
@@ -13768,17 +13882,20 @@ u[data-rt]::after {
         // 5) 스탠딩 & CG 렌더링
         const charsEl = document.getElementById('hb-vn-chars');
         const cgEl = document.getElementById('hb-vn-cg');
+        const cgBg = document.getElementById('hb-vn-cg-bg');
         const cgImg = document.getElementById('hb-vn-cg-img');
         const chipsEl = document.getElementById('hb-vn-cast-chips');
 
         if (step?.cg && step.cg.url) {
             if (cgEl && cgImg) {
                 cgImg.src = step.cg.url;
+                if (cgBg) cgBg.style.backgroundImage = `url("${step.cg.url}")`;
                 cgEl.classList.add('active');
             }
             if (charsEl) charsEl.innerHTML = '';
         } else {
             if (cgEl) cgEl.classList.remove('active');
+            if (cgBg) cgBg.style.backgroundImage = '';
             const slots = step?.slots || [];
             const spkKey = step?.speakerKey || null;
             // 모바일 2인 이상일 때 포커스 대상 결정 (현재 화자 우선, 나레이션이면 최근 발화자)
@@ -14381,6 +14498,13 @@ u[data-rt]::after {
     function vnRenderSubModal() {
         const modal = document.getElementById('hb-vn-modal');
         if (!modal) return;
+        if (vnWaitingResponse && ['map', 'input', 'train', 'exam', 'fms'].includes(vnSubModal)) {
+            vnSubModal = null;
+            modal.classList.remove('active', 'is-fms');
+            modal.innerHTML = '';
+            vnShowToast('다음 응답 생성 중에는 맵·입력·선택을 사용할 수 없어!');
+            return;
+        }
         if (!vnSubModal) {
             modal.classList.remove('active', 'is-fms');
             modal.innerHTML = '';
@@ -15124,6 +15248,11 @@ ${specials.map((sp) => `
         document.getElementById('hb-vn-btn-map')?.addEventListener('click', (e) => {
             e.stopPropagation();
             vnMenuOpen = false;
+            if (vnWaitingResponse) {
+                vnShowToast('다음 응답 생성 중에는 월드맵을 열 수 없어!');
+                vnRenderStage();
+                return;
+            }
             vnSubModal = (vnSubModal === 'map') ? null : 'map';
             vnRenderStage();
         });
