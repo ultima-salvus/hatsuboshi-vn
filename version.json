@@ -1,6 +1,6 @@
 {
-  "plugin": "1.4.0",
+  "plugin": "1.4.0.1",
   "card": "0.9.4",
-  "note": "프로듀서 태블릿 PC OS · 14인 프로듀스 노트 · 육성 화면 리뉴얼 · TYPE-MOON식 NVL 서술 · TTS 출력 볼륨/영구할당/재생 안정화 · 상호작용 CG 카드 분리",
+  "note": "긴급 안정화 핫픽스: TTS 음성 중복 저장 제거 및 구버전 과대 채팅 자동 구출 · 전체 채팅 반복 IPC 호출 차단(10초 크래시 해결) · VN 대사 넘김 시 첫 대사 재시작 버그 수정",
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn"
 }

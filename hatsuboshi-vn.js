@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.4.0
+//@version 1.4.0.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.4.0). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 시작 에피소드 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 시작 에피소드 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.4.0.1). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 화풍 통일 3종 월드맵(캠퍼스·도심/양식 저택·교외/해변/산/료칸) · 길목 이동 화살표 · 전체 100곳 등록 · 대강당=스타디움 통합 · 사키 아바타 버그 수정. 프로듀스 캘린더(하루 3슬롯·4단계 정기 심사 결산) & 2장 일러스트 월드맵(54곳 이동·시간대별 캐릭터 아바타 조우) 신규 탑재. Cloudflare R2 CDN 직연동(23인 감정 1,679장 + 배경 1,255장 모듈 없이 즉시 로드). v3.b2 23인 감정 에셋(트레이너 3인·고쿠게츠 3인 포함) 및 24인 도감 완전 지원. TTS 루비 발음 치환, 인게임 원본 스타일 속마음 대사창, 시작 에피소드 선택 시 배경 즉시 동기화, 검수 완료 퍼스트 메시지 15종 반영. 모바일 전체화면 시작 에피소드 선택기, 하츠보시 학원 전용 락 · TTS ON/OFF 마스터 토글, 타입문(TYPE-MOON)식 NVL 서술/ADV 전환, 문장 단위 나레이터 보이스 1:1 싱크, PC 3인/모바일 화자 중앙 포커스 스탠딩, v3.b2 에셋 호환, 선택지·육성·스페셜 커뮤 분기 및 24인 TTS 완전 통합
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.4.0";
+    const VERSION = "1.4.0.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.4.0";
+    const APP_LABEL = "하츠보시 VN 1.4.0.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -1931,15 +1931,16 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         storeIndexTimer = setTimeout(() => { void flush(); }, 250);
     }
 
-    /* ══ V1.3.5 #11a 채팅 완전 할당 영구 저장 (새로고침·다른 기기 동기화) ══ */
+    /* ══ V1.4.0.1 채팅 경량 메타 동기화 (오디오는 storeApi 단일 저장 · 구버전 중복 $hb_tts_au_v1 자동 구출 정리) ══ */
     const CHAT_TTS_TR_KEY = '$hb_tts_tr_v1';
     const CHAT_TTS_AU_KEY = '$hb_tts_au_v1';
     const CHAT_TTS_META_KEY = '$hb_tts_meta_v1';
-    const CHAT_TTS_AU_BUDGET = 12 * 1024 * 1024;
+    const CHAT_TTS_MAX_TURNS = 60;
     let _chatTtsFlushTimer = null;
+    let _chatTtsFlushing = false;
     const _chatTtsPendingTr = new Map();
-    const _chatTtsPendingAu = new Map();
     const _chatTtsPendingMeta = new Map();
+    const _migratedLegacyAuChats = new Set();
 
     function u8ToBase64(u8) {
         let bin = '';
@@ -1956,6 +1957,38 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         return out;
     }
 
+    async function migrateLegacyChatAudioOnce(ci, chi, chat) {
+        try {
+            const sig = `${ci}_${chi}`;
+            if (_migratedLegacyAuChats.has(sig) || !chat?.scriptstate || !chat.scriptstate[CHAT_TTS_AU_KEY]) return;
+            _migratedLegacyAuChats.add(sig);
+            const rawAu = chat.scriptstate[CHAT_TTS_AU_KEY];
+            let auObj = null;
+            if (typeof rawAu === 'object') auObj = rawAu;
+            else { try { auObj = JSON.parse(String(rawAu)); } catch (_) { auObj = null; } }
+            if (auObj && typeof auObj === 'object') {
+                const index = await loadStoreIndex();
+                const st = await storeApi();
+                for (const [h, rec] of Object.entries(auObj)) {
+                    if (!rec?.b64) continue;
+                    if (index?.audio?.[h]) continue;
+                    try {
+                        const bytes = base64ToU8(rec.b64);
+                        if (bytes.byteLength >= 64) {
+                            await st.setItem('s2dtts_au_' + h, bytes);
+                            if (index) index.audio[h] = rec.storeKey ? [bytes.byteLength, rec.ts || Date.now(), rec.storeKey] : [bytes.byteLength, rec.ts || Date.now()];
+                        }
+                    } catch (_) { }
+                }
+                if (index) saveStoreIndexSoon(true);
+            }
+            delete chat.scriptstate[CHAT_TTS_AU_KEY];
+            if (typeof api.setChatToIndex === 'function') {
+                await api.setChatToIndex(ci, chi, chat);
+            }
+        } catch (e) { logError('[구버전 중복 오디오 정리 실패]', e); }
+    }
+
     async function readChatTtsBuckets() {
         try {
             const ci = await api.getCurrentCharacterIndex();
@@ -1963,58 +1996,63 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             if (ci === null || chi === null || ci < 0 || chi < 0) return null;
             const chat = await api.getChatFromIndex(ci, chi);
             if (!chat) return null;
+            if (chat.scriptstate && chat.scriptstate[CHAT_TTS_AU_KEY]) {
+                await migrateLegacyChatAudioOnce(ci, chi, chat);
+            }
             const ss = chat.scriptstate || {};
             const parseJson = (v) => {
                 if (!v) return {};
                 if (typeof v === 'object') return v;
                 try { return JSON.parse(String(v)); } catch (_) { return {}; }
             };
-            return { ci, chi, chat, tr: parseJson(ss[CHAT_TTS_TR_KEY]), au: parseJson(ss[CHAT_TTS_AU_KEY]), meta: parseJson(ss[CHAT_TTS_META_KEY]) };
+            return { ci, chi, chat, tr: parseJson(ss[CHAT_TTS_TR_KEY]), meta: parseJson(ss[CHAT_TTS_META_KEY]) };
         } catch (_) { return null; }
+    }
+
+    function trimTurnDict(dict, maxKeys) {
+        const keys = Object.keys(dict || {});
+        if (keys.length <= maxKeys) return dict;
+        for (let i = 0; i < keys.length - maxKeys; i++) delete dict[keys[i]];
+        return dict;
     }
 
     function scheduleChatTtsFlush(immediate = false) {
         clearTimeout(_chatTtsFlushTimer);
         const run = async () => {
-            if (!_chatTtsPendingTr.size && !_chatTtsPendingAu.size && !_chatTtsPendingMeta.size) return;
+            if (_chatTtsFlushing) {
+                if (_chatTtsPendingTr.size || _chatTtsPendingMeta.size) {
+                    _chatTtsFlushTimer = setTimeout(() => { void run(); }, 1200);
+                }
+                return;
+            }
+            if (!_chatTtsPendingTr.size && !_chatTtsPendingMeta.size) return;
             if (typeof api.setChatToIndex !== 'function') return;
+            _chatTtsFlushing = true;
             try {
                 const b = await readChatTtsBuckets();
                 if (!b) return;
-                const { ci, chi, chat, tr, au, meta } = b;
+                const { ci, chi, chat, tr, meta } = b;
                 if (!chat.scriptstate) chat.scriptstate = {};
+                if (chat.scriptstate[CHAT_TTS_AU_KEY]) delete chat.scriptstate[CHAT_TTS_AU_KEY];
                 for (const [sk, lines] of _chatTtsPendingTr.entries()) {
                     tr[sk] = Object.assign(tr[sk] || {}, lines);
                 }
                 _chatTtsPendingTr.clear();
-                for (const [h, rec] of _chatTtsPendingAu.entries()) {
-                    if (rec === null) delete au[h];
-                    else au[h] = rec;
-                }
-                _chatTtsPendingAu.clear();
                 for (const [sk, rows] of _chatTtsPendingMeta.entries()) {
                     if (rows === null) delete meta[sk];
                     else meta[sk] = rows;
                 }
                 _chatTtsPendingMeta.clear();
-                const auEntries = Object.entries(au);
-                let totalSz = auEntries.reduce((n, [, v]) => n + (Number(v?.size) || 0), 0);
-                if (totalSz > CHAT_TTS_AU_BUDGET) {
-                    auEntries.sort((a, b2) => (a[1]?.ts || 0) - (b2[1]?.ts || 0));
-                    for (const [h, v] of auEntries) {
-                        if (totalSz <= CHAT_TTS_AU_BUDGET * 0.85) break;
-                        totalSz -= Number(v?.size) || 0;
-                        delete au[h];
-                    }
-                }
+                trimTurnDict(tr, CHAT_TTS_MAX_TURNS);
+                trimTurnDict(meta, CHAT_TTS_MAX_TURNS);
                 chat.scriptstate[CHAT_TTS_TR_KEY] = JSON.stringify(tr);
-                chat.scriptstate[CHAT_TTS_AU_KEY] = JSON.stringify(au);
                 chat.scriptstate[CHAT_TTS_META_KEY] = JSON.stringify(meta);
                 await api.setChatToIndex(ci, chi, chat);
-            } catch (e) { logError('[채팅 TTS 영구 동기화 실패]', e); }
+            } catch (e) { logError('[채팅 TTS 메타 동기화 실패]', e); }
+            finally { _chatTtsFlushing = false; }
         };
         if (immediate) { void run(); return; }
-        _chatTtsFlushTimer = setTimeout(() => { void run(); }, 450);
+        _chatTtsFlushTimer = setTimeout(() => { void run(); }, 1500);
     }
 
     async function saveTurnLineMeta(storeKey, segList) {
@@ -2153,20 +2191,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             try { bytes = storedBytes(await (await storeApi()).getItem('s2dtts_au_' + h)); }
             catch (e) { logError('[저장된 음성 읽기 실패]', e); }
         }
-        if (!bytes && !storeForgotten.has(h)) {
-            const b = await readChatTtsBuckets();
-            const remoteAu = b?.au?.[h];
-            if (remoteAu && remoteAu.b64) {
-                try {
-                    bytes = base64ToU8(remoteAu.b64);
-                    if (index && bytes.byteLength > 0) {
-                        await (await storeApi()).setItem('s2dtts_au_' + h, bytes);
-                        index.audio[h] = remoteAu.storeKey ? [bytes.byteLength, Date.now(), remoteAu.storeKey] : [bytes.byteLength, Date.now()];
-                        saveStoreIndexSoon(true);
-                    }
-                } catch (_) { bytes = null; }
-            }
-        }
+
         if (!bytes || storeForgotten.has(h)) {
             if (!bytes && index?.audio[h]) { delete index.audio[h]; saveStoreIndexSoon(); }
             return null;
@@ -2197,15 +2222,10 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const h = storeHash(key);
         try {
             const bytes = new Uint8Array(await blob.arrayBuffer()), size = bytes.byteLength;
-            const copyForChat = bytes.slice();
             await (await storeApi()).setItem('s2dtts_au_' + h, bytes);
             storeForgotten.delete(h);
             index.audio[h] = storeKey ? [size, Date.now(), storeKey] : [size, Date.now()];
             saveStoreIndexSoon(true);
-            if (size > 0 && size <= 1500000) {
-                _chatTtsPendingAu.set(h, { b64: u8ToBase64(copyForChat), size, storeKey: storeKey || '', ts: Date.now() });
-                scheduleChatTtsFlush(false);
-            }
             await trimStoredAudio();
         } catch (e) { logError('[음성 저장 실패]', e); }
     }
@@ -4028,14 +4048,16 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     }
     const nz = s => String(s).replace(/[\s\u200b]/g, '').replace(/[「」『』\u201C\u201D"'’‘()（）\[\]*_~`]/g, '');
     async function checkAndTriggerStep(forcedStep = null, fromDirectClick = false, snapshot = null) {
+        if (typeof vnActive !== 'undefined' && vnActive) return;
         if (!isTtsSystemEnabled() || !(await isHatsuboshiCard())) return;
         if (vnSession || vnHoldActive() || !hasValidKey() || pendingOutput) return;
         try {
             await ensureCfg();
             snapshot ||= await readChatSnapshot();
             if (!snapshot || vnHoldActive(snapshot.chatKey)) return;
+            if (typeof vnActive !== 'undefined' && vnActive) return;
             const ready = await prepareChatSegments(snapshot);
-            if (vnSession || vnHoldActive(snapshot.chatKey) || !ready || currentResponseKey !== snapshot.key) return;
+            if ((typeof vnActive !== 'undefined' && vnActive) || vnSession || vnHoldActive(snapshot.chatKey) || !ready || currentResponseKey !== snapshot.key) return;
             const step = forcedStep ?? getCurrentStepValue(latestMergedState, snapshot.chat);
             const target = step > 0 ? step : 1;
             if (target === lastStepValue && !(fromDirectClick && activePlaybackStep !== target)) return;
@@ -4049,21 +4071,35 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             } else if (stepRange(target)) playStep(target);
         } catch (err) { logError('[대사 처리 실패]', err); }
     }
+    let _lastWatchedChatSig = '';
     async function watchChatState() {
         if (_watching) return;
         _watching = true;
         try {
             const allowedCard = await isHatsuboshiCard();
             if (!allowedCard) {
+                _lastWatchedChatSig = '';
                 if (typeof vnActive !== 'undefined' && vnActive && typeof closeVnStage === 'function') closeVnStage();
                 if (typeof overlayOpen !== 'undefined' && overlayOpen && typeof closeOverlay === 'function') await closeOverlay();
                 if (curAudio) halt();
                 await clearInjectedHostButtons();
                 return;
             }
+            // 하츠보시 VN 모드가 켜져 있는 동안은 VN 엔진이 턴·보이스를 전담하므로 전체 채팅 폴링/자동재생을 완전 차단!
+            if (typeof vnActive !== 'undefined' && vnActive) return;
             if (!isTtsSystemEnabled() || !hasValidKey() || pendingOutput) return;
+            // RisuAI v3 output 리스너가 활성화된 상태에서는 채팅 인덱스 변경 시에만 전체 채팅을 읽음 (반복 전체 채팅 IPC 호출 원천 차단!)
+            const ciNow = await api.getCurrentCharacterIndex();
+            const chiNow = await api.getCurrentChatIndex();
+            if (ciNow === null || chiNow === null || ciNow < 0 || chiNow < 0) return;
+            const curSig = `${ciNow}_${chiNow}`;
+            if (committedOutputListener && curSig === _lastWatchedChatSig && currentResponseKey) return;
+            _lastWatchedChatSig = curSig;
             const snapshot = await readChatSnapshot();
             if (!snapshot) return;
+            if (snapshot.chat?.scriptstate?.[CHAT_TTS_AU_KEY]) {
+                void migrateLegacyChatAudioOnce(snapshot.ci, snapshot.chi, snapshot.chat);
+            }
             if (vnSession) {
                 if (snapshot.chatKey === vnSession.snapshot.chatKey && snapshot.key === vnSession.snapshot.key) return;
                 releaseVnSession();
@@ -4083,7 +4119,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             if (_idleWatchTicks !== 0) return;
         }
         void watchChatState();
-    }, G.pollMs || 800);
+    }, Math.max(Number(G.pollMs) || 2000, 1800));
 
     /* 미연시가 열려 있는 동안 문단 선택은 S2D.VN이 맡고, 음성·번역·캐시는 기존 엔진을 쓴다 */
     const VN_CHANNEL = 'rpvn.tts.v1';
@@ -4613,6 +4649,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         return null;
     }
     async function handleCommittedOutput(snapshot) {
+        if (typeof vnActive !== 'undefined' && vnActive) return;
         if (!isTtsSystemEnabled() || !(await isHatsuboshiCard())) return;
         if (!hasValidKey() || !snapshot) return;
         if (!await responseStillCurrent(snapshot)) return;
@@ -7224,16 +7261,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             const st = await storeApi();
 
             if (act === 'play') {
-                let bytes = auh ? storedBytes(await st.getItem('s2dtts_au_' + auh).catch(() => null)) : null;
-                if (!bytes && auh) {
-                    const b = await readChatTtsBuckets();
-                    if (b?.au?.[auh]?.b64) bytes = base64ToU8(b.au[auh].b64);
-                }
+                const bytes = auh ? storedBytes(await st.getItem('s2dtts_au_' + auh).catch(() => null)) : null;
                 if (!bytes) { api.alertError("저장된 음성을 찾지 못했습니다. [🎙️ 음성 재생성]을 눌러주세요."); return; }
                 try {
-                    if (_storePreviewAudio) { _storePreviewAudio.pause(); _storePreviewAudio = null; }
+                    if (_storePreviewAudio) {
+                        try { _storePreviewAudio.pause(); } catch (_) {}
+                        if (_storePreviewAudio._objUrl) { try { URL.revokeObjectURL(_storePreviewAudio._objUrl); } catch (_) {} }
+                        _storePreviewAudio = null;
+                    }
                     const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
                     _storePreviewAudio = new Audio(url);
+                    _storePreviewAudio._objUrl = url;
+                    _storePreviewAudio.onended = () => { try { URL.revokeObjectURL(url); } catch (_) {} };
                     await _storePreviewAudio.play();
                 } catch (err) { api.alertError("음성 재생 실패: " + err.message); }
             } else if (act === 'retrans') {
@@ -7286,9 +7325,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                     const newHash = storeHash(newKey);
                     await rememberAudio(newKey, capturedBlob, sk);
                     if (auh && auh !== newHash) {
-                        const bytes2 = new Uint8Array(await capturedBlob.arrayBuffer());
-                        await st.setItem('s2dtts_au_' + auh, bytes2);
-                        _chatTtsPendingAu.set(auh, { b64: u8ToBase64(bytes2.slice()), size: bytes2.byteLength, storeKey: sk, ts: Date.now() });
+                        try { await st.removeItem('s2dtts_au_' + auh); } catch (_) { }
+                        if (storeIndex?.audio?.[auh]) { delete storeIndex.audio[auh]; saveStoreIndexSoon(); }
                     }
                     auh = newHash;
                     row.setAttribute("data-auh", newHash);
@@ -12517,8 +12555,18 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const baseIsNarr = vnIsNarratorSeg(baseSeg);
         const baseSeedGroup = (!baseIsNarr && baseSeg?.seedGroup) ? String(baseSeg.seedGroup) : '';
         if (baseSeedGroup) {
-            while (from > 0 && segments[from - 1]?.seedGroup === baseSeedGroup && !vnIsNarratorSeg(segments[from - 1])) from--;
-            while (to < segments.length - 1 && segments[to + 1]?.seedGroup === baseSeedGroup && !vnIsNarratorSeg(segments[to + 1])) to++;
+            // 3줄 초과 분할 등으로 한 대사가 여러 VN 창으로 나뉜 경우, 현재 창(target)에 속한 세그먼트만 묶어 이전 창 첫 대사로 되감기는 버그를 차단!
+            const inCurrentBox = (j) => {
+                const s = segments[j];
+                if (!s || s.seedGroup !== baseSeedGroup || vnIsNarratorSeg(s)) return false;
+                if (!target) return true;
+                const r = normList[j];
+                if (!r) return false;
+                if (target.includes(r) || r.includes(target)) return true;
+                return r.length >= 4 && vnTextSimilarity(r, target).contain >= 0.72;
+            };
+            while (from > 0 && inCurrentBox(from - 1)) from--;
+            while (to < segments.length - 1 && inCurrentBox(to + 1)) to++;
         } else {
             const baseRaw = normList[bestIdx];
             const matchTarget = fullTarget || target;
@@ -12730,8 +12778,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             return false;
         }
         const rangeKey = `${vnChatIdx}_${vnMsgIdx}_${range.from}_${range.to}`;
-        // 문단 단위로 합쳐 생성된 나레이션 음성이 이미 재생 중이면 같은 문단의 다음 문장에서 끊고 재시작하지 않음
-        if (!manual && rangeKey === vnLastVoiceRangeKey && curAudio && !curAudio.paused) {
+        // 같은 세그먼트 범위(합쳐진 문단/분할 대사창 연속 구간)가 이미 재생되었거나 재생 중이면 다음 창에서 첫 문장부터 다시 재생하지 않음 (수동 다시듣기 manual=true는 허용)
+        if (!manual && rangeKey === vnLastVoiceRangeKey) {
             return true;
         }
         try {
