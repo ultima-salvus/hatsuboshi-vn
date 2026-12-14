@@ -1,6 +1,7 @@
 {
-  "plugin": "1.5.0",
-  "card": "0.9.4.5",
-  "note": "V1.5.0: R2 34곡 다중 BGM 크로스페이드 + 30% 오디오 덕킹 · 1학년 1반(사키/테마리/코토네/릴리야/스미카) 시작 에피소드 프리셋 풀보이스 · 유저 대사 타이핑 블립 & 선택지 클릭 VFX/SFX · 오디오 관리 단일 ZIP 일괄 다운로드 · 보이스 볼륨 햄버거 메뉴 이동 & 기본 BGM 70%",
-  "url": "https://github.com/ultima-salvus/hatsuboshi-vn"
+  "plugin": "1.6.0",
+  "card": "1.0.0",
+  "note": "V1.6.0: R2 풀-클라우드 이관(카드 UI 60종 + 퍼메 fms-data.json + 신규 배경 자동 인식) · 에셋 메이드/라이트보드(<lb-xnai>) CG 연동 · 백로그 턴 선택기 · Mbc1961GLM 헤더 통일 · 학원장 스탠딩 · 분할 대사 TTS 매칭 개선 · RisuAI 호스트 자동 업데이트 알림",
+  "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
+  "cardUrl": "https://arca.live/b/characterai/191937796"
 }
