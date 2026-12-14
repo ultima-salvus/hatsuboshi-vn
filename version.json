@@ -1,7 +1,7 @@
 {
-  "plugin": "1.6.0",
+  "plugin": "1.6.1",
   "card": "1.0.0",
-  "note": "V1.6.0: R2 풀-클라우드 이관(카드 UI 60종 + 퍼메 fms-data.json + 신규 배경 자동 인식) · 에셋 메이드/라이트보드(<lb-xnai>) CG 연동 · 백로그 턴 선택기 · Mbc1961GLM 헤더 통일 · 학원장 스탠딩 · 분할 대사 TTS 매칭 개선 · RisuAI 호스트 자동 업데이트 알림",
+  "note": "V1.6.1: 어당프·선택지 클릭 효과음(User Interaction.mp3 인라인) 교체 및 시노사와 히로 특유 어미 직전 쉼표 호흡 TTS 번역 반영",
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://arca.live/b/characterai/191937796"
 }
