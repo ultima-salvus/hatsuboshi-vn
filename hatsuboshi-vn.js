@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.2
+//@version 1.6.2.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2). Fish Audio 기본 TTS 모델 s3-pro-free 적용. NPC 텍스트 블립 제거(유저 전용), 오프닝 봇카드 드롭 설치 방해 차단, 수식 화자 매칭·잠깐 등장 스탠딩 자동 퇴장, 정사각형/세로 상호작용 CG 잘림 방지 자동 판별, 시노사와 히로 TTS 말투·감정 연기 재교정, 업데이트 토스트 내역 카드 지원.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2.1). 선택지 화면 하단 직접 입력칸 상시 분리 및 자동 높이·모바일 레이아웃 개선, Fish Audio 기본 TTS 모델 s3-pro-free 적용, 업데이트 토스트 내역 카드 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.2";
+    const VERSION = "1.6.2.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.2";
+    const APP_LABEL = "하츠보시 VN 1.6.2.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -10401,6 +10401,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     var vnLastPlayedStepKey = '';
     var vnWaitingResponse = false;
     var vnPendingInputText = '';
+    var vnDirectDraft = '';
     var vnPendingSendSeq = 0;
     var vnCancelledSendSeq = 0;
     const vnPreloadedImgCache = new Map();
@@ -15567,12 +15568,30 @@ u[data-rt]::after {
 
 /* 대사창 우측 하단/아래쪽 스페셜 분기 미니 바 (직접 입력 · 육성 · 스페셜 커뮤) */
 .hb-vn-action-dock {
-    position: fixed; right: 16px; bottom: 54px;
+    position: fixed; right: 16px; bottom: calc(128px + env(safe-area-inset-bottom, 0px));
     z-index: 16; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px;
     pointer-events: auto;
 }
 
 /* 우하단 상시 보이스 컨트롤 & 리롤 도크 (보이스 ON/OFF + 해당 대사 리롤 + 전체 리롤) */
+.hb-vn-direct-bar {
+    position: fixed; z-index: 16; left: 50%;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); width: min(680px, calc(100% - 28px));
+    box-sizing: border-box; display: flex; align-items: flex-end; gap: 8px;
+    padding: 8px; border-radius: 16px; pointer-events: auto;
+    background: rgba(255, 253, 249, 0.96); border: 1.5px solid #fed7aa;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.32);
+}
+.hb-vn-direct-bar textarea {
+    flex: 1; min-width: 0; min-height: 44px; max-height: 100px; overflow-y: auto;
+    box-sizing: border-box; padding: 10px 12px; resize: none;
+    border: 1.5px solid #fdba74; border-radius: 10px; outline: none;
+    background: #fff; color: #1c1917; font: 16px/1.4 'Presentation', sans-serif;
+    user-select: text; -webkit-user-select: text;
+}
+.hb-vn-direct-bar textarea:focus { border-color: #ff7a1a; box-shadow: 0 0 0 3px rgba(255,122,26,0.18); }
+.hb-vn-direct-bar button { min-height: 44px; white-space: nowrap; font-size: 13px; padding: 0 14px; border-radius: 10px; }
 #hb-vn-voice-dock {
     position: fixed; right: 16px; bottom: 14px;
     z-index: 18; display: flex; align-items: center; gap: 6px;
@@ -15637,6 +15656,9 @@ u[data-rt]::after {
     #hb-vn-end { padding-bottom: 178px; }
     .hb-gaku-choice-face { min-height: 60px; font-size: 0.94rem; padding: 12px 18px; }
     .hb-vn-choice-grid[data-count="3"] .hb-gaku-choice:first-child { width: 64%; min-width: 170px; }
+    .hb-vn-direct-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    .hb-vn-action-dock { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+    #hb-vn-end.has-direct-input { padding-bottom: 252px; }
 }
 
 /* 인게임 육성 모드 화면 (육성 레퍼런스 VDVR 스타일 — 배경/스탠딩 유지 + 하단 4열 레슨 & 우측 휴식) */
@@ -17213,6 +17235,7 @@ u[data-rt]::after {
     <button class="hb-gaku-choice" id="hb-vn-eod-btn"><span class="hb-gaku-choice-face">${esc(step.choiceText || '당신을 프로듀스 하게 해주세요.')}</span></button>
   </div>
 </div>`;
+                endEl.classList.remove('has-direct-input');
                 endEl.classList.add('active');
                 document.getElementById('hb-vn-eod-btn')?.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -17238,6 +17261,10 @@ u[data-rt]::after {
                     ? `<button class="hb-vn-mode-btn special" id="hb-vn-act-special">★ 스페셜 커뮤 (${esc(specials[0].label)})</button>`
                     : '';
 
+                const previousDirect = endEl.querySelector('#hb-vn-direct-inline');
+                const restoreDirectFocus = previousDirect && document.activeElement === previousDirect;
+                const directSelectionStart = restoreDirectFocus ? previousDirect.selectionStart : 0;
+                const directSelectionEnd = restoreDirectFocus ? previousDirect.selectionEnd : 0;
                 endEl.innerHTML = `
 <div class="hb-vn-choice-stage">
   <div class="hb-vn-choice-grid" data-count="${displayChoices.length}">
@@ -17248,14 +17275,23 @@ u[data-rt]::after {
   ${examBtn}
   ${specialBtn}
   <button class="hb-vn-mode-btn map" id="hb-vn-act-map">🗺️ 월드맵</button>
-  <button class="hb-vn-mode-btn commu" id="hb-vn-act-input">💬 직접 입력</button>
   <button class="hb-vn-mode-btn train" id="hb-vn-act-train">🎵 육성 진행</button>
   <button class="hb-vn-mode-btn" id="hb-vn-act-back">← 대사 보기</button>
-</div>`;
+</div>
+<form class="hb-vn-direct-bar" id="hb-vn-direct-form">
+  <textarea id="hb-vn-direct-inline" rows="1" aria-label="직접 대사 또는 행동 입력" placeholder="대사나 행동을 직접 입력해 줘... (Ctrl+Enter 전송)"></textarea>
+  <button type="submit" class="hb-vn-btn is-on">전송 ▶</button>
+</form>`;
                 endEl.classList.add('active');
+                endEl.classList.add('has-direct-input');
                 vnBindEndActions(specials, displayChoices);
+                if (restoreDirectFocus) {
+                    const directInput = document.getElementById('hb-vn-direct-inline');
+                    directInput?.focus({ preventScroll: true });
+                    directInput?.setSelectionRange(directSelectionStart, directSelectionEnd);
+                }
             } else {
-                endEl.classList.remove('active');
+                endEl.classList.remove('active', 'has-direct-input');
             }
         }
 
@@ -17763,15 +17799,34 @@ u[data-rt]::after {
                 });
             });
         });
-        document.getElementById('hb-vn-act-input')?.addEventListener('click', (e) => {
+        const directForm = document.getElementById('hb-vn-direct-form');
+        const directInput = document.getElementById('hb-vn-direct-inline');
+        if (directInput) {
+            const autoResizeDirect = () => {
+                directInput.style.height = 'auto';
+                directInput.style.height = Math.min(directInput.scrollHeight, 100) + 'px';
+            };
+            directInput.value = vnDirectDraft;
+            autoResizeDirect();
+            directInput.addEventListener('input', () => {
+                vnDirectDraft = directInput.value;
+                autoResizeDirect();
+            });
+            directInput.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    directForm?.requestSubmit();
+                }
+            });
+        }
+        directForm?.addEventListener('submit', (e) => {
+            e.preventDefault();
             e.stopPropagation();
-            vnSubModal = 'input';
-            vnRenderSubModal();
-        });
-        document.getElementById('hb-vn-act-commu')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            vnSubModal = 'input';
-            vnRenderSubModal();
+            const value = (directInput?.value || '').trim();
+            if (!value || vnWaitingResponse) return;
+            void vnSendToRisuChat(value).then(ok => {
+                if (ok && vnDirectDraft.trim() === value) vnDirectDraft = '';
+            });
         });
         document.getElementById('hb-vn-act-train')?.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -17967,30 +18022,6 @@ u[data-rt]::after {
                     logError('[VN 백로그 턴 로드 실패]', e);
                 }
             })();
-        } else if (vnSubModal === 'input') {
-            modal.innerHTML = `
-<div class="hb-vn-modal-box">
-  <div class="hb-vn-modal-hd"><span>💬 직접 대사 / 행동 입력</span><button class="hb-vn-btn" id="hb-vn-m-close">닫기</button></div>
-  <div class="hb-vn-modal-bd">
-    <textarea class="hb-vn-input-area" id="hb-vn-direct-ta" placeholder="프로듀서의 대사나 행동을 입력해 줘... (Ctrl+Enter로 즉시 전송)"></textarea>
-    <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button class="hb-vn-btn" id="hb-vn-m-cancel">취소</button>
-      <button class="hb-vn-btn is-on" id="hb-vn-m-send">전송하기 ▶</button>
-    </div>
-  </div>
-</div>`;
-            const ta = document.getElementById('hb-vn-direct-ta');
-            setTimeout(() => ta?.focus(), 40);
-            const doSend = () => {
-                const v = (ta?.value || '').trim();
-                if (!v) return;
-                void vnSendToRisuChat(v);
-            };
-            document.getElementById('hb-vn-m-send')?.addEventListener('click', doSend);
-            document.getElementById('hb-vn-m-cancel')?.addEventListener('click', () => { vnSubModal = null; vnRenderSubModal(); });
-            ta?.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); doSend(); }
-            });
         } else if (vnSubModal === 'train') {
             const acts = [
                 { icon: '🎤', title: '보컬 레슨', desc: '보컬 트레이너와 함께 발성·표현력을 집중 훈련한다.', prompt: '[육성 진행: 보컬 레슨] 보컬 레슨실로 이동해 아이돌과 함께 보컬 레슨을 진행한다.' },
