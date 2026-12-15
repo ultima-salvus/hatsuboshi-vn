@@ -19303,7 +19303,16 @@ ${specials.map((sp) => `
             onHatsuboshi = await isHatsuboshiCard();
             if (onHatsuboshi) {
                 const ch = await api.getCharacter();
-                localCard = String(ch?.character_version || ch?.data?.character_version || '').trim();
+                let rawVer = String(
+                    ch?.characterVersion || ch?.character_version ||
+                    ch?.data?.character_version || ch?.data?.characterVersion || ''
+                ).trim();
+                if (!rawVer) {
+                    const cn = String(ch?.creatorNotes || ch?.creator_notes || ch?.data?.creator_notes || '');
+                    const vm = cn.match(/\b[vV]?(\d+\.\d+(?:\.\d+)*)\b/);
+                    if (vm) rawVer = vm[1];
+                }
+                localCard = rawVer.replace(/^[vV]\s*/, '').trim();
             }
         } catch (_) { }
         const hasCardUpd = !!(onHatsuboshi && remoteCard && /^\d+\.\d+/.test(localCard) && vnCompareSemver(remoteCard, localCard) > 0);
@@ -19317,21 +19326,22 @@ ${specials.map((sp) => `
 
         const parts = [];
         if (hasPluginUpd) parts.push(`플러그인 V${vnEscUpd(remotePlugin)}`);
-        if (hasCardUpd) parts.push(`봇 카드 v${vnEscUpd(remoteCard)}`);
+        if (hasCardUpd) parts.push(`봇 카드 V${vnEscUpd(remoteCard)}`);
         const guides = [];
-        if (hasPluginUpd) guides.push('RisuAI 플러그인 목록에서 원클릭 업데이트할 수 있어요.');
-        if (hasCardUpd) guides.push('최신 배포글에서 캐릭터 카드를 업데이트해 주세요.');
-        const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn';
+        if (hasPluginUpd) guides.push('플러그인은 RisuAI 플러그인 목록에서 원클릭 업데이트할 수 있어요.');
+        if (hasCardUpd) guides.push('최신 봇 카드도 GitHub에서 함께 다운로드할 수 있어요!');
+        const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest';
         const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/191937796';
         const noteList = Array.isArray(meta.changes) && meta.changes.length
             ? meta.changes.map(s => String(s || '').trim()).filter(Boolean)
             : ((typeof meta.note === 'string' && meta.note.trim()) ? meta.note.trim().split(/\n|·/).map(s => s.trim()).filter(Boolean) : []);
 
+        const showSeparateCardBtn = hasCardUpd && safeCardUrl !== safeUrl;
         if (!vnActive) {
             if (allowHost) {
                 const hostBtns = [];
-                if (hasCardUpd) hostBtns.push(`<a href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ 배포글 열기</a>`);
-                if (hasPluginUpd) hostBtns.push(`<a href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#ff7a1a,#f59e0b);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ GitHub 열기</a>`);
+                if (showSeparateCardBtn) hostBtns.push(`<a href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ 배포글 열기</a>`);
+                hostBtns.push(`<a href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#ff7a1a,#f59e0b);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ GitHub에서 받기</a>`);
                 await vnShowHostUpdateToast(parts, guides, noteList, hostBtns.join(''), verSig);
             }
             return;
@@ -19347,8 +19357,8 @@ ${specials.map((sp) => `
               `</div>`
             : '';
         const vnLinks = [];
-        if (hasCardUpd) vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer">↗ 배포글 열기</a>`);
-        if (hasPluginUpd) vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer">↗ GitHub 열기</a>`);
+        if (showSeparateCardBtn) vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer">↗ 배포글 열기</a>`);
+        vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer">↗ GitHub에서 받기</a>`);
 
         el.innerHTML = `
             <div class="hb-vn-upd-head">
