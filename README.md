@@ -5,12 +5,12 @@
 - **플러그인 식별자**: `Hatsuboshi.VN`
 - **자동 업데이트 URL**: `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js`
 - **봇 카드 & 에셋 모듈 다운로드 (GitHub Releases)**: https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest
-- **아카라이브 배포글**: https://arca.live/b/characterai/191937796
+- **아카라이브 배포글**: https://arca.live/b/characterai/192215520
 
 ---
 
 ## 📦 다운로드 구성 (Releases)
-- **캐릭터 카드**: `하츠보시 학원 V1.0.1.jpeg`
+- **캐릭터 카드**: `하츠보시 학원 V1.0.2.jpeg`
 - **상호작용·NSFW 모듈**: `[v3.b3 상호작용·NSFW 모듈] 하츠보시 학원.charx`
 - **통합 VN+TTS 플러그인**: `hatsuboshi-vn.js` (RisuAI 자동 업데이트 지원)
 
@@ -18,10 +18,11 @@
 
 ## 📋 업데이트 로그
 
-### 플러그인 V1.6.2.1 (2026-12-16)
-- **선택지 직접 입력칸 상시 분리**: 선택지 화면 하단에 직접 대사·행동 입력 바(`.hb-vn-direct-bar`)를 상시 배치하고, `Ctrl+Enter` 전송 및 리렌더 시 입력 내용·포커스·커서 위치 유지 지원
+### 플러그인 V1.6.2.1 · 봇 카드 V1.0.2 (2026-12-16)
+- **선택지 직접 입력칸 상시 분리 & 액션 도크 중앙 배치**: 선택지 화면 하단에 직접 대사·행동 입력 바(`.hb-vn-direct-bar`)를 상시 배치하고, 월드맵~대사 보기 액션 도크(`.hb-vn-action-dock`)를 입력창 중앙 위(`.hb-vn-bottom-stack`)로 올려 한눈에 들어오도록 정리 (`Ctrl+Enter` 전송 및 리렌더 시 입력·포커스·커서 위치 유지)
 - **자동 높이 & 모바일 레이아웃 보정**: 여러 줄 입력 시 입력칸 높이가 최대 `100px`까지 자동 조절되며, 모바일 전송 버튼 글씨 크기·하단 도크 여백·`z-index` 레이어를 보정
 - **코드 정리**: 더 이상 쓰지 않는 직접 입력 모달(`vnSubModal === 'input'`) 및 미사용 리스너 제거
+- **봇 카드 V1.0.2**: 최신 로어북 반영본 패키징 및 업데이트 (`character_version: 1.0.2`)
 
 ### 플러그인 V1.6.2 · 봇 카드 V1.0.1 (2026-12-15)
 - **NPC 블립 제거**: 텍스트 블립 효과음을 완전히 유저 대사 전용으로 분리 (NPC 대사 블립 제거)

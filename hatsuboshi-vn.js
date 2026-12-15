@@ -15567,17 +15567,22 @@ u[data-rt]::after {
 }
 
 /* 대사창 우측 하단/아래쪽 스페셜 분기 미니 바 (직접 입력 · 육성 · 스페셜 커뮤) */
+.hb-vn-bottom-stack {
+    position: fixed; z-index: 16; left: 50%;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); width: min(680px, calc(100% - 28px));
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    pointer-events: none;
+}
 .hb-vn-action-dock {
-    position: fixed; right: 16px; bottom: calc(128px + env(safe-area-inset-bottom, 0px));
-    z-index: 16; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px;
+    width: 100%;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 7px;
     pointer-events: auto;
 }
 
 /* 우하단 상시 보이스 컨트롤 & 리롤 도크 (보이스 ON/OFF + 해당 대사 리롤 + 전체 리롤) */
 .hb-vn-direct-bar {
-    position: fixed; z-index: 16; left: 50%;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%); width: min(680px, calc(100% - 28px));
+    width: 100%;
     box-sizing: border-box; display: flex; align-items: flex-end; gap: 8px;
     padding: 8px; border-radius: 16px; pointer-events: auto;
     background: rgba(255, 253, 249, 0.96); border: 1.5px solid #fed7aa;
@@ -15656,8 +15661,7 @@ u[data-rt]::after {
     #hb-vn-end { padding-bottom: 178px; }
     .hb-gaku-choice-face { min-height: 60px; font-size: 0.94rem; padding: 12px 18px; }
     .hb-vn-choice-grid[data-count="3"] .hb-gaku-choice:first-child { width: 64%; min-width: 170px; }
-    .hb-vn-direct-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-    .hb-vn-action-dock { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+    .hb-vn-bottom-stack { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
     #hb-vn-end.has-direct-input { padding-bottom: 252px; }
 }
 
@@ -17271,17 +17275,19 @@ u[data-rt]::after {
     ${choiceBtns}
   </div>
 </div>
-<div class="hb-vn-action-dock">
-  ${examBtn}
-  ${specialBtn}
-  <button class="hb-vn-mode-btn map" id="hb-vn-act-map">🗺️ 월드맵</button>
-  <button class="hb-vn-mode-btn train" id="hb-vn-act-train">🎵 육성 진행</button>
-  <button class="hb-vn-mode-btn" id="hb-vn-act-back">← 대사 보기</button>
-</div>
-<form class="hb-vn-direct-bar" id="hb-vn-direct-form">
-  <textarea id="hb-vn-direct-inline" rows="1" aria-label="직접 대사 또는 행동 입력" placeholder="대사나 행동을 직접 입력해 줘... (Ctrl+Enter 전송)"></textarea>
-  <button type="submit" class="hb-vn-btn is-on">전송 ▶</button>
-</form>`;
+<div class="hb-vn-bottom-stack">
+  <div class="hb-vn-action-dock">
+    ${examBtn}
+    ${specialBtn}
+    <button class="hb-vn-mode-btn map" id="hb-vn-act-map">🗺️ 월드맵</button>
+    <button class="hb-vn-mode-btn train" id="hb-vn-act-train">🎵 육성 진행</button>
+    <button class="hb-vn-mode-btn" id="hb-vn-act-back">← 대사 보기</button>
+  </div>
+  <form class="hb-vn-direct-bar" id="hb-vn-direct-form">
+    <textarea id="hb-vn-direct-inline" rows="1" aria-label="직접 대사 또는 행동 입력" placeholder="대사나 행동을 직접 입력해 줘... (Ctrl+Enter 전송)"></textarea>
+    <button type="submit" class="hb-vn-btn is-on">전송 ▶</button>
+  </form>
+</div>`;
                 endEl.classList.add('active');
                 endEl.classList.add('has-direct-input');
                 vnBindEndActions(specials, displayChoices);
@@ -19362,7 +19368,7 @@ ${specials.map((sp) => `
         if (hasPluginUpd) guides.push('플러그인은 RisuAI 플러그인 목록에서 원클릭 업데이트할 수 있어요.');
         if (hasCardUpd) guides.push('최신 봇 카드도 GitHub에서 함께 다운로드할 수 있어요!');
         const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest';
-        const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/191937796';
+        const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/192215520';
         const noteList = Array.isArray(meta.changes) && meta.changes.length
             ? meta.changes.map(s => String(s || '').trim()).filter(Boolean)
             : ((typeof meta.note === 'string' && meta.note.trim()) ? meta.note.trim().split(/\n|·/).map(s => s.trim()).filter(Boolean) : []);
