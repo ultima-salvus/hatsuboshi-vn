@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.1
+//@version 1.6.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.1). Fish Audio 기본 TTS 모델 s3-pro-free 적용. 어당프/선택지 클릭 효과음(User Interaction.mp3) 및 시노사와 히로 특유 어투 TTS 번역 반영, 전 에셋 Cloudflare R2 풀-클라우드 이관(v1.0.0 초경량 카드 완전 호환), 에셋 메이드·라이트보드(<lb-xnai>) 삽화 CG 연동, 백로그 턴 선택기, Mbc1961GLM 헤더 통일, 학원장 스탠딩 및 분할 대사 TTS 매칭 개선.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2). Fish Audio 기본 TTS 모델 s3-pro-free 적용. NPC 텍스트 블립 제거(유저 전용), 오프닝 봇카드 드롭 설치 방해 차단, 수식 화자 매칭·잠깐 등장 스탠딩 자동 퇴장, 정사각형/세로 상호작용 CG 잘림 방지 자동 판별, 시노사와 히로 TTS 말투·감정 연기 재교정, 업데이트 토스트 내역 카드 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.1";
+    const VERSION = "1.6.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.1";
+    const APP_LABEL = "하츠보시 VN 1.6.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -1346,6 +1346,7 @@ Natural-Language Direction & Tag Types:
 - Point Vocal & Pause Cues (momentary sound or silence at that exact spot): Use [sigh], [gasp], [chuckle], [laugh], [clear throat] for a single vocal sound before or between phrases, and use ongoing tags like [sighing], [laughing], [sobbing], [panting] when the character speaks *while* doing so.
 - Dramatic Pauses: Insert [short pause] or [pause] only for genuine dramatic hesitation, shock, or a deliberate beat change in the scene. Do not insert pause tags after routine punctuation.
 - Add laughter, sighs, crying, or breath cues only when supported by the source or scene; do not invent spoken interjections. Leave narration ("지문") completely untagged. Follow the existing translation output format and return no commentary.
+- Character Baseline Override (Shinosawa Hiro / 시노사와 히로 / シノサワヒロ): ALWAYS maintain a deadpan, languid, quiet, low-energy delivery—use restrained cues such as [calm][soft tone], [indifferent][soft tone], [relaxed][muttering], or [slightly amused][soft tone]. NEVER assign loud or high-energy cues like [excited], [shouting], [screaming], [very happy], [delighted], or [extremely ...] to Hiro; even when she expresses joy, surprise, or interest, keep it flat, understated, and softly murmured.
 
 Reference emotion cues (examples, combinable with slightly / very / extremely or concise natural phrasing):
 [happy] [sad] [angry] [excited] [calm] [nervous] [confident] [surprised] [satisfied] [delighted] [scared] [worried] [upset] [frustrated] [depressed] [empathetic] [embarrassed] [disgusted] [moved] [proud] [relaxed] [grateful] [curious] [sarcastic] [disdainful] [unhappy] [anxious] [hysterical] [indifferent] [uncertain] [doubtful] [confused] [disappointed] [regretful] [guilty] [ashamed] [jealous] [envious] [hopeful] [lonely] [bored] [contemptuous] [sympathetic] [determined] [resigned]
@@ -1363,7 +1364,7 @@ Placement examples only—do not copy the example dialogue:
         }
         return `Direct the translated dialogue like a voice actor performing the scene. Preserve its meaning and wording while making the emotion, energy, and changes in delivery clearly audible.
 
-Read each line together with the surrounding dialogue, narration, and staging. Keep each character recognizable, but let their delivery change with the moment. Do not default to calm, quiet, or restrained speech when the scene calls for strong anger, excitement, fear, embarrassment, or urgency. When a character yells, screams, snaps, panics, or speaks forcefully, commit fully to high-intensity modifiers (very, extremely) paired with [shouting], [screaming], or [emphasis].
+Read each line together with the surrounding dialogue, narration, and staging. Keep each character recognizable, but let their delivery change with the moment. Do not default to calm, quiet, or restrained speech when the scene calls for strong anger, excitement, fear, embarrassment, or urgency. When a character yells, screams, snaps, panics, or speaks forcefully, commit fully to high-intensity modifiers (very, extremely) paired with [shouting], [screaming], or [emphasis]. EXCEPTION — Shinosawa Hiro (시노사와 히로 / シノサワヒロ): ALWAYS keep her delivery deadpan, languid, quiet, and flat ([calm][soft tone], [indifferent][soft tone], [relaxed][muttering]); NEVER use [excited], [shouting], [screaming], [very ...], or [extremely ...] for Hiro even when she feels happy or surprised.
 
 Treat each spoken sentence or clear breath group as its own acting unit. For this task, a tag block's scope ends at a full stop, exclamation mark, question mark (including 。！？), or a clear breath pause. Never rely on opening tags to cover all sentences in a dialogue item. At the start of EVERY new unit, explicitly write the emotion and delivery tags that apply there so vocal intensity never drops mid-line.
 
@@ -1428,8 +1429,8 @@ Match the speaker field to the corresponding character below and strictly apply 
   예문: 「あたしが本気で踊るとこ、見せたげる」
 - 카츠라기 릴리야 (Katakana: カツラギリーリヤ / Lilja): 1인칭 わたし. 조신하고 진심 어린 노력파. 누구에게나 부드럽고 정중한 존댓말(プロデューサーさん / 친한 또래는 スミカちゃん 등 〜ちゃん).
   예문: 「できることなら、何でもやります。」 / 「わたしなんか……とは、思うんです。だけど、この夢は、必ず叶えます。」
-- 시노사와 히로 (Katakana: シノサワヒロ / Hiro): 1인칭 わたし. 나른하고 초연한 마이페이스 천재. 상대 불문 짧고 잔잔한 반말+이름 호출(プロデューサー). ★특유 호흡: 어미 직전에 한 박자 쉬어 쉼표(、)로 표기(「そうだ、ね」「いい、ね」「〜だ、よ」「〜の、かな」). 맞장구도 「へえ」「なるほど」처럼 차분하게.
-  예문: 「いちばんわたしに向いてなさそうだから、かな。」 / 「そうだ、ね。ふふ……ままならない、ね。」 / 「へえ……いい、ね。」
+- 시노사와 히로 (Katakana: シノサワヒロ / Hiro): 1인칭 わたし. 나른하고 초연한 마이페이스 천재. 상대 불문 짧고 잔잔한 반말+이름 호출(プロデューサー). ★어미·종조사 절제: 일반 대화에서 종조사(「〜よ」「〜だよ」「〜か」「〜かな」「〜な」「〜じゃん」)와 감탄사(「ええっ」「えー」)를 거의 쓰지 않고, 담백한 확정 평서형(「〜た。」「〜てる。」), 솔직한 부탁(「〜て。」「連れてって。」), 짧은 체언 종결(「おためし。」「なるほど。」) 위주로 말함. 종조사를 쓰더라도 아주 가끔만 쉼표로 한 박자 띄워 표기(「〜、よ」「〜、ね」「〜、かな」)하며 원문에 없는 쉼표나 군더더기 추임새(「いい、ね。」)를 임의로 추가 금지. ★호칭 두 번 반복: 상대를 두 번 부를 때(예: "프로듀서, 프로듀서.")는 쉼표·공백 없이 붙여 표기(「プロデューサープロデューサー。」「チナチナ。」). ★감정 연기(TTS 태그): 항상 무덤덤·나른·저에너지 톤 유지([calm][soft tone], [indifferent][soft tone], [relaxed][muttering] 위주; 화낼 때도 「ふふ……わたし、怒りそう。」처럼 담담하고 살짝 웃음기 섞인 톤; [excited]/[shouting]/[very happy] 등 고에너지 태그 금지).
+  예문: 「プロデューサープロデューサー。」 / 「じゃあ、連れてって。」 / 「おためし。」 / 「ふふ……わたし、怒りそう。」 / 「なるほど、さすがプロデューサー、基準が厳しい、ね。」
 - 하나미 우메 (Katakana: ハナミウメ / Ume): 1인칭 あたし. 대형견처럼 에너지 넘치고 해맑은 직진형. 사키에게는 「お姉ちゃん」 반말, 동급생·프로듀서에게는 힘찬 반말, 선배에게는 존댓말.
   예문: 「あたしの夢は、お姉ちゃんに勝つことです！」 / 「これでどうだー！！」
 - 쿠라모토 치나 (Katakana: クラモトチナ / China): 1인칭 わたくし/私. 천진난만한 명문가 아가씨. 전원에게 아가씨 극존칭(「〜ですわ」「〜ますの」), 프로듀서는 「先生」 또는 「プロデューサーさん」.
@@ -4326,7 +4327,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     const REPLAY_BAR_STYLE = 'position:relative;display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;min-height:38px;margin:.75rem 0 .1rem;padding:4px 6px;box-sizing:border-box;border-radius:999px;border:1px solid #e6dccb;background:linear-gradient(90deg,rgba(255,253,249,.96),rgba(255,248,238,.94));box-shadow:0 6px 18px rgba(42,35,24,.12),0 2px 6px rgba(255,122,26,.08);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);';
     const REPLAY_BTN_STYLE = `order:${REPLAY_ORDER};display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 13px;margin:0;box-sizing:border-box;border:0;border-radius:999px;background:linear-gradient(125deg,#ff7a1a,#f5a623 58%,#38bdf8);color:#ffffff;font:800 12px/1 "Presentation","Pretendard",system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 3px 10px rgba(255,122,26,.24);cursor:pointer;`;
     const AM_FOOTER = '.x-risu-am-illustration-footer';
-    let replayDoc = null, replayClickId = null, replayScanning = false, replayStopped = false;
+    let replayDoc = null, replayClickId = null, replayDragId = null, replayDropId = null, replayScanning = false, replayStopped = false;
+    let _vnHostDropUntil = 0;
     async function replayList(v) {
         if (!v) return [];
         try { if (typeof api.unwarpSafeArray === 'function') return await api.unwarpSafeArray(v); } catch (e) { }
@@ -4342,6 +4344,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 replayDoc = await api.getRootDocument();
                 if (!replayDoc) return;
                 replayClickId = await replayDoc.addEventListener('click', ev => { void onReplayClick(ev).catch(err => logError('[다시 듣기]', err)); }, true);
+                try { replayDragId = await replayDoc.addEventListener('dragenter', () => { _vnHostDropUntil = Date.now() + 2000; }, true); } catch (_) { }
+                try { replayDropId = await replayDoc.addEventListener('drop', () => { _vnHostDropUntil = Date.now() + 2500; }, true); } catch (_) { }
             }
             const rows = await replayList(await replayDoc.querySelectorAll(
                 `.risu-chat[data-chat-index]:not([x-s2d-replay-skip-${REPLAY_KIND}]):not(:has([x-s2d-replay="${REPLAY_KIND}"]))`));
@@ -4557,10 +4561,33 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         play(picked.from, picked.to > picked.from);
     }
 
+    async function vnIsHostOverlayBlockingAt(x, y) {
+        if (!replayDoc) return false;
+        try {
+            const modals = await replayList(await replayDoc.querySelectorAll(
+                '[role="dialog"], [aria-modal="true"], dialog[open], .alert-modal, .fixed.inset-0.z-50, .fixed.inset-0.z-40, .fixed.inset-0.z-30, .fixed.inset-0[class*="bg-black"], .fixed.inset-0[class*="backdrop"]'
+            ));
+            for (const m of modals) {
+                let id = '', cls = '';
+                try { id = String(await m.getAttribute('id') || ''); } catch (_) { }
+                try { cls = String(await m.getAttribute('class') || ''); } catch (_) { }
+                if (/^hb-/.test(id) || /\bhb-(?:vn|tts|update|title)-/.test(cls)) continue;
+                let r = null; try { r = await m.getBoundingClientRect(); } catch (_) { continue; }
+                if (!r || r.width < 120 || r.height < 80) continue;
+                if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+            }
+        } catch (_) { }
+        return false;
+    }
+
     async function onReplayClick(ev) {
         if (replayStopped || !replayDoc || !ev || Number(ev.button) !== 0) return;
         if (!isHatsuboshiCardCached()) return;
+        if (Date.now() < _vnHostDropUntil) return;
+        if (typeof vnOpen !== 'undefined' && vnOpen) return;
         const x = ev.clientX, y = ev.clientY;
+        // RisuAI 호스트 모달(봇 카드 드롭 설치/확인창, 설정창, 알림창 등)이 클릭 위치를 덮고 있으면 절대 가로채지 않음!
+        if (await vnIsHostOverlayBlockingAt(x, y)) return;
         // 0-a) 타이틀 화면 우상단 🔊 BGM 토글 버튼 클릭 확인
         for (const bm of await replayList(await replayDoc.querySelectorAll('.hb-title-bgm-btn, .x-risu-hb-title-bgm-btn'))) {
             let r = null; try { r = await bm.getBoundingClientRect(); } catch (e) { continue; }
@@ -4621,6 +4648,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         replayStopped = true;
         if (!replayDoc) return;
         try { if (replayClickId) await replayDoc.removeEventListener('click', replayClickId, true); } catch (e) { }
+        try { if (replayDragId) await replayDoc.removeEventListener('dragenter', replayDragId, true); } catch (e) { }
+        try { if (replayDropId) await replayDoc.removeEventListener('drop', replayDropId, true); } catch (e) { }
         await clearInjectedHostButtons();
     }
     setInterval(() => {
@@ -11532,6 +11561,18 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (s === alias.toLowerCase()) return c.key;
             }
         }
+        // 2순위: 한국어 수식 화자("학원장 성대모사 하는 히로" 등)는 맨 끝 단어가 실제 화자이므로 suffix 일치 최우선!
+        let endKey = null, endLen = 0;
+        for (const c of VN_CHAR_MAP) {
+            for (const alias of c.names) {
+                const al = alias.toLowerCase();
+                if (al.length > endLen && s.endsWith(al)) {
+                    endKey = c.key;
+                    endLen = al.length;
+                }
+            }
+        }
+        if (endKey) return endKey;
         let bestKey = null, bestLen = 0;
         for (const c of VN_CHAR_MAP) {
             for (const alias of c.names) {
@@ -13032,6 +13073,14 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             return slots.map(s => ({ ...s }));
         }
 
+        function pruneIdleSlots(curStepIdx, activeKey) {
+            if (slots.length <= 1) return;
+            const kept = slots.filter(s => s.charKey === activeKey || (curStepIdx - (s.lastTouched || 0)) < 10);
+            if (kept.length > 0 && kept.length < slots.length) {
+                slots = kept;
+            }
+        }
+
         let inLbDataBlock = false;
         for (let i = 0; i < lines.length; i++) {
             const rawLine = lines[i];
@@ -13241,6 +13290,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                         const ex = slots.find(s => s.charKey === spkKey);
                         if (ex) ex.lastTouched = steps.length;
                     }
+                    if (spkKey) pruneIdleSlots(steps.length, spkKey);
                     const fullPlain = resolveRubyForSpeech(bodyRaw)
                         .replace(/<[^>]+>/g, '')
                         .replace(/^["“'‘(]+|["”'’)]+$/g, '')
@@ -14947,6 +14997,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     object-fit: cover; object-position: center 25%;
     border-radius: 0; box-shadow: none;
     transition: opacity 0.35s ease, filter 0.35s ease;
+}
+/* 정사각형/세로 비율 상호작용 에셋: PC·모바일 어떤 화면에서도 잘림 0% + 블러 백드롭 */
+#hb-vn-cg.is-contain #hb-vn-cg-bg { opacity: 1; }
+#hb-vn-cg.is-contain img {
+    width: auto; height: auto;
+    max-width: 100%; max-height: 100%;
+    object-fit: contain; object-position: center;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.6);
 }
 #hb-vn-root.is-thought-scene #hb-vn-cg img {
     filter: brightness(0.55) saturate(0.85);
@@ -16952,13 +17010,27 @@ u[data-rt]::after {
 
         if (hasStepCg && !vnManualHideCg) {
             if (cgEl && cgImg) {
-                cgImg.src = step.cg.url;
+                const applyCgFitMode = () => {
+                    const nw = cgImg.naturalWidth || 0;
+                    const nh = cgImg.naturalHeight || 0;
+                    if (nw > 0 && nh > 0) {
+                        // 가로가 충분히 긴 와이드 비율(1.25 이상: 사키·테마리·코토네 CG 및 가로 삽화)만 풀스크린 커버,
+                        // 나머지 정사각형/세로 비율 상호작용 에셋은 어떤 화면에서도 잘리지 않도록 contain 적용!
+                        cgEl.classList.toggle('is-contain', (nw / nh) < 1.25);
+                    }
+                };
+                cgImg.onload = applyCgFitMode;
+                if (cgImg.getAttribute('src') !== step.cg.url) {
+                    cgEl.classList.remove('is-contain');
+                    cgImg.src = step.cg.url;
+                }
+                if (cgImg.complete && cgImg.naturalWidth > 0) applyCgFitMode();
                 if (cgBg) cgBg.style.backgroundImage = `url("${step.cg.url}")`;
                 cgEl.classList.add('active');
             }
             if (charsEl) charsEl.innerHTML = '';
         } else {
-            if (cgEl) cgEl.classList.remove('active');
+            if (cgEl) cgEl.classList.remove('active', 'is-contain');
             if (cgBg) cgBg.style.backgroundImage = '';
             let slots = step?.slots || [];
             if (vnTrainMode && vnTrainFocusKey) {
@@ -17115,9 +17187,8 @@ u[data-rt]::after {
                     } else {
                         const voiceStarted = vnPlayStepVoice(step, false);
                         if (!voiceStarted) vnLastVoiceRangeKey = '';
-                        const isKnownCast = !!(step.speakerKey || vnResolveCharKey(rawSpkStr));
-                        const isUserOrUnvoicedSpk = !!(rawSpkStr && (isUserSpk || /^(?:프로듀서|producer|プロデューサー|p)$/i.test(rawSpkStr.trim()) || !isKnownCast));
-                        const playUserBlip = isUserOrUnvoicedSpk && ttsOn && !vnHasCustomUserVoice(rawSpkStr) && !voiceStarted;
+                        const isUserOnlySpk = !!(rawSpkStr && (isUserSpk || /^(?:프로듀서|producer|プロデューサー|p)$/i.test(rawSpkStr.trim())));
+                        const playUserBlip = isUserOnlySpk && ttsOn && !vnHasCustomUserVoice(rawSpkStr) && !voiceStarted;
                         if (playUserBlip) {
                             try { halt?.(); } catch (_) { }
                         }
@@ -19168,8 +19239,14 @@ ${specials.map((sp) => `
                 'background:rgba(15,23,42,0.96);color:#f8fafc;border:1.5px solid rgba(255,154,60,0.78);' +
                 'box-shadow:0 16px 40px rgba(0,0,0,0.5);font-family:Pretendard,sans-serif;line-height:1.55;'
             );
-            const noteLine = noteText
-                ? `<div style="margin-top:5px;font-size:11.5px;color:#cbd5e1;max-height:54px;overflow:hidden;">• ${vnEscUpd(noteText)}</div>`
+            const noteItems = Array.isArray(noteText)
+                ? noteText.map(s => String(s || '').trim()).filter(Boolean)
+                : String(noteText || '').split(/\n|·/).map(s => s.trim()).filter(Boolean);
+            const noteLine = noteItems.length
+                ? `<div style="margin-top:7px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:11.5px;color:#e2e8f0;max-height:112px;overflow-y:auto;line-height:1.5;">` +
+                  `<div style="font-size:10.5px;font-weight:800;color:#fbbf24;margin-bottom:3px;">📋 주요 업데이트 내역</div>` +
+                  noteItems.slice(0, 5).map(item => `<div>• ${vnEscUpd(item)}</div>`).join('') +
+                  `</div>`
                 : '';
             await box.setInnerHTML(
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">` +
@@ -19246,14 +19323,16 @@ ${specials.map((sp) => `
         if (hasCardUpd) guides.push('최신 배포글에서 캐릭터 카드를 업데이트해 주세요.');
         const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn';
         const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/191937796';
-        const noteText = (typeof meta.note === 'string' && meta.note.trim()) ? meta.note.trim() : '';
+        const noteList = Array.isArray(meta.changes) && meta.changes.length
+            ? meta.changes.map(s => String(s || '').trim()).filter(Boolean)
+            : ((typeof meta.note === 'string' && meta.note.trim()) ? meta.note.trim().split(/\n|·/).map(s => s.trim()).filter(Boolean) : []);
 
         if (!vnActive) {
             if (allowHost) {
                 const hostBtns = [];
                 if (hasCardUpd) hostBtns.push(`<a href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ 배포글 열기</a>`);
                 if (hasPluginUpd) hostBtns.push(`<a href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;border-radius:8px;background:linear-gradient(135deg,#ff7a1a,#f59e0b);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;">↗ GitHub 열기</a>`);
-                await vnShowHostUpdateToast(parts, guides, noteText, hostBtns.join(''), verSig);
+                await vnShowHostUpdateToast(parts, guides, noteList, hostBtns.join(''), verSig);
             }
             return;
         }
@@ -19261,8 +19340,12 @@ ${specials.map((sp) => `
         const el = document.getElementById('hb-vn-upd-toast');
         if (!el || !vnActive) return;
 
-        const noteHtml = noteText
-            ? `<div class="hb-vn-upd-note">• ${vnEscUpd(noteText)}</div>` : '';
+        const noteHtml = noteList.length
+            ? `<div class="hb-vn-upd-note" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);max-height:110px;overflow-y:auto;">` +
+              `<div style="font-size:10.5px;font-weight:800;color:#fbbf24;margin-bottom:2px;">📋 주요 업데이트 내역</div>` +
+              noteList.slice(0, 5).map(item => `<div>• ${vnEscUpd(item)}</div>`).join('') +
+              `</div>`
+            : '';
         const vnLinks = [];
         if (hasCardUpd) vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeCardUrl)}" target="_blank" rel="noopener noreferrer">↗ 배포글 열기</a>`);
         if (hasPluginUpd) vnLinks.push(`<a class="hb-vn-upd-btn primary" href="${vnEscUpd(safeUrl)}" target="_blank" rel="noopener noreferrer">↗ GitHub 열기</a>`);
