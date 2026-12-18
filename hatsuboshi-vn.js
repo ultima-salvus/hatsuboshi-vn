@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.2.3
+//@version 1.6.2.4
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2.3). 첫 전송 시 sendChat 권한 확인과 AI 생성을 분리하여 VN 화면이 숨겨지지 않고 응답 생성 중이 유지되도록 수정.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2.4). 채팅 하단 VN 버튼을 [처음부터 보기]·[선택지] 두 버튼으로 분리(선택지 즉시 진입), 모바일 에피소드 상태창 폰트·여백 축소 적용.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.2.3";
+    const VERSION = "1.6.2.4";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.2.3";
+    const APP_LABEL = "하츠보시 VN 1.6.2.4";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -4322,10 +4322,12 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     /* 채팅 메시지 아래 'TTS' 단추. S2D.VN의 'VN' 단추와 한 묶음([x-s2d-replay-bar])에 넣고,
        그 묶음과 Asset Maid 단추 묶음을 한 줄([x-s2d-replay-row])에 나란히 둔다. 모양은 Asset Maid 단추 묶음과 같다 */
     // 리스는 클릭한 요소를 플러그인에 알려 주지 않는다. 문서 클릭 좌표가 단추 사각형 안인지로 판별한다
-    const REPLAY_KIND = 'hbvn', REPLAY_ORDER = 1, REPLAY_LABEL = '🎬 VN 모드';
+    const REPLAY_KIND = 'hbvn', REPLAY_ORDER = 1, REPLAY_LABEL = '🎬 처음부터 보기';
+    const REPLAY_CHOICE_KIND = 'hbvn-choice', REPLAY_CHOICE_ORDER = 2, REPLAY_CHOICE_LABEL = '💬 선택지';
     const REPLAY_ROW_STYLE = 'display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;';
     const REPLAY_BAR_STYLE = 'position:relative;display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;min-height:38px;margin:.75rem 0 .1rem;padding:4px 6px;box-sizing:border-box;border-radius:999px;border:1px solid #e6dccb;background:linear-gradient(90deg,rgba(255,253,249,.96),rgba(255,248,238,.94));box-shadow:0 6px 18px rgba(42,35,24,.12),0 2px 6px rgba(255,122,26,.08);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);';
     const REPLAY_BTN_STYLE = `order:${REPLAY_ORDER};display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 13px;margin:0;box-sizing:border-box;border:0;border-radius:999px;background:linear-gradient(125deg,#ff7a1a,#f5a623 58%,#38bdf8);color:#ffffff;font:800 12px/1 "Presentation","Pretendard",system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 3px 10px rgba(255,122,26,.24);cursor:pointer;`;
+    const REPLAY_CHOICE_BTN_STYLE = `order:${REPLAY_CHOICE_ORDER};display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 12px;margin:0;box-sizing:border-box;border:1px solid rgba(255,122,26,.42);border-radius:999px;background:linear-gradient(125deg,#fff7ed,#ffedd5);color:#c2410c;font:800 12px/1 "Presentation","Pretendard",system-ui,sans-serif;letter-spacing:.04em;box-shadow:0 2px 8px rgba(42,35,24,.10);cursor:pointer;`;
     const AM_FOOTER = '.x-risu-am-illustration-footer';
     let replayDoc = null, replayClickId = null, replayDragId = null, replayDropId = null, replayScanning = false, replayStopped = false;
     let _vnHostDropUntil = 0;
@@ -4368,6 +4370,12 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 await btn.setAttribute('x-s2d-replay-id', id);
                 await btn.setStyleAttribute(REPLAY_BTN_STYLE);
                 await btn.setTextContent(REPLAY_LABEL);
+                const choiceBtn = await replayDoc.createElement('button');
+                await choiceBtn.setAttribute('x-s2d-replay', REPLAY_CHOICE_KIND);
+                await choiceBtn.setAttribute('x-s2d-replay-index', String(index));
+                await choiceBtn.setAttribute('x-s2d-replay-id', id);
+                await choiceBtn.setStyleAttribute(REPLAY_CHOICE_BTN_STYLE);
+                await choiceBtn.setTextContent(REPLAY_CHOICE_LABEL);
                 let rows = await replayList(await text.querySelectorAll('[x-s2d-replay-row]'));
                 if (!rows.length) {
                     const row = await replayDoc.createElement('div');
@@ -4385,6 +4393,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                     bars = [bar];
                 }
                 await bars[0].appendChild(btn);
+                await bars[0].appendChild(choiceBtn);
                 // 미연시와 동시에 줄·묶음을 만들었으면 문서 순서상 첫 것으로 합친다(SafeDOM은 찾을 때마다 새 객체를 줘서 객체로는 같은지 못 가린다)
                 for (const sel of ['[x-s2d-replay-bar]', '[x-s2d-replay-row]']) {
                     const [keep, ...extras] = await replayList(await text.querySelectorAll(sel));
@@ -4622,19 +4631,20 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             }
         }
         // 2) 메시지 전체 VN 모드 진입 버튼 클릭 확인
-        for (const b of await replayList(await replayDoc.querySelectorAll(`[x-s2d-replay="${REPLAY_KIND}"]`))) {
+        for (const b of await replayList(await replayDoc.querySelectorAll(`[x-s2d-replay="${REPLAY_KIND}"], [x-s2d-replay="${REPLAY_CHOICE_KIND}"]`))) {
             let r = null; try { r = await b.getBoundingClientRect(); } catch (e) { continue; }
             if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
             unlock();
             const _rIdx = Number(await b.getAttribute('x-s2d-replay-index'));
-            await openVnStage(Number.isFinite(_rIdx) ? _rIdx : null);
+            const _kind = String(await b.getAttribute('x-s2d-replay') || '');
+            await openVnStage(Number.isFinite(_rIdx) ? _rIdx : null, _kind === REPLAY_CHOICE_KIND ? 'end' : 0);
             return;
         }
     }
     async function clearInjectedHostButtons() {
         if (!replayDoc) return;
         try {
-            for (const b of await replayList(await replayDoc.querySelectorAll(`[x-s2d-replay="${REPLAY_KIND}"], [x-hb-line-tts]`))) await b.remove();
+            for (const b of await replayList(await replayDoc.querySelectorAll(`[x-s2d-replay="${REPLAY_KIND}"], [x-s2d-replay="${REPLAY_CHOICE_KIND}"], [x-hb-line-tts]`))) await b.remove();
             for (const bar of await replayList(await replayDoc.querySelectorAll('[x-s2d-replay-bar]:empty'))) await bar.remove();
             for (const text of await replayList(await replayDoc.querySelectorAll('.chattext:has(> [x-s2d-replay-row]:not(:has([x-s2d-replay])))'))) {
                 for (const row of await replayList(await text.querySelectorAll(':scope > [x-s2d-replay-row]:not(:has([x-s2d-replay]))'))) {
@@ -14486,7 +14496,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             vnChoices = parsed.choices.slice(0, 3);
             if (targetMsgIdx === null) vnWaitingResponse = false;
             const maxStepIdx = vnWaitingResponse ? Math.max(0, vnSteps.length - 1) : vnSteps.length;
-            vnStepIdx = Math.max(0, Math.min(Number(restoreStepIdx) || 0, maxStepIdx));
+            const jumpToChoices = restoreStepIdx === 'end';
+            vnStepIdx = jumpToChoices ? maxStepIdx : Math.max(0, Math.min(Number(restoreStepIdx) || 0, maxStepIdx));
             vnLastPlayedStepKey = '';
             vnLastVoiceRangeKey = '';
 
@@ -14532,7 +14543,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 }
             }
 
-            if (isTtsSystemEnabled() && vnActive && (!vnWaitingResponse || targetMsgIdx !== null)) {
+            if (!jumpToChoices && isTtsSystemEnabled() && vnActive && (!vnWaitingResponse || targetMsgIdx !== null)) {
                 await vnWaitForAllTtsReady(idx, rawMsg);
             }
             vnRenderStage();
@@ -15060,14 +15071,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     }
     /* 모바일 에피소드 상태창 초슬림 축소 & 버튼 크기 30% 축소 */
     #hb-vn-hud { padding: 7px 9px; }
-    .gaku-ep-badge {
-        padding: 3px 10px 3px 8px;
-        min-width: 96px; max-width: 56vw;
-        border-radius: 4px 14px 14px 4px;
-        line-height: 1.15;
-    }
-    .gaku-loc { font-size: 0.48rem; }
-    .gaku-ep  { font-size: 0.62rem; margin-top: 1px; }
     .hb-vn-btn { font-size: 9px; padding: 5px 8px; border-radius: 8px; gap: 3px; }
     .hb-vn-vbtn { font-size: 9px; padding: 5px 8px; gap: 3px; }
     /* 모바일 대사창 가로폭 화면의 78% (좌우 공백 여유 확보) */
@@ -15346,6 +15349,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 }
 .gaku-loc { font-size: 0.76rem; font-weight: 600; opacity: 0.9; }
 .gaku-ep  { font-size: 1.02rem; font-weight: 700; margin-top: 2px; }
+@media (max-width: 767px) {
+    .hb-vn-hud-left { max-width: 68vw; gap: 4px; }
+    .gaku-ep-badge {
+        padding: 5px 12px 5px 9px;
+        min-width: 112px; max-width: 66vw;
+        border-radius: 5px 16px 16px 5px;
+        line-height: 1.22;
+    }
+    .gaku-loc { font-size: 0.60rem; }
+    .gaku-ep  { font-size: 0.74rem; margin-top: 1px; }
+}
 
 .hb-vn-cast-chips { display: none; flex-wrap: wrap; gap: 5px; }
 @media (max-width: 767px) {
