@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.2.2
+//@version 1.6.2.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2.2). 선택지 직접 입력 전송 수정(샌드박스 iframe 대응), 월드맵 목적지 예약·인디케이터 합산 전송, VN 모드 NSFW CG 미표시·Blob 캐시 만료 버그 수정 및 자동 복구.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.2.3). 첫 전송 시 sendChat 권한 확인과 AI 생성을 분리하여 VN 화면이 숨겨지지 않고 응답 생성 중이 유지되도록 수정.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.2.2";
+    const VERSION = "1.6.2.3";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.2.2";
+    const APP_LABEL = "하츠보시 VN 1.6.2.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -14111,13 +14111,38 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         }
         vnRenderStage();
 
-        // 최초 1회(또는 플러그인 업데이트 직후) sendChat 권한 확인 팝업이 풀스크린 컨테이너 뒤에 가려지지 않도록 보호
+        // 최초 1회(또는 플러그인 업데이트 직후) sendChat 권한 확인 팝업만 분리 처리 -> AI 생성 중 VN 화면이 숨겨지지 않도록 즉시 복구!
         let tempHidden = false;
         if (!vnSessionSendPermOk) {
-            try {
-                await api.hideContainer();
-                tempHidden = true;
-            } catch (_) { }
+            if (typeof api.requestPluginPermission === 'function') {
+                let permOk = false;
+                try {
+                    await api.hideContainer();
+                    tempHidden = true;
+                    permOk = !!(await api.requestPluginPermission('sendChat'));
+                } catch (_) {
+                    permOk = true;
+                } finally {
+                    if (tempHidden && vnActive) {
+                        try { await api.showContainer('fullscreen'); } catch (_) { }
+                        tempHidden = false;
+                    }
+                }
+                if (mySendSeq <= vnCancelledSendSeq) return false;
+                if (!permOk) {
+                    vnWaitingResponse = false;
+                    vnPendingInputText = '';
+                    vnRenderStage();
+                    vnShowToast('메시지 전송 권한을 [허용]해 줘야 자동 전송이 작동해!');
+                    return false;
+                }
+                vnSessionSendPermOk = true;
+            } else {
+                try {
+                    await api.hideContainer();
+                    tempHidden = true;
+                } catch (_) { }
+            }
         }
 
         try {

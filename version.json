@@ -1,11 +1,10 @@
 {
-  "plugin": "1.6.2.2",
+  "plugin": "1.6.2.3",
   "card": "1.0.2",
-  "note": "선택지 직접 입력 전송 수정 · 월드맵 목적지 예약 인디케이터 연동 · VN NSFW CG 미표시 버그 수정",
+  "note": "첫 전송 시 VN 화면이 숨겨지지 않고 응답 생성 중이 유지되도록 sendChat 권한 확인 분리",
   "changes": [
-    "선택지 직접 입력칸 전송 버튼·Ctrl+Enter가 RisuAI iframe에서 동작하지 않던 버그 수정",
-    "월드맵 목적지 선택 시 선택지 화면 복귀 + 이동 예정 인디케이터 표시 및 선택지·직접 입력 합산 전송",
-    "VN 모드 NSFW CG 미표시 버그 수정 (Blob LRU 만료 캐시 정리, 연속/인라인/말미 태그 처리, onerror 자동 복구)"
+    "첫 전송(업데이트 직후 포함) 시 sendChat 권한 확인(requestPluginPermission)만 분리하고 즉시 VN 화면을 복구한 뒤 요청을 전송하도록 수정",
+    "권한 확인 중 응답 생성 완료까지 VN 화면이 닫혀 보이던 문제 해결"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/192215520"
