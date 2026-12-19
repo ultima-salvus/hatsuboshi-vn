@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.3.1
+//@version 1.6.3.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.1). 호스트 업데이트 토스트 닫기/숨기기 버튼 및 업데이트 직후 잔류 토스트 정리 수정, 스텔라 톡 추론 모델 토큰·JSON 파서·텍스트 폴백 보강.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.2). 스텔라 톡 본편 원문 분리(안전 메타 정보 전환)·거부 문구 말풍선 차단 및 선톡 현실화(시작 메시지 차단·현재 장면 인물 제외·쿨다운/확률 적용).
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.3.1";
+    const VERSION = "1.6.3.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.3.1";
+    const APP_LABEL = "하츠보시 VN 1.6.3.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -11158,6 +11158,36 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         }
     }
 
+    function vnTalkBuildSafeSceneMeta() {
+        const parts = [`현재 시각: ${vnTalkFormatTime()}`];
+        try {
+            const cal = (typeof vnGetCalState === 'function' ? vnGetCalState() : vnBondState.cal) || null;
+            if (cal) {
+                const sl = (typeof VN_CAL_SLOTS !== 'undefined' && Array.isArray(VN_CAL_SLOTS))
+                    ? (VN_CAL_SLOTS[cal.slot || 0] || VN_CAL_SLOTS[0])
+                    : null;
+                if (cal.active) {
+                    const season = (typeof VN_CAL_SEASONS !== 'undefined' && Array.isArray(VN_CAL_SEASONS))
+                        ? VN_CAL_SEASONS[Math.min(cal.seasonIdx || 0, Math.max(0, VN_CAL_SEASONS.length - 1))]
+                        : null;
+                    const sched = `Day ${cal.day || 1}${sl?.label ? ` ${sl.label}` : ''}${season?.name ? ` (${season.name}${Number.isFinite(cal.dDay) ? ` D-${cal.dDay}` : ''})` : ''}`;
+                    parts.push(`프로듀스 일정: ${sched}`);
+                } else if (sl?.label) {
+                    parts.push(`시간대: ${sl.label}`);
+                }
+            }
+        } catch (_) { }
+        const activeKey = typeof vnGetActiveIdolKey === 'function' ? vnGetActiveIdolKey() : '';
+        if (activeKey && activeKey !== 'default') {
+            parts.push(`현재 공식 담당 아이돌: ${vnGetCharLabel(activeKey)}`);
+        }
+        return parts.join(' / ');
+    }
+
+    function vnTalkIsRefusalText(s) {
+        return /거절합니다|지원하지 않습니다|생성할 수 없습니다|응답할 수 없습니다|성적.*역할극|성적으로\s*노골적|미성년자.*성적|I cannot fulfill|I can't assist with|cannot generate sexually explicit/i.test(String(s || ''));
+    }
+
     async function vnTalkGetRecentRpContext() {
         const clean = (s) => String(s || '')
             .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -11254,7 +11284,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
             const userName = vnCurrentUserName || '프로듀서';
             const activeIdolKey = vnGetActiveIdolKey();
-            const recentRp = await vnTalkGetRecentRpContext();
+            const safeMeta = vnTalkBuildSafeSceneMeta();
             const hist = rData.messages.slice(-12).map(m => {
                 const who = m.fromUser ? userName : vnGetCharLabel(m.sender || roomMeta.members[0]);
                 const body = m.stamp && !m.text
@@ -11275,17 +11305,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 : VN_TALK_STAMPS.slice(0, 8).map(s => `${s.id}(${s.mood})`).join(', ');
 
             const sys = [
-                '너는 학원 아이돌마스터(하츠보시 학원) 메신저 "스텔라 톡"의 캐릭터 답장 생성기다.',
-                '메신저 특유의 짧고 자연스러운 구어체로 답장하며, 오직 순수 JSON만 반환한다.',
+                '너는 학원 아이돌마스터(하츠보시 학원)의 건전한 일상 메신저 "스텔라 톡"의 캐릭터 답장 생성기다.',
+                '레슨, 일정, 식사, 컨디션, 일상 안부 같은 밝고 평범한 학교·아이돌 일상 메신저 대사로만 답장하며, 오직 순수 JSON만 반환한다.',
                 '서술/행동 지문(*웃는다* 등) 금지, 실제 모바일 톡 대사만 작성한다.',
                 `유저 이름: ${userName} (대학부 프로듀서과 소속으로, 고등부 아이돌과 1~3학년 전원보다 연상이다. 고등부 3학년을 유저의 선배로 부르지 말 것.)`,
-                '중요: 각 캐릭터는 반드시 자신의 [관계] 태그와 [최근 본편 RP 내용]을 최우선으로 따른다. [관계: 공식 담당 아이돌]이거나 최근 본편 RP에서 명시적으로 유저와 담당 계약을 맺은 캐릭터만 유저를 자신의 담당 프로듀서로 대하고, 그 외 캐릭터(타 아이돌 지인·미만남 초면·교직원·고쿠게츠 라이벌)는 절대 자신을 유저의 담당 아이돌로 착각하지 마라.'
+                '중요: 각 캐릭터는 반드시 자신의 [관계] 태그와 [일상 메타 정보]를 최우선으로 따른다. [관계: 공식 담당 아이돌]인 캐릭터만 유저를 자신의 담당 프로듀서로 대하고, 그 외 캐릭터(타 아이돌 지인·미만남 초면·교직원·고쿠게츠 라이벌)는 절대 자신을 유저의 담당 아이돌로 착각하지 마라.'
             ].join('\n');
             const usr = [
                 `채팅방: ${roomMeta.name} (${roomMeta.type === 'group' ? '그룹 단톡방' : '1:1 개인톡'})`,
                 `참여 멤버 및 유저와의 실제 관계:\n${memberDescs}`,
-                recentRp ? `\n최근 본편 RP 내용 (호칭·친분·계약 여부 판단 최우선 근거):\n${recentRp}` : '',
-                `\n최근 톡 내역:\n${hist}`,
+                `\n일상 메타 정보:\n${safeMeta}`,
+                `\n최근 스텔라 톡 내역:\n${hist}`,
                 `\n사용 가능 스티커 ID (어울릴 때만 가끔 1개 선택, 안 쓰면 ""): ${stampHint}`,
                 '',
                 `응답 규칙: ${roomMeta.type === 'group' ? '상황에 맞는 1~3명의 멤버가 자연스럽게 티키타카(총 1~3개 말풍선)' : '1~2개의 짧은 말풍선'}으로 답장해.`,
@@ -11300,6 +11330,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             ], { maxTokens: 1400, temperature: 0.78 });
             if (isStale()) return;
 
+            let hadRefusal = false;
             const parsed = vnTalkSafeParseJson(out);
             const rawReplies = Array.isArray(parsed?.replies)
                 ? parsed.replies
@@ -11310,19 +11341,25 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 const sender = validMembers.has(rawKey)
                     ? rawKey
                     : (vnResolveCharKey(rawKey) && validMembers.has(vnResolveCharKey(rawKey)) ? vnResolveCharKey(rawKey) : roomMeta.members[0]);
-                const text = String(rep?.text || '').trim().slice(0, 260);
+                const rawText = String(rep?.text || '').trim().slice(0, 260);
+                if (rawText && vnTalkIsRefusalText(rawText)) {
+                    hadRefusal = true;
+                    return { sender, text: '', stamp: '' };
+                }
                 const stampId = String(rep?.stamp || '').trim().split(/[(\s]/)[0].toLowerCase();
                 const stamp = VN_TALK_STAMP_MAP[stampId] ? stampId : '';
-                return { sender, text, stamp };
+                return { sender, text: rawText, stamp };
             }).filter(r => r.text || r.stamp);
 
-            if (!replies.length) {
+            if (!replies.length && !hadRefusal) {
                 const plain = String(out || '')
                     .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
                     .replace(/<think>[\s\S]*?<\/think>/gi, '')
                     .replace(/```(?:json)?|```/gi, '')
                     .trim();
-                if (plain && !plain.startsWith('{') && !plain.startsWith('[')) {
+                if (plain && vnTalkIsRefusalText(plain)) {
+                    hadRefusal = true;
+                } else if (plain && !plain.startsWith('{') && !plain.startsWith('[')) {
                     replies = plain.split(/\n+/)
                         .map(line => line.trim().slice(0, 220))
                         .filter(Boolean)
@@ -11332,9 +11369,11 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
 
             if (!replies.length) {
-                logError('[스텔라 톡 답장 파싱 실패]', String(out || '').slice(0, 400));
+                logError(hadRefusal ? '[스텔라 톡 답장 거절 필터]' : '[스텔라 톡 답장 파싱 실패]', String(out || '').slice(0, 400));
                 if (vnTalkTypingInfo?.roomId === roomId) vnTalkTypingInfo = null;
-                vnShowToast('⚠️ 스텔라 톡 답장 형식을 읽지 못했어요.');
+                vnShowToast(hadRefusal
+                    ? '⚠️ 스텔라 톡 답장을 생성하지 못했어요. 잠시 후 다시 보내 보세요.'
+                    : '⚠️ 스텔라 톡 답장 형식을 읽지 못했어요.');
                 vnTalkRefreshIfOpen();
                 return;
             }
@@ -11422,42 +11461,56 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     async function vnTalkMaybeProactive(rawMsg, msgIdx) {
         if (typeof callLLM !== 'function') return;
+        // 시작 메시지/초반 오프닝에서는 선톡 금지 (최소 2턴 이상 진행 후부터)
+        if (msgIdx <= 0 || !Array.isArray(vnTotalAiMsgs) || vnTotalAiMsgs.length < 2) return;
         const turnSig = `${vnChatIdx}_${msgIdx}`;
         const tState = vnGetTalkState();
         if (vnTalkProactiveTurns.has(turnSig) || tState.lastProactiveSig === turnSig) return;
         const text = String(rawMsg || '').trim();
         if (text.length < 60 || /\$firstmessage/i.test(text)) return;
+
+        // 쿨다운: 직전 선톡으로부터 최소 2턴 이상 경과
+        const lastIdx = Number.isFinite(Number(tState.lastProactiveMsgIdx)) ? Number(tState.lastProactiveMsgIdx) : -99;
+        if (msgIdx - lastIdx < 2) return;
+
+        // 현재 장면(vnSteps)에서 실시간으로 마주 보고 있는 캐릭터는 선톡 후보에서 제외
+        const presentChars = new Set();
+        for (const st of (Array.isArray(vnSteps) ? vnSteps : [])) {
+            if (st?.speakerKey) presentChars.add(st.speakerKey);
+            for (const sl of (Array.isArray(st?.slots) ? st.slots : [])) {
+                if (sl?.charKey) presentChars.add(sl.charKey);
+            }
+        }
+        const metKeys = Object.keys(vnBondState.met || {}).filter(k => VN_TALK_CONTACTS.includes(k));
+        const candidates = metKeys.filter(k => !presentChars.has(k));
+        if (!candidates.length) return;
+
         vnTalkProactiveTurns.add(turnSig);
         tState.lastProactiveSig = turnSig;
         void vnSaveBondState();
+
+        // 자연스러운 발동 확률 (첫 선톡 65%, 이후 45%)
+        const prob = lastIdx < 0 ? 0.65 : 0.45;
+        if (Math.random() >= prob) return;
+
         try {
             const activeKey = vnGetActiveIdolKey();
             const userName = vnCurrentUserName || '프로듀서';
-            const metKeys = Object.keys(vnBondState.met || {}).filter(k => VN_TALK_CONTACTS.includes(k));
-            const mentionedMet = metKeys.filter(k => text.includes(vnGetCharLabel(k)));
-            let targetKey = '';
-            if (mentionedMet.length) {
-                targetKey = mentionedMet[Math.floor(Math.random() * mentionedMet.length)];
-            } else if (activeKey && VN_TALK_CONTACTS.includes(activeKey)) {
-                targetKey = activeKey;
-            } else if (metKeys.length) {
-                targetKey = metKeys[Math.floor(Math.random() * metKeys.length)];
-            }
-            if (!targetKey) return; // 만난 캐릭터가 없으면 무작위 선톡 금지
+            const targetKey = candidates[Math.floor(Math.random() * candidates.length)];
 
             const roomId = `dm_${targetKey}`;
             const roomMeta = vnFindTalkRoomMeta(roomId);
             if (!roomMeta) return;
             const relDesc = vnTalkBuildRelationDesc(targetKey, activeKey, userName);
-            const recentRp = await vnTalkGetRecentRpContext();
+            const safeMeta = vnTalkBuildSafeSceneMeta();
             const stamps = VN_TALK_STAMPS.filter(s => s.char === targetKey).map(s => `${s.id}(${s.mood})`).join(', ');
-            const sys = '너는 하츠보시 학원 메신저 "스텔라 톡" 선톡 생성기다. 본편 장면이 끝난 뒤 발신자가 [관계]와 실제 본편 상황에 맞는 짧은 선톡 1개만 순수 JSON으로 반환한다. 담당 아이돌이 아니라면 절대 자신을 담당 아이돌로 착각하지 말 것.';
+            const sys = '너는 하츠보시 학원의 건전한 일상 메신저 "스텔라 톡" 선톡 생성기다. 지금 유저 곁에 없는 발신자가 [관계]와 [일상 메타 정보]에 맞는 짧고 평범한 일상 안부·레슨·일정·식사 선톡 1개만 순수 JSON으로 반환한다. 담당 아이돌이 아니라면 절대 자신을 담당 아이돌로 착각하지 말 것.';
             const usr = [
                 `발신자: ${targetKey} (${vnGetCharLabel(targetKey)})`,
                 `유저 이름: ${userName} (대학부 프로듀서과 소속)`,
                 relDesc,
                 `성격/말투: ${VN_TALK_PERSONAS[targetKey] || '자연스러운 아이돌 말투'}`,
-                `최근 본편 내용:\n${recentRp || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(-800)}`,
+                `일상 메타 정보: ${safeMeta}`,
                 stamps ? `사용 가능 스티커(어울릴 때만 선택): ${stamps}` : '',
                 '오직 JSON 한 줄로 답해: {"text":"짧은 선톡 1~2문장","stamp":""}'
             ].join('\n');
@@ -11467,6 +11520,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             ], { maxTokens: 1024, temperature: 0.85 });
             const parsed = vnTalkSafeParseJson(out);
             const msgText = String(parsed?.text || parsed?.replies?.[0]?.text || '').trim().slice(0, 220);
+            if (msgText && vnTalkIsRefusalText(msgText)) return;
             const stampId = String(parsed?.stamp || parsed?.replies?.[0]?.stamp || '').trim().split(/[(\s]/)[0].toLowerCase();
             const stamp = VN_TALK_STAMP_MAP[stampId] ? stampId : '';
             if (!msgText && !stamp) return;
@@ -11485,6 +11539,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             };
             rData.messages.push(msgObj);
             rData.lastAt = Date.now();
+            tState.lastProactiveMsgIdx = msgIdx;
             if (!isViewing) rData.unread = (rData.unread || 0) + 1;
             if (rData.messages.length > 80) rData.messages = rData.messages.slice(-80);
             await vnSaveBondState();
