@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.3.0-hotfix1
+//@version 1.6.3.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.0-hotfix1). 호스트 업데이트 토스트 닫기/숨기기 버튼 및 업데이트 직후 잔류 토스트 정리 수정, 스텔라 톡 추론 모델 토큰·JSON 파서·텍스트 폴백 보강.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.1). 호스트 업데이트 토스트 닫기/숨기기 버튼 및 업데이트 직후 잔류 토스트 정리 수정, 스텔라 톡 추론 모델 토큰·JSON 파서·텍스트 폴백 보강.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.3.0-hotfix1";
+    const VERSION = "1.6.3.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.3.0-hotfix1";
+    const APP_LABEL = "하츠보시 VN 1.6.3.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
