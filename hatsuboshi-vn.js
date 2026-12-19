@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.3.0
+//@version 1.6.3.0-hotfix1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.0). 태블릿 OS 스텔라 톡(메신저·이모티콘 26종·선톡·잠금화면/배지 알림) 추가, 24인 공식 프로필 교체, 시작 에피소드·개행·백로그·TTS 게이트·캘린더·나가기 버튼 UX 개선.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.0-hotfix1). 호스트 업데이트 토스트 닫기/숨기기 버튼 및 업데이트 직후 잔류 토스트 정리 수정, 스텔라 톡 추론 모델 토큰·JSON 파서·텍스트 폴백 보강.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.3.0";
+    const VERSION = "1.6.3.0-hotfix1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.3.0";
+    const APP_LABEL = "하츠보시 VN 1.6.3.0-hotfix1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -4317,7 +4317,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     if (typeof api.addPluginChannelListener === 'function') {
         await api.addPluginChannelListener(VN_CHANNEL, (message, meta) => { void handleVnMessage(message, meta).catch(err => logError('[미연시 연결 실패]', err)); });
     }
-    if (typeof api.onUnload === 'function') api.onUnload(() => { if (vnSession) sendVn('released', vnSession); releaseVnSession(); void removeReplayButtons(); });
+    if (typeof api.onUnload === 'function') api.onUnload(() => { if (vnSession) sendVn('released', vnSession); releaseVnSession(); void removeReplayButtons(); void vnRemoveHostUpdateToast(); });
 
     /* 채팅 메시지 아래 'TTS' 단추. S2D.VN의 'VN' 단추와 한 묶음([x-s2d-replay-bar])에 넣고,
        그 묶음과 Asset Maid 단추 묶음을 한 줄([x-s2d-replay-row])에 나란히 둔다. 모양은 Asset Maid 단추 묶음과 같다 */
@@ -11097,11 +11097,41 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     }
 
     function vnTalkSafeParseJson(raw) {
-        const s = String(raw || '').trim();
+        const s = String(raw || '')
+            .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .trim();
         if (!s) return null;
         try { return JSON.parse(s); } catch (_) { }
-        const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-        if (fence) { try { return JSON.parse(fence[1].trim()); } catch (_) { } }
+        const fences = [...s.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
+        for (let i = fences.length - 1; i >= 0; i--) {
+            try { return JSON.parse(fences[i][1].trim()); } catch (_) { }
+        }
+        const candidates = [];
+        let depth = 0, start = -1, inStr = false, esc = false;
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (inStr) {
+                if (esc) esc = false;
+                else if (ch === '\\') esc = true;
+                else if (ch === '"') inStr = false;
+                continue;
+            }
+            if (ch === '"') { inStr = true; continue; }
+            if (ch === '{') {
+                if (depth === 0) start = i;
+                depth++;
+            } else if (ch === '}' && depth > 0) {
+                depth--;
+                if (depth === 0 && start >= 0) {
+                    candidates.push(s.slice(start, i + 1));
+                    start = -1;
+                }
+            }
+        }
+        for (let i = candidates.length - 1; i >= 0; i--) {
+            try { return JSON.parse(candidates[i]); } catch (_) { }
+        }
         const brace = s.match(/\{[\s\S]*\}/);
         if (brace) { try { return JSON.parse(brace[0]); } catch (_) { } }
         return null;
@@ -11267,24 +11297,42 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const out = await callLLM([
                 { role: 'system', content: sys },
                 { role: 'user', content: usr }
-            ], { maxTokens: 420, temperature: 0.78 });
+            ], { maxTokens: 1400, temperature: 0.78 });
             if (isStale()) return;
 
             const parsed = vnTalkSafeParseJson(out);
-            const rawReplies = Array.isArray(parsed?.replies) ? parsed.replies : [];
+            const rawReplies = Array.isArray(parsed?.replies)
+                ? parsed.replies
+                : ((parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed.text || parsed.stamp)) ? [parsed] : []);
             const validMembers = new Set(roomMeta.members);
-            const replies = rawReplies.slice(0, 3).map(rep => {
+            let replies = rawReplies.slice(0, 3).map(rep => {
                 const rawKey = String(rep?.sender || '').trim();
                 const sender = validMembers.has(rawKey)
                     ? rawKey
                     : (vnResolveCharKey(rawKey) && validMembers.has(vnResolveCharKey(rawKey)) ? vnResolveCharKey(rawKey) : roomMeta.members[0]);
                 const text = String(rep?.text || '').trim().slice(0, 260);
-                const stampId = String(rep?.stamp || '').trim();
+                const stampId = String(rep?.stamp || '').trim().split(/[(\s]/)[0].toLowerCase();
                 const stamp = VN_TALK_STAMP_MAP[stampId] ? stampId : '';
                 return { sender, text, stamp };
             }).filter(r => r.text || r.stamp);
 
             if (!replies.length) {
+                const plain = String(out || '')
+                    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+                    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+                    .replace(/```(?:json)?|```/gi, '')
+                    .trim();
+                if (plain && !plain.startsWith('{') && !plain.startsWith('[')) {
+                    replies = plain.split(/\n+/)
+                        .map(line => line.trim().slice(0, 220))
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map(line => ({ sender: roomMeta.members[0], text: line, stamp: '' }));
+                }
+            }
+
+            if (!replies.length) {
+                logError('[스텔라 톡 답장 파싱 실패]', String(out || '').slice(0, 400));
                 if (vnTalkTypingInfo?.roomId === roomId) vnTalkTypingInfo = null;
                 vnShowToast('⚠️ 스텔라 톡 답장 형식을 읽지 못했어요.');
                 vnTalkRefreshIfOpen();
@@ -11416,10 +11464,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const out = await callLLM([
                 { role: 'system', content: sys },
                 { role: 'user', content: usr }
-            ], { maxTokens: 160, temperature: 0.85 });
+            ], { maxTokens: 1024, temperature: 0.85 });
             const parsed = vnTalkSafeParseJson(out);
-            const msgText = String(parsed?.text || '').trim().slice(0, 220);
-            const stampId = String(parsed?.stamp || '').trim();
+            const msgText = String(parsed?.text || parsed?.replies?.[0]?.text || '').trim().slice(0, 220);
+            const stampId = String(parsed?.stamp || parsed?.replies?.[0]?.stamp || '').trim().split(/[(\s]/)[0].toLowerCase();
             const stamp = VN_TALK_STAMP_MAP[stampId] ? stampId : '';
             if (!msgText && !stamp) return;
 
@@ -20886,14 +20934,24 @@ ${specials.map((sp) => `
     let vnUpdClosedInSession = false;
 
     function vnCompareSemver(a, b) {
-        const pa = String(a || '').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
-        const pb = String(b || '').replace(/^v/i, '').split('.').map(x => parseInt(x, 10) || 0);
-        const len = Math.max(pa.length, pb.length);
+        const parse = (s) => {
+            const cleaned = String(s || '').trim().replace(/^v/i, '');
+            const hm = cleaned.match(/-hotfix(\d+)$/i);
+            const base = hm ? cleaned.slice(0, hm.index) : cleaned;
+            return {
+                nums: base.split('.').map(x => parseInt(x, 10) || 0),
+                hotfix: hm ? (parseInt(hm[1], 10) || 0) : 0
+            };
+        };
+        const pa = parse(a);
+        const pb = parse(b);
+        const len = Math.max(pa.nums.length, pb.nums.length);
         for (let i = 0; i < len; i++) {
-            const da = pa[i] || 0;
-            const db = pb[i] || 0;
+            const da = pa.nums[i] || 0;
+            const db = pb.nums[i] || 0;
             if (da !== db) return da > db ? 1 : -1;
         }
+        if (pa.hotfix !== pb.hotfix) return pa.hotfix > pb.hotfix ? 1 : -1;
         return 0;
     }
 
@@ -20941,6 +20999,21 @@ ${specials.map((sp) => `
     }
 
     let vnHostUpdShownSig = '';
+    async function vnRemoveHostUpdateToast() {
+        try {
+            const doc = (typeof replayDoc !== 'undefined' && replayDoc)
+                ? replayDoc
+                : (typeof api.getRootDocument === 'function' ? await api.getRootDocument() : null);
+            if (!doc) return;
+            const list = await doc.querySelectorAll('[x-hb-upd-toast="1"]');
+            const len = list && typeof list.length === 'function' ? await list.length() : 0;
+            for (let i = 0; i < len; i++) {
+                const node = await list.at(i);
+                if (node) { try { await node.remove(); } catch (_) { } }
+            }
+        } catch (_) { }
+    }
+
     async function vnShowHostUpdateToast(parts, guides, noteText, linksHtml, verSig) {
         if (vnHostUpdShownSig === verSig) return;
         try {
@@ -20950,8 +21023,7 @@ ${specials.map((sp) => `
             if (!doc) return;
             const body = await doc.querySelector('body');
             if (!body) return;
-            const existing = await doc.querySelector('[x-hb-upd-toast="1"]');
-            if (existing) { try { await existing.remove(); } catch (_) { } }
+            await vnRemoveHostUpdateToast();
 
             vnHostUpdShownSig = verSig;
             const box = await doc.createElement('div');
@@ -20962,48 +21034,70 @@ ${specials.map((sp) => `
                 'background:rgba(15,23,42,0.96);color:#f8fafc;border:1.5px solid rgba(255,154,60,0.78);' +
                 'box-shadow:0 16px 40px rgba(0,0,0,0.5);font-family:Pretendard,sans-serif;line-height:1.55;'
             );
+
+            // 헤더 (제목 + ✕ 닫기 버튼 — DOMPurify의 x-* 속성 제거를 피해 createElement로 직접 생성)
+            const headRow = await doc.createElement('div');
+            await headRow.setStyleAttribute('display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;');
+            const titleEl = await doc.createElement('span');
+            await titleEl.setStyleAttribute('font-size:13px;font-weight:900;color:#fde68a;');
+            await titleEl.setTextContent(`✨ 하츠보시 학원 새 버전 (${parts.join(' · ')})`);
+            const closeBtn = await doc.createElement('button');
+            await closeBtn.setAttribute('x-hb-upd-act', 'close');
+            await closeBtn.setStyleAttribute('background:none;border:0;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 6px;');
+            await closeBtn.setTextContent('✕');
+            await headRow.appendChild(titleEl);
+            await headRow.appendChild(closeBtn);
+            await box.appendChild(headRow);
+
+            // 안내 문구
+            const guideEl = await doc.createElement('div');
+            await guideEl.setStyleAttribute('font-size:12px;color:#e2e8f0;');
+            await guideEl.setTextContent(guides.join(' '));
+            await box.appendChild(guideEl);
+
+            // 주요 업데이트 내역
             const noteItems = Array.isArray(noteText)
                 ? noteText.map(s => String(s || '').trim()).filter(Boolean)
                 : String(noteText || '').split(/\n|·/).map(s => s.trim()).filter(Boolean);
-            const noteLine = noteItems.length
-                ? `<div style="margin-top:7px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:11.5px;color:#e2e8f0;max-height:112px;overflow-y:auto;line-height:1.5;">` +
-                  `<div style="font-size:10.5px;font-weight:800;color:#fbbf24;margin-bottom:3px;">📋 주요 업데이트 내역</div>` +
-                  noteItems.slice(0, 5).map(item => `<div>• ${vnEscUpd(item)}</div>`).join('') +
-                  `</div>`
-                : '';
-            await box.setInnerHTML(
-                `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">` +
-                `<span style="font-size:13px;font-weight:900;color:#fde68a;">✨ 하츠보시 학원 새 버전 (${parts.join(' · ')})</span>` +
-                `<button type="button" x-hb-upd-act="close" style="background:none;border:0;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 6px;">✕</button>` +
-                `</div>` +
-                `<div style="font-size:12px;color:#e2e8f0;">${guides.join(' ')}</div>` +
-                noteLine +
-                `<div style="display:flex;gap:7px;margin-top:9px;justify-content:flex-end;flex-wrap:wrap;">` +
-                linksHtml +
-                `<button type="button" x-hb-upd-act="dismiss" style="padding:5px 10px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#e2e8f0;font-size:11.5px;font-weight:700;cursor:pointer;">이 버전 숨기기</button>` +
-                `</div>`
-            );
+            if (noteItems.length) {
+                const noteWrap = await doc.createElement('div');
+                await noteWrap.setStyleAttribute('margin-top:7px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:11.5px;color:#e2e8f0;max-height:112px;overflow-y:auto;line-height:1.5;');
+                await noteWrap.setInnerHTML(
+                    `<div style="font-size:10.5px;font-weight:800;color:#fbbf24;margin-bottom:3px;">📋 주요 업데이트 내역</div>` +
+                    noteItems.slice(0, 5).map(item => `<div>• ${vnEscUpd(item)}</div>`).join('')
+                );
+                await box.appendChild(noteWrap);
+            }
+
+            // 하단 액션 (링크 HTML 먼저 주입 후, 숨기기 버튼은 createElement로 직접 추가해 참조 유지)
+            const actRow = await doc.createElement('div');
+            await actRow.setStyleAttribute('display:flex;gap:7px;margin-top:9px;justify-content:flex-end;flex-wrap:wrap;');
+            if (linksHtml) await actRow.setInnerHTML(linksHtml);
+            const dismissBtn = await doc.createElement('button');
+            await dismissBtn.setAttribute('x-hb-upd-act', 'dismiss');
+            await dismissBtn.setStyleAttribute('padding:5px 10px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#e2e8f0;font-size:11.5px;font-weight:700;cursor:pointer;');
+            await dismissBtn.setTextContent('이 버전 숨기기');
+            await actRow.appendChild(dismissBtn);
+            await box.appendChild(actRow);
+
             await body.appendChild(box);
 
-            const closeBtn = await box.querySelector('[x-hb-upd-act="close"]');
-            const dismissBtn = await box.querySelector('[x-hb-upd-act="dismiss"]');
-            const removeBox = async () => { try { await box.remove(); } catch (_) { } };
+            const removeBox = async () => {
+                try { await box.remove(); } catch (_) { }
+                await vnRemoveHostUpdateToast();
+            };
             const autoTimer = setTimeout(() => { void removeBox(); }, 15000);
-            if (closeBtn) {
-                await closeBtn.addEventListener('click', () => {
-                    clearTimeout(autoTimer);
-                    vnUpdClosedInSession = true;
-                    void removeBox();
-                });
-            }
-            if (dismissBtn) {
-                await dismissBtn.addEventListener('click', () => {
-                    clearTimeout(autoTimer);
-                    vnUpdClosedInSession = true;
-                    try { localStorage.setItem(VN_UPD_DISMISS_KEY, verSig); } catch (_) { }
-                    void removeBox();
-                });
-            }
+            await closeBtn.addEventListener('click', () => {
+                clearTimeout(autoTimer);
+                vnUpdClosedInSession = true;
+                void removeBox();
+            });
+            await dismissBtn.addEventListener('click', () => {
+                clearTimeout(autoTimer);
+                vnUpdClosedInSession = true;
+                try { localStorage.setItem(VN_UPD_DISMISS_KEY, verSig); } catch (_) { }
+                void removeBox();
+            });
         } catch (e) {
             logError('[VN 호스트 업데이트 토스트 오류]', e);
         }
@@ -21040,7 +21134,10 @@ ${specials.map((sp) => `
         } catch (_) { }
         const hasCardUpd = !!(onHatsuboshi && remoteCard && /^\d+\.\d+/.test(localCard) && vnCompareSemver(remoteCard, localCard) > 0);
 
-        if (!hasPluginUpd && !hasCardUpd) return;
+        if (!hasPluginUpd && !hasCardUpd) {
+            if (allowHost) void vnRemoveHostUpdateToast();
+            return;
+        }
 
         const verSig = `${hasPluginUpd ? remotePlugin : ''}|${hasCardUpd ? remoteCard : ''}`;
         try {
@@ -21109,6 +21206,8 @@ ${specials.map((sp) => `
         });
     }
 
+    // 이전 버전 업데이트 직후 남아 있을 수 있는 호스트 토스트 정리
+    setTimeout(() => { void vnRemoveHostUpdateToast(); }, 1200);
     // VN 모드를 켜지 않더라도 플러그인이 켜져 있으면 RisuAI 진입 시 자동으로 새 버전 토스트 알림 체크!
     setTimeout(() => { void vnCheckForUpdate(true); }, 4500);
 
