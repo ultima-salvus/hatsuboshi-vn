@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.6.3.3
+//@version 1.6.3.4
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.3). 하타야 미스즈 TTS 일본어 번역 시 "어머"를 무조건 「まあ」로 고정 번역.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.6.3.4). VN·TTS 통합 설정(하츠보시 테마 VN 텍스트/사운드 설정 섹션), 스탠딩 표정 크로스페이드·등퇴장 페이드, 오디오 덕킹 40% 복구, 유저 대사 어당프 버튼 자동 표시, TTS 반말/존댓말 원문 엄수, 월드맵 이동 문구·만남 오등록·시간대 불일치 수정.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.6.3.3";
+    const VERSION = "1.6.3.4";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.6.3.3";
+    const APP_LABEL = "하츠보시 VN 1.6.3.4";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -1400,6 +1400,7 @@ Read the entire input as one scene, but never merge items or move content betwee
 
 [Strict Lexical & Tonal Equivalence — NO SANITIZATION]
 - Preserve the exact meaning, intensity, politeness, familiarity, rudeness, hesitation, humor, irony, and explicitness of the source text.
+- STRICT SPEECH-LEVEL / REGISTER FIDELITY (반말/존댓말 원문 엄수): Decide politeness sentence by sentence directly from the Korean source ending—NOT by smoothing the whole turn to match a character's default baseline. If a Korean sentence/clause is informal/반말 (e.g., ~해, ~야, ~지, ~거든, ~잖아, ~냐, ~마, ~어, ~다), ALWAYS translate it into casual Japanese タメ口 (never upgrade it to です/ます!). If a Korean sentence/clause is polite/존댓말 (e.g., ~해요, ~예요, ~습니다, ~세요), ALWAYS translate it into polite Japanese (です/ます). Preserve sudden mid-line or mid-turn register switches exactly as written (especially for mixed-register characters like Temari and Sena).
 - NEVER soften, censor, bowdlerize, or euphemize profanity, vulgarity, insults, slang, dirty jokes, or sexually suggestive/innuendo-laden expressions (음담패설/성적 뉘앙스). Sanitizing rough or explicit phrasing is considered a critical translation error that ruins character voice and dramatic intent.
 - Render rough or suggestive Korean into authentic, raw colloquial ${targetLangName} matching the exact intensity and speaker personality (e.g., in Japanese: クソ, ふざけんな, てめぇ, 変態, エロい, いやらしい, スケベ, etc., as contextually appropriate).
 - Avoid stiff literal translation and unnecessary explanations. Do not omit important content or invent facts, relationships, actions or laughter.
@@ -1423,7 +1424,7 @@ Match the speaker field to the corresponding character below and strictly apply 
   예문: 「トップアイドルになるのは、私だ！」
 - 후지타 코토네 (Katakana: フジタコトネ / Kotone): 1인칭 あたし. 대외용 애교 아이돌 모드와 프로듀서 앞/본심의 현실적·거친 딴죽 모드의 갭이 큼.
   예문: 「ファンのみんなが、だぁ～い好きっ」 / 「ぜーったい成り上がって、大金持ちになってやるからなぁ！」
-- 츠키무라 테마리 (Katakana: ツキムラテマリ / Temari): 1인칭 私(わたし). 자존심 세고 날 선 츤데레. 프로듀서에게는 딱딱한 존댓말 베이스에 감정 격해지거나 투정 부릴 때 반말 혼용.
+- 츠키무라 테마리 (Katakana: ツキムラテマリ / Temari): 1인칭 私(わたし). 자존심 세고 날 선 츤데레. 프로듀서에게는 딱딱한 존댓말 베이스에 감정 격해지거나 투정 부릴 때 반말 혼용. ★원문 문장이 반말이면 반드시 일본어 반말(タメ口)로, 존댓말이면 존댓말(です/ます)로 문장별 전환을 그대로 살릴 것(임의 존댓말 통일 절대 금지).
   예문: 「私をプロデュースさせてあげます」 / 「足を引っ張ったら殺すから」
 - 시운 스미카 (Katakana: シウンスミカ / Sumika): 1인칭 あたし. 쾌활하고 리듬감 있는 현대 갸루 톤. 프로듀서는 「ピーっち」(절대 알파벳 P를 쓰지 말고 ピーっち로 표기). 별명 「〜っち」 호칭(サキっち, テマっち, コトっち 등 / 릴리야만 リーリヤ).
   예문: 「あたしが本気で踊るとこ、見せたげる」
@@ -1444,7 +1445,7 @@ Match the speaker field to the corresponding character below and strictly apply 
   예문: 「あの頃みたいに、呼んでくれるかな…『リナミお姉ちゃん』って。」
 - 아리무라 마오 (Katakana: アリムラマオ / Mao): 1인칭 ボク, 2인칭 キミ. 쿨하고 상냥한 왕자님 지향 기숙사장. 당황하거나 부끄러우면 속마음/간사이벤 딴죽이 튀어나옴.
   예문: 「――『可愛い』からこそ『かっこいい』。ボクらしくやってみますよ。」 / 「ボケナス！」「アホンダラ！」「バカー！」
-- 주오 세나 (Katakana: ジュウオウセナ / Sena): 1인칭 私(わたし). 기품 있고 압도적 카리스마의 학생회장(프리마 스텔라). 여유롭고 우아한 리더·아가씨 톤, 프로듀서에게는 「プロデューサー」 또는 「先輩」.
+- 주오 세나 (Katakana: ジュウオウセナ / Sena): 1인칭 私(わたし). 기품 있고 압도적 카리스마의 학생회장(프리마 스텔라). 여유롭고 우아한 리더·아가씨 톤, 프로듀서에게는 「プロデューサー」 또는 「先輩」. ★존댓말과 반말을 병행하므로 원문 문장이 반말이면 반드시 우아한 반말(〜わ/〜の/〜よ/〜ね/〜なさい 등 タメ口)로, 존댓말이면 존댓말(です/ます)로 문장별 어조를 엄격히 구분할 것(반말을 임의로 です/ます로 치환 금지).
   예문: 「ええ、あなたを『一番星』にすることができなかったら――死を以て償います。」
 - 아마야 츠바메 (Katakana: アマヤツバメ / Tsubame): 1인칭 私(わたし), 2인칭 貴様(きさま). 고풍스럽고 위압적인 학생회 부회장. 단호하고 호령하는 무사풍 반말(「〜だ！」「〜な」「〜ぞ」).
   예문: 「この私を並のアイドルと比べるな。私の敵は、あいつだけだ。」 / 「学園ナンバーツーのアイドルである私をプロデュースだと？ 笑わせるな、愚か者。」 / 「ただし、なめたプロデュースをしてみろ――血を見ることになるぞ。」
@@ -3665,7 +3666,10 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
 
     function playbackVolume(a) {
         const global = Number(G.globalVolume);
-        const manual = a._ttsVoiceVolume * (Number.isFinite(global) ? Math.max(0, global) / 100 : 1);
+        const masterScale = (typeof vnCfg !== 'undefined' && Number.isFinite(Number(vnCfg?.masterVol)))
+            ? Math.max(0, Math.min(1, Number(vnCfg.masterVol) / 100))
+            : 1;
+        const manual = a._ttsVoiceVolume * (Number.isFinite(global) ? Math.max(0, global) / 100 : 1) * masterScale;
         if (G.matchVoiceVolume === false) return manual;
         const stats = audioVolumeStats.get(a.currentSrc || a.src);
         const desired = manual * (stats?.gain ?? 1);
@@ -5295,6 +5299,36 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     .ft-s2-ic{flex:none;display:grid;opacity:.8}.ft-s2-ic svg{width:17px;height:17px}
     .ft-quick-btn.active .ft-s2-ic{opacity:1}
     .ft-s2-sep{height:1px;background:var(--s2-line);margin:8px 6px;flex:none}
+.ft-s2-sec-label{display:flex;align-items:center;gap:6px;padding:8px 10px 3px;font-size:10.5px;font-weight:900;letter-spacing:.06em;color:#c2410c;user-select:none;flex:none}
+.ft-s2-sec-label::before{content:"";width:5px;height:5px;border-radius:999px;background:linear-gradient(135deg,#ff7a1a,#f59e0b);flex:none}
+.hb-vnset-card{background:#fff;border:1px solid #eadfce;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 4px 16px rgba(120,53,15,.04);margin-bottom:14px}
+.hb-vnset-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid #f2e8da}
+.hb-vnset-title{font-size:14px;font-weight:800;color:#2c241c;display:flex;align-items:center;gap:7px}
+.hb-vnset-badge{font-size:11px;font-weight:800;color:#c2410c;background:#fff7ed;border:1px solid #fed7aa;padding:2px 8px;border-radius:999px}
+.hb-vnset-reset{border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;cursor:pointer;transition:all .15s ease;white-space:nowrap}
+.hb-vnset-reset:hover{background:#ffedd5;border-color:#fb923c}
+.hb-vnset-row{display:grid;grid-template-columns:168px 1fr;align-items:center;gap:14px;padding:4px 0}
+.hb-vnset-label{font-size:13px;font-weight:700;color:#3d3228;line-height:1.35}
+.hb-vnset-sub{display:block;font-size:11px;font-weight:500;color:#8c7b6b;margin-top:2px}
+.hb-vnset-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hb-vnset-pill{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;color:#5c4b3b;background:#faf5ee;border:1px solid #e6d8c5;cursor:pointer;transition:all .15s ease;white-space:nowrap;text-align:center}
+.hb-vnset-pill:hover{background:#fff3e0;border-color:#fdba74;color:#9a3412}
+.hb-vnset-pill.is-active{color:#fff;background:linear-gradient(135deg,#ff7a1a,#f59e0b);border-color:#ea580c;box-shadow:0 3px 10px rgba(255,122,26,.28)}
+.hb-vnset-ctrl-wrap{display:flex;flex-direction:column;gap:7px}
+.hb-vnset-slider-line{display:flex;align-items:center;gap:8px}
+.hb-vnset-step{width:28px;height:24px;border-radius:999px;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;font-size:14px;font-weight:900;line-height:1;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center;transition:all .14s ease}
+.hb-vnset-step:hover{background:#ffedd5;border-color:#fb923c}
+.hb-vnset-range{-webkit-appearance:none;appearance:none;flex:1;min-width:100px;height:5px;border-radius:999px;background:#efe5d6;outline:none;cursor:pointer}
+.hb-vnset-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#ff7a1a,#f59e0b);border:2px solid #fff;box-shadow:0 2px 6px rgba(234,88,12,.38);cursor:pointer}
+.hb-vnset-range::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#ff7a1a,#f59e0b);border:2px solid #fff;box-shadow:0 2px 6px rgba(234,88,12,.38);cursor:pointer}
+.hb-vnset-val{min-width:60px;text-align:center;font-size:12px;font-weight:800;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:3px 7px;font-variant-numeric:tabular-nums;flex:none}
+.hb-vnset-preview{background:#fffbf5;border:1px solid #f0e4d2;border-left:3px solid #fb923c;border-radius:8px;padding:8px 12px;min-height:34px;font-size:12.5px;color:#3d3228;display:flex;align-items:center}
+.hb-vnset-note{font-size:11.5px;color:#786858;background:#faf5ee;border:1px solid #eadfce;border-radius:10px;padding:9px 12px;line-height:1.5}
+@media (max-width: 680px){
+  .hb-vnset-row{grid-template-columns:1fr;gap:8px}
+  .hb-vnset-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hb-vnset-slider-line{flex-wrap:wrap}
+}
     .ft-settings-box.ft-s2 .ft-s2-foot{margin-top:auto!important;display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:10px 6px 0!important;min-height:0!important;border:0!important;background:transparent!important}
     .ft-settings-box.ft-s2 .ft-s2-foot .ft-settings-save-status{font-size:12px!important;margin-right:auto;min-width:0}
     .ft-settings-box.ft-s2 #s-btn-log{flex:none;background:transparent!important;border:1px solid var(--s2-line)!important;color:var(--s2-sub)!important;border-radius:6px!important;padding:3px 9px!important;font-size:12px!important;font-weight:500!important;cursor:pointer}
@@ -5502,7 +5536,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     .ft-s2 .ft-cacts>[data-k="preview"]{flex:1 1 100%}
     .ft-s2 .ft-cacts>[data-k="del"]{margin-left:auto}
     @media(max-width:760px){
-      .ft-settings-box.ft-s2 .ft-s2-brand,.ft-settings-box.ft-s2 .ft-s2-status,.ft-settings-box.ft-s2 .ft-s2-sep{display:none}
+      .ft-settings-box.ft-s2 .ft-s2-brand,.ft-settings-box.ft-s2 .ft-s2-status,.ft-settings-box.ft-s2 .ft-s2-sep,.ft-settings-box.ft-s2 .ft-s2-sec-label{display:none}
       .ft-settings-box.ft-s2 .ft-s2-foot{margin-top:0!important;padding:0 6px!important}
       .ft-settings-box.ft-s2 .ft-quick-btn{width:auto;white-space:nowrap}
       .ft-settings-box.ft-s2 .ft-detective-page-head{padding:12px 14px 10px!important}
@@ -6284,6 +6318,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     const S2_NAV_ICONS = (() => {
         const svg = d => '<span class="ft-s2-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg></span>';
         return {
+            'vn-text': svg('<path d="M4 6h16M4 12h12M4 18h8"/><path d="M18 15l2 2 2-2"/>'),
+            'vn-sound': svg('<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>'),
             mode: svg('<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/>'),
             translation: svg('<path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6.5 8.5M11 5c-.5 3.5-3 7-7 9"/><path d="M13 21l4-9 4 9M14.5 18h5"/>'),
             playback: svg('<path d="M7 5l12 7-12 7z"/>'),
@@ -6322,6 +6358,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             return false;
         }
         const metas = [
+            {key:'vn-text', title:'텍스트 설정', desc:'텍스트 출력 속도 · 한 번에 표시 · 오토 진행 대기 시간', anchor:'s-section-vn-text'},
+            {key:'vn-sound', title:'사운드 설정', desc:'마스터 볼륨 · 볼륨 믹스 · BGM · 보이스 · 효과음 · 오디오 덕킹', anchor:'s-section-vn-sound'},
             {key:'mode', title:'연결', desc:'음성 API 및 Fish Audio 모델 설정', anchor:'s-section-mode'},
             {key:'translation', title:'번역', desc:'보조 LLM 실시간 번역 · 언어 · 감정 태그 · 프롬프트', anchor:'s-section-translation'},
             {key:'playback', title:'재생', desc:'언제, 무엇을, 어떻게 읽을지', anchor:'s-section-playback'},
@@ -6329,6 +6367,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             {key:'store', title:'저장 관리', desc:'번역·음성 저장 · 용량 · 봇·채팅별 저장본', anchor:'s-section-store'},
             {key:'audio', title:'오디오 관리', desc:'현재 응답의 대사 · 재생 · 번역과 음성 리롤 · 파일', anchor:'s-section-audio'}
         ];
+        nav.insertAdjacentHTML('afterbegin', '<button type="button" class="ft-quick-btn" data-tts-jump="s-section-vn-text">텍스트 설정</button><button type="button" class="ft-quick-btn" data-tts-jump="s-section-vn-sound">사운드 설정</button>');
         nav.insertAdjacentHTML('beforeend', '<button type="button" class="ft-quick-btn" data-tts-jump="s-section-store">저장 관리</button><button type="button" class="ft-quick-btn" data-tts-jump="s-section-audio">오디오 관리</button>');
         const panel = {};
         for (const meta of metas) {
@@ -6404,12 +6443,337 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         shellEl.classList.add('ft-detective-shell', 'ft-s2');
         shellEl.replaceChildren(workspace);
 
+        const renderVnSettingsTab = (tabKey, container) => {
+            if (!container) return;
+            vnClearOptPreviewTimers();
+            const PREVIEW_SAMPLE = '그녀의 목소리가 방과 후의 교실에 울려 퍼졌다.';
+            const TEXT_PRESETS = {
+                fast: { label: '빠름', speed: 12 },
+                normal: { label: '보통', speed: 34 },
+                slow: { label: '느림', speed: 60 }
+            };
+            const SOUND_PRESETS = {
+                voices: { label: '보이스 우선', bgm: 35, voice: 100, sfx: 60 },
+                normal: { label: '균형', bgm: 70, voice: 100, sfx: 70 },
+                bgm: { label: 'BGM 우선', bgm: 100, voice: 75, sfx: 60 }
+            };
+            const detectTextPreset = () => {
+                if (vnCfg.unreadInstant) return 'custom';
+                const u = Number(vnCfg.typingSpeed ?? 34);
+                for (const [k, p] of Object.entries(TEXT_PRESETS)) {
+                    if (u === p.speed) return k;
+                }
+                return 'custom';
+            };
+            const detectSoundPreset = () => {
+                const b = Math.round(Number(vnCfg.bgmVol ?? 70));
+                const v = Math.round(Number(G.globalVolume ?? 100));
+                const s = Math.round(Number(vnCfg.sfxVol ?? 70));
+                for (const [k, p] of Object.entries(SOUND_PRESETS)) {
+                    if (b === p.bgm && v === p.voice && s === p.sfx) return k;
+                }
+                return 'custom';
+            };
+            const syncQuickMenuSliders = () => {
+                const bEl = document.getElementById('hb-vn-bgm-vol');
+                const bVal = document.getElementById('hb-vn-bgm-vol-val');
+                if (bEl) bEl.value = String(Math.round(Number(vnCfg.bgmVol ?? 70)));
+                if (bVal) bVal.textContent = `${Math.round(Number(vnCfg.bgmVol ?? 70))}%`;
+                const vEl = document.getElementById('hb-vn-voice-vol');
+                const vVal = document.getElementById('hb-vn-voice-vol-val');
+                const gv = Math.round(Number(G.globalVolume ?? 100));
+                if (vEl) vEl.value = String(gv);
+                if (vVal) vVal.textContent = `${gv}%`;
+                const sEntry = vnGetTextSpeedEntry(vnCfg.unreadInstant ? 0 : vnCfg.typingSpeed);
+                const sEl = document.getElementById('hb-vn-text-speed');
+                const sVal = document.getElementById('hb-vn-text-speed-val');
+                if (sEl) sEl.value = String(sEntry.lv);
+                if (sVal) sVal.textContent = sEntry.label;
+            };
+            const runPreview = () => {
+                const el = container.querySelector('#hb-vnset-prev');
+                if (!el) return;
+                vnClearOptPreviewTimers();
+                const ms = Math.max(5, Number(vnCfg.typingSpeed) || 34);
+                if (vnCfg.unreadInstant) { el.textContent = PREVIEW_SAMPLE; return; }
+                let idx = 0;
+                el.textContent = '';
+                vnOptPreviewTimers.unread = setInterval(() => {
+                    idx++;
+                    el.textContent = PREVIEW_SAMPLE.slice(0, idx);
+                    if (idx >= PREVIEW_SAMPLE.length) {
+                        clearInterval(vnOptPreviewTimers.unread);
+                        vnOptPreviewTimers.unread = null;
+                    }
+                }, ms);
+            };
+            const curTextPreset = detectTextPreset();
+            const curSoundPreset = detectSoundPreset();
+            const speedMs = Math.max(5, Math.min(100, Number(vnCfg.typingSpeed) || 34));
+            const autoSec = Math.max(0.5, Math.min(5.0, Number(vnCfg.autoDelaySec ?? 1.5)));
+            const pageSec = Math.max(0.5, Math.min(6.0, Number(vnCfg.autoPageDelaySec ?? 2.0)));
+            const masterVol = Math.max(0, Math.min(100, Math.round(Number(vnCfg.masterVol ?? 100))));
+            const bgmVol = Math.max(0, Math.min(100, Math.round(Number(vnCfg.bgmVol ?? 70))));
+            const voiceVol = Math.max(0, Math.min(150, Math.round(Number(G.globalVolume ?? 100))));
+            const sfxVol = Math.max(0, Math.min(100, Math.round(Number(vnCfg.sfxVol ?? 70))));
+
+            if (tabKey === 'vn-sound') {
+                container.innerHTML = `
+<div class="hb-vnset-card">
+  <div class="hb-vnset-head">
+    <div class="hb-vnset-title">사운드 믹서 <span class="hb-vnset-badge">덕킹 40%</span></div>
+    <button type="button" class="hb-vnset-reset" id="hb-vnset-reset">↺ 기본값으로 초기화</button>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">마스터 볼륨<span class="hb-vnset-sub">BGM · 보이스 · 효과음 전체 배율</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="masterVol:-5">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-masterVol" min="0" max="100" step="5" value="${masterVol}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="masterVol:5">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-masterVol">${masterVol}%</div>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">볼륨 믹스 프리셋</div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${curSoundPreset === 'voices' ? 'is-active' : ''}" data-vnset-spreset="voices">보이스 우선</button>
+      <button type="button" class="hb-vnset-pill ${curSoundPreset === 'normal' ? 'is-active' : ''}" data-vnset-spreset="normal">균형</button>
+      <button type="button" class="hb-vnset-pill ${curSoundPreset === 'bgm' ? 'is-active' : ''}" data-vnset-spreset="bgm">BGM 우선</button>
+      <button type="button" class="hb-vnset-pill ${curSoundPreset === 'custom' ? 'is-active' : ''}" data-vnset-spreset="custom">사용자 지정</button>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">BGM<span class="hb-vnset-sub">배경음악 음량</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="bgmVol:-5">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-bgmVol" min="0" max="100" step="5" value="${bgmVol}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="bgmVol:5">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-bgmVol">${bgmVol}%</div>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">보이스<span class="hb-vnset-sub">캐릭터 TTS 음성 음량</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="voiceVol:-5">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-voiceVol" min="0" max="150" step="5" value="${voiceVol}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="voiceVol:5">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-voiceVol">${voiceVol}%</div>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">효과음<span class="hb-vnset-sub">선택지 클릭 · 유저 대사 블립</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="sfxVol:-5">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-sfxVol" min="0" max="100" step="5" value="${sfxVol}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="sfxVol:5">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-sfxVol">${sfxVol}%</div>
+    </div>
+  </div>
+  <div class="hb-vnset-note">🎙 보이스가 재생되는 동안 BGM 음량을 자동으로 <strong>40% 낮춰</strong>(60% 유지) 대사가 또렷하게 들리도록 조절해요. 효과음 슬라이더를 놓으면 확인음이 재생됩니다.</div>
+</div>`;
+            } else {
+                container.innerHTML = `
+<div class="hb-vnset-card">
+  <div class="hb-vnset-head">
+    <div class="hb-vnset-title">텍스트 출력 속도 <span class="hb-vnset-badge">VN</span></div>
+    <button type="button" class="hb-vnset-reset" id="hb-vnset-reset">↺ 기본값으로 초기화</button>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">속도 프리셋</div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${curTextPreset === 'fast' ? 'is-active' : ''}" data-vnset-tpreset="fast">빠름</button>
+      <button type="button" class="hb-vnset-pill ${curTextPreset === 'normal' ? 'is-active' : ''}" data-vnset-tpreset="normal">보통</button>
+      <button type="button" class="hb-vnset-pill ${curTextPreset === 'slow' ? 'is-active' : ''}" data-vnset-tpreset="slow">느림</button>
+      <button type="button" class="hb-vnset-pill ${curTextPreset === 'custom' ? 'is-active' : ''}" data-vnset-tpreset="custom">사용자 지정</button>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">텍스트 출력 속도<span class="hb-vnset-sub">대사 · 서술 표시 간격 (낮을수록 빠름)</span></div>
+    <div class="hb-vnset-ctrl-wrap">
+      <div class="hb-vnset-slider-line">
+        <button type="button" class="hb-vnset-step" data-vnset-step="typingSpeed:-5">−</button>
+        <input type="range" class="hb-vnset-range" id="hb-vnset-typingSpeed" min="5" max="100" step="5" value="${speedMs}">
+        <button type="button" class="hb-vnset-step" data-vnset-step="typingSpeed:5">+</button>
+        <div class="hb-vnset-val" id="hb-vnset-val-typingSpeed">${vnCfg.unreadInstant ? '즉시' : `${speedMs}ms`}</div>
+        <button type="button" class="hb-vnset-pill ${vnCfg.unreadInstant ? 'is-active' : ''}" id="hb-vnset-instant">한 번에 표시</button>
+      </div>
+      <div class="hb-vnset-preview" id="hb-vnset-prev">${PREVIEW_SAMPLE}</div>
+    </div>
+  </div>
+</div>
+<div class="hb-vnset-card">
+  <div class="hb-vnset-head">
+    <div class="hb-vnset-title">오토 진행 대기 시간</div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">오토 진행 대기<span class="hb-vnset-sub">문장·대사 사이 대기</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="autoDelaySec:-0.1">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-autoDelaySec" min="0.5" max="5.0" step="0.1" value="${autoSec.toFixed(1)}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="autoDelaySec:0.1">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-autoDelaySec">${autoSec.toFixed(1)}s</div>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">오토 페이지 넘김 대기<span class="hb-vnset-sub">문단·장면 전환 시 대기</span></div>
+    <div class="hb-vnset-slider-line">
+      <button type="button" class="hb-vnset-step" data-vnset-step="autoPageDelaySec:-0.1">−</button>
+      <input type="range" class="hb-vnset-range" id="hb-vnset-autoPageDelaySec" min="0.5" max="6.0" step="0.1" value="${pageSec.toFixed(1)}">
+      <button type="button" class="hb-vnset-step" data-vnset-step="autoPageDelaySec:0.1">+</button>
+      <div class="hb-vnset-val" id="hb-vnset-val-autoPageDelaySec">${pageSec.toFixed(1)}s</div>
+    </div>
+  </div>
+</div>`;
+            }
+
+            const applyField = (key, rawVal, triggerPreview = false) => {
+                if (key === 'typingSpeed') {
+                    vnCfg.typing = true;
+                    vnCfg.unreadInstant = false;
+                    vnCfg.typingSpeed = Math.max(5, Math.min(100, Math.round(Number(rawVal) || 34)));
+                    vnCfg.textPreset = detectTextPreset();
+                    void vnSaveCfg();
+                    syncQuickMenuSliders();
+                    renderVnSettingsTab(tabKey, container);
+                    if (triggerPreview) runPreview();
+                    return;
+                } else if (key === 'autoDelaySec') {
+                    vnCfg.autoDelaySec = Math.max(0.5, Math.min(5.0, Math.round((Number(rawVal) || 1.5) * 10) / 10));
+                    void vnSaveCfg();
+                } else if (key === 'autoPageDelaySec') {
+                    vnCfg.autoPageDelaySec = Math.max(0.5, Math.min(6.0, Math.round((Number(rawVal) || 2.0) * 10) / 10));
+                    void vnSaveCfg();
+                } else if (key === 'masterVol') {
+                    vnCfg.masterVol = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+                    vnApplyAllAudioVolumes();
+                    void vnSaveCfg();
+                } else if (key === 'bgmVol') {
+                    vnCfg.bgmVol = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+                    vnCfg.soundPreset = detectSoundPreset();
+                    vnApplyAllAudioVolumes();
+                    void vnSaveCfg();
+                } else if (key === 'voiceVol') {
+                    G.globalVolume = Math.max(0, Math.min(150, Math.round(Number(rawVal) || 0)));
+                    vnCfg.soundPreset = detectSoundPreset();
+                    vnApplyAllAudioVolumes();
+                    try { void saveCfg?.(); } catch (_) { }
+                    void vnSaveCfg();
+                } else if (key === 'sfxVol') {
+                    vnCfg.sfxVol = Math.max(0, Math.min(100, Math.round(Number(rawVal) || 0)));
+                    vnCfg.soundPreset = detectSoundPreset();
+                    void vnSaveCfg();
+                    if (triggerPreview) vnPlayChoiceConfirmSfx();
+                }
+                syncQuickMenuSliders();
+                renderVnSettingsTab(tabKey, container);
+            };
+
+            container.querySelector('#hb-vnset-reset')?.addEventListener('click', () => {
+                vnCfg = { ...VN_CFG_DEFAULTS };
+                G.globalVolume = 100;
+                try { void saveCfg?.(); } catch (_) { }
+                vnApplyAllAudioVolumes();
+                void vnSaveCfg();
+                syncQuickMenuSliders();
+                renderVnSettingsTab(tabKey, container);
+            });
+            container.querySelectorAll('[data-vnset-tpreset]').forEach(b => {
+                b.addEventListener('click', () => {
+                    const k = b.getAttribute('data-vnset-tpreset');
+                    if (TEXT_PRESETS[k]) {
+                        vnCfg.typing = true;
+                        vnCfg.unreadInstant = false;
+                        vnCfg.typingSpeed = TEXT_PRESETS[k].speed;
+                        vnCfg.textPreset = k;
+                        void vnSaveCfg();
+                        syncQuickMenuSliders();
+                        renderVnSettingsTab(tabKey, container);
+                        runPreview();
+                    }
+                });
+            });
+            container.querySelectorAll('[data-vnset-spreset]').forEach(b => {
+                b.addEventListener('click', () => {
+                    const k = b.getAttribute('data-vnset-spreset');
+                    if (SOUND_PRESETS[k]) {
+                        vnCfg.bgmVol = SOUND_PRESETS[k].bgm;
+                        G.globalVolume = SOUND_PRESETS[k].voice;
+                        vnCfg.sfxVol = SOUND_PRESETS[k].sfx;
+                        vnCfg.soundPreset = k;
+                        vnApplyAllAudioVolumes();
+                        try { void saveCfg?.(); } catch (_) { }
+                        void vnSaveCfg();
+                        syncQuickMenuSliders();
+                        vnPlayChoiceConfirmSfx();
+                        renderVnSettingsTab(tabKey, container);
+                    }
+                });
+            });
+            container.querySelector('#hb-vnset-instant')?.addEventListener('click', () => {
+                vnCfg.typing = true;
+                vnCfg.unreadInstant = !vnCfg.unreadInstant;
+                vnCfg.textPreset = detectTextPreset();
+                void vnSaveCfg();
+                syncQuickMenuSliders();
+                renderVnSettingsTab(tabKey, container);
+                runPreview();
+            });
+            container.querySelectorAll('[data-vnset-step]').forEach(b => {
+                b.addEventListener('click', () => {
+                    const [k, dStr] = b.getAttribute('data-vnset-step').split(':');
+                    const d = Number(dStr) || 0;
+                    const cur = k === 'voiceVol' ? Number(G.globalVolume ?? 100) : Number(vnCfg[k] ?? 0);
+                    applyField(k, cur + d, k === 'typingSpeed' || k === 'sfxVol');
+                });
+            });
+            const bindRange = (id, key, unit, isFloat = false) => {
+                const el = container.querySelector(`#${id}`);
+                const valEl = container.querySelector(`#hb-vnset-val-${key}`);
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    const raw = Number(el.value);
+                    if (valEl) valEl.textContent = isFloat ? `${raw.toFixed(1)}${unit}` : `${Math.round(raw)}${unit}`;
+                    if (key === 'masterVol') { vnCfg.masterVol = Math.max(0, Math.min(100, Math.round(raw))); vnApplyAllAudioVolumes(); }
+                    else if (key === 'bgmVol') { vnCfg.bgmVol = Math.max(0, Math.min(100, Math.round(raw))); vnApplyAllAudioVolumes(); }
+                    else if (key === 'voiceVol') { G.globalVolume = Math.max(0, Math.min(150, Math.round(raw))); vnApplyAllAudioVolumes(); }
+                    else if (key === 'sfxVol') { vnCfg.sfxVol = Math.max(0, Math.min(100, Math.round(raw))); }
+                    else if (key === 'typingSpeed') { vnCfg.unreadInstant = false; vnCfg.typingSpeed = Math.max(5, Math.min(100, Math.round(raw))); }
+                    else if (key === 'autoDelaySec') { vnCfg.autoDelaySec = Math.max(0.5, Math.min(5.0, Math.round(raw * 10) / 10)); }
+                    else if (key === 'autoPageDelaySec') { vnCfg.autoPageDelaySec = Math.max(0.5, Math.min(6.0, Math.round(raw * 10) / 10)); }
+                    syncQuickMenuSliders();
+                });
+                el.addEventListener('change', () => {
+                    applyField(key, Number(el.value), key === 'typingSpeed' || key === 'sfxVol');
+                });
+            };
+            bindRange('hb-vnset-typingSpeed', 'typingSpeed', 'ms', false);
+            bindRange('hb-vnset-autoDelaySec', 'autoDelaySec', 's', true);
+            bindRange('hb-vnset-autoPageDelaySec', 'autoPageDelaySec', 's', true);
+            bindRange('hb-vnset-masterVol', 'masterVol', '%', false);
+            bindRange('hb-vnset-bgmVol', 'bgmVol', '%', false);
+            bindRange('hb-vnset-voiceVol', 'voiceVol', '%', false);
+            bindRange('hb-vnset-sfxVol', 'sfxVol', '%', false);
+        };
+
         const tabButtons = {};
         for (const meta of metas) {
             const btn = nav.querySelector('[data-tts-jump="' + meta.anchor + '"]');
             if (!btn) continue;
             btn.textContent = meta.title;
             btn.insertAdjacentHTML('afterbegin', S2_NAV_ICONS[meta.key] || '');
+            if (meta.key === 'vn-text') {
+                const lbl = document.createElement('div');
+                lbl.className = 'ft-s2-sec-label';
+                lbl.textContent = 'VN 설정';
+                btn.before(lbl);
+            }
+            if (meta.key === 'mode') {
+                btn.before(Object.assign(document.createElement('div'), { className: 'ft-s2-sep' }));
+                const lbl = document.createElement('div');
+                lbl.className = 'ft-s2-sec-label';
+                lbl.textContent = 'TTS 설정';
+                btn.before(lbl);
+            }
             if (meta.key === 'store') btn.before(Object.assign(document.createElement('div'), { className: 'ft-s2-sep' }));
             btn.dataset.ttsTab = meta.key;
             btn.setAttribute('aria-selected','false');
@@ -6418,7 +6782,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         let activeTab = '';
         const setTab = key => {
             if (!panel[key] || !tabButtons[key]) return;
-            if (activeTab && activeTab !== key) stopSamplePreview();
+            if (activeTab && activeTab !== key) { stopSamplePreview(); vnClearOptPreviewTimers(); }
             if (activeTab) {
                 panel[activeTab].classList.remove('active');
                 tabButtons[activeTab].classList.remove('active');
@@ -6443,6 +6807,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             content.scrollTop = 0;
             activeTab = key;
             // 저장 관리를 열 때마다 사용량·저장본 목록을 새로 읽는다
+            if (key === 'vn-text' || key === 'vn-sound') renderVnSettingsTab(key, panel[key]);
             if (key === 'store') document.getElementById('s-section-store-list')?.dispatchEvent(new Event('tts-store-show'));
             if (key === 'audio' && !panel.audio.querySelector('#f-list')) {
                 panel.audio.innerHTML = '<p class="ft-audio-empty">현재 응답을 불러오는 중…</p>';
@@ -10436,15 +10801,55 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     var vnCurrentUserName = '프로듀서';
     let vnIntroBannerUrl = '';
     let vnPlayedIntroKey = '';
-    let vnCfg = {
+    const VN_CFG_DEFAULTS = {
         autoTts: true,
         typing: true,
         typingSpeed: 34,
-        mobileFocus: true,
-        nvlMode: true,
+        typingReadSpeed: 10,
+        unreadInstant: false,
+        readInstant: false,
+        textPreset: 'normal',
+        autoDelaySec: 1.5,
+        autoPageDelaySec: 2.0,
+        masterVol: 100,
+        soundPreset: 'normal',
         bgmOn: true,
-        bgmVol: 70
+        bgmVol: 70,
+        sfxVol: 70,
+        mobileFocus: true,
+        nvlMode: true
     };
+    let vnCfg = { ...VN_CFG_DEFAULTS };
+    let vnOptPreviewTimers = { unread: null, read: null };
+    function vnClearOptPreviewTimers() {
+        if (vnOptPreviewTimers.unread) { clearInterval(vnOptPreviewTimers.unread); vnOptPreviewTimers.unread = null; }
+        if (vnOptPreviewTimers.read) { clearInterval(vnOptPreviewTimers.read); vnOptPreviewTimers.read = null; }
+    }
+    const VN_READ_STEPS_KEY = 'hb_vn_read_steps_v1';
+    const vnReadStepKeys = (() => {
+        try {
+            const arr = JSON.parse(localStorage.getItem(VN_READ_STEPS_KEY) || '[]');
+            return new Set(Array.isArray(arr) ? arr.slice(-800) : []);
+        } catch (_) { return new Set(); }
+    })();
+    let vnReadStepSaveTimer = null;
+    function vnIsStepRead(key) {
+        return !!(key && vnReadStepKeys.has(key));
+    }
+    function vnMarkStepRead(key) {
+        if (!key || vnReadStepKeys.has(key)) return;
+        vnReadStepKeys.add(key);
+        if (vnReadStepKeys.size > 900) {
+            const keep = [...vnReadStepKeys].slice(-800);
+            vnReadStepKeys.clear();
+            for (const k of keep) vnReadStepKeys.add(k);
+        }
+        clearTimeout(vnReadStepSaveTimer);
+        vnReadStepSaveTimer = setTimeout(() => {
+            try { localStorage.setItem(VN_READ_STEPS_KEY, JSON.stringify([...vnReadStepKeys].slice(-800))); } catch (_) { }
+        }, 400);
+    }
+    let vnTypingReadKey = '';
     let vnTypingTargetEl = null;
     let vnCurrentRawMsg = '';
 
@@ -11838,6 +12243,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const cal = vnGetCalState();
         if (!cal.active) {
             cal.slot = ((cal.slot || 0) + count) % 3;
+            cal.clock = '';
             void vnSaveBondState();
             return;
         }
@@ -11853,6 +12259,25 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         cal.clock = '';
         void vnSaveBondState();
         void vnSyncCalToRisuChat();
+    }
+
+    function vnGetClockTimeInfo(clockStr, fallbackSlot = 0) {
+        const raw = String(clockStr || '').trim();
+        const tmM = raw.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+        if (tmM) {
+            let h = parseInt(tmM[1], 10);
+            const min = tmM[2];
+            const ap = (tmM[3] || '').toUpperCase();
+            const clock = ap ? `${String(h).padStart(2, '0')}:${min}${ap}` : `${String(h).padStart(2, '0')}:${min}`;
+            if (ap === 'PM' && h < 12) h += 12;
+            if (ap === 'AM' && h === 12) h = 0;
+            if (h >= 5 && h < 11) return { slot: 0, label: '아침', icon: '☀️', bgTime: 'mrng', clock };
+            if (h >= 11 && h < 16) return { slot: 1, label: '낮', icon: '🌤️', bgTime: 'noon', clock };
+            if (h >= 16 && h < 19) return { slot: 1, label: '방과후', icon: '🌇', bgTime: 'even', clock };
+            return { slot: 2, label: '밤', icon: '🌙', bgTime: 'nght', clock };
+        }
+        const sl = VN_CAL_SLOTS[fallbackSlot || 0] || VN_CAL_SLOTS[0];
+        return { slot: fallbackSlot || 0, label: sl.label, icon: sl.icon, bgTime: sl.bgTime, clock: sl.clock };
     }
 
     function vnSyncTimeFromScene(episode, bgCode, msgIdx) {
@@ -13494,10 +13919,40 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     let vnBgmDuckTimer = null;
     let vnBgmVoiceIdleSince = 0;
 
+    function vnMasterScale() {
+        const m = Number(vnCfg.masterVol);
+        return Number.isFinite(m) ? Math.max(0, Math.min(1, m / 100)) : 1;
+    }
+
+    function vnSfxScale() {
+        const s = Number(vnCfg.sfxVol);
+        return (Number.isFinite(s) ? Math.max(0, Math.min(1, s / 100)) : 0.7) * vnMasterScale();
+    }
+
     function vnBgmBaseVol() {
         const v = Number(vnCfg.bgmVol);
         // 기존 5%(=0.05) 음량이 슬라이더 40%에 대응하도록 0.125 배율 적용 (기본 70% = 0.0875, 100% = 0.125)
-        return Math.max(0, Math.min(1, ((Number.isFinite(v) ? v : 70) / 100) * 0.125));
+        return Math.max(0, Math.min(1, ((Number.isFinite(v) ? v : 70) / 100) * 0.125)) * vnMasterScale();
+    }
+
+    function vnApplyAllAudioVolumes() {
+        vnApplyBgmVolume();
+        if (typeof curAudio !== 'undefined' && curAudio) {
+            try {
+                if (typeof setVolume === 'function' && typeof playbackVolume === 'function') {
+                    setVolume(playbackVolume(curAudio));
+                } else {
+                    const gScale = Math.max(0, Math.min(1.5, Number(G?.globalVolume ?? 100) / 100));
+                    curAudio.volume = Math.max(0, Math.min(1, gScale * vnMasterScale()));
+                }
+            } catch (_) { }
+        }
+        if (typeof _vnTrainQuoteAudio !== 'undefined' && _vnTrainQuoteAudio) {
+            try {
+                const gScale = Math.max(0, Math.min(1.5, Number(G?.globalVolume ?? 100) / 100));
+                _vnTrainQuoteAudio.volume = Math.max(0, Math.min(1, gScale * vnMasterScale()));
+            } catch (_) { }
+        }
     }
 
     function vnBgmTargetVol() {
@@ -13523,12 +13978,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             let goal = 1.0;
             if (speaking) {
                 vnBgmVoiceIdleSince = 0;
-                goal = 0.70; // 보이스 재생 중 BGM을 30% 부드럽게 낮춤 (70% 유지)
+                goal = 0.60; // 보이스 재생 중 BGM을 40% 부드럽게 낮춤 (60% 유지)
             } else {
                 const now = Date.now();
                 if (!vnBgmVoiceIdleSince) vnBgmVoiceIdleSince = now;
                 // 문장 사이 짧은 숨표(260ms)에서는 펌핑 방지 위해 유지 후 부드럽게 복귀
-                goal = (now - vnBgmVoiceIdleSince < 260) ? 0.70 : 1.0;
+                goal = (now - vnBgmVoiceIdleSince < 260) ? 0.60 : 1.0;
             }
             const diff = goal - vnBgmDuckFactor;
             if (Math.abs(diff) > 0.008) {
@@ -14187,6 +14642,33 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                         .replace(/<[^>]+>/g, '')
                         .replace(/^["“'‘(]+|["”'’)]+$/g, '')
                         .trim();
+                    const isUserSpeaker = !spkKey && !!(speaker && (
+                        (vnCurrentUserName && speaker.toLowerCase() === vnCurrentUserName.trim().toLowerCase()) ||
+                        /^(?:프로듀서|producer|プロデューサー|p|유저|user|\{\{user\}\})$/i.test(speaker)
+                    ));
+                    if (isUserSpeaker && !isThought && /당신을\s*프로듀스\s*하게\s*해\s*주세요/.test(fullPlain)) {
+                        const prev = steps[steps.length - 1];
+                        let choiceText = fullPlain;
+                        if (fullPlain.length > 45) {
+                            const sents = fullPlain.split(/(?<=[.!?…。！？])\s+/);
+                            choiceText = sents.find(s => /당신을\s*프로듀스\s*하게\s*해\s*주세요/.test(s))?.trim() || '당신을 프로듀스하게 해주세요.';
+                        }
+                        steps.push({
+                            kind: 'eodangpeu',
+                            choiceText,
+                            speaker: prev?.speaker || '',
+                            speakerKey: prev?.speakerKey || null,
+                            isThought: !!prev?.isThought,
+                            plain: prev?.plain || '',
+                            html: prev?.html || '',
+                            bgCode,
+                            bgm: curBgm,
+                            episode: { ...episode },
+                            slots: cloneSlots(),
+                            cg: activeCg ? { ...activeCg } : null
+                        });
+                        continue;
+                    }
                     const dlgPages = vnSplitDialogueToPages(bodyRaw, isThought);
                     const dlgGroupId = `dlg_${steps.length}_${spkKey || speaker}`;
                     for (let pi = 0; pi < dlgPages.length; pi++) {
@@ -15525,21 +16007,31 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 checkSync();
                 return;
             }
-            // 단일 페이지 또는 분할 대사의 마지막 페이지: 음성이 이미 끝났으면 바로 1.05초 뒤 이동, 재생 중이면 ended 대기
+            // 단일 페이지 또는 분할 대사의 마지막 페이지: 설정된 오토/페이지 넘김 대기 시간 적용
+            const autoMs = Math.round(Math.max(0.5, Math.min(5.0, Number(vnCfg.autoDelaySec ?? 1.5))) * 1000);
+            const pageMs = Math.round(Math.max(0.5, Math.min(6.0, Number(vnCfg.autoPageDelaySec ?? 2.0))) * 1000);
+            const nextSt = vnSteps[vnStepIdx + 1];
+            const isPageEnd = !nextSt || nextSt.kind !== step?.kind || (step?.kind === 'narration' && nextSt.nvlParaId !== step.nvlParaId) || (step?.dlgGroupId && nextSt.dlgGroupId !== step.dlgGroupId);
+            const waitAfterVoice = isPageEnd ? pageMs : autoMs;
             if (audioRef.ended) {
-                vnAutoTimer = setTimeout(go, 1050);
+                vnAutoTimer = setTimeout(go, waitAfterVoice);
                 return;
             }
             const onEnd = () => {
-                vnAutoTimer = setTimeout(go, 1050);
+                vnAutoTimer = setTimeout(go, waitAfterVoice);
             };
             audioRef.addEventListener?.('ended', onEnd, { once: true });
             vnAutoAudioCleanup = () => {
                 audioRef.removeEventListener?.('ended', onEnd);
             };
         } else {
+            const autoMs = Math.round(Math.max(0.5, Math.min(5.0, Number(vnCfg.autoDelaySec ?? 1.5))) * 1000);
+            const pageMs = Math.round(Math.max(0.5, Math.min(6.0, Number(vnCfg.autoPageDelaySec ?? 2.0))) * 1000);
+            const nextSt = vnSteps[vnStepIdx + 1];
+            const isPageEnd = !nextSt || nextSt.kind !== step?.kind || (step?.kind === 'narration' && nextSt.nvlParaId !== step.nvlParaId);
             const len = (step?.plain || '').length;
-            const ms = Math.max(2200, Math.min(5500, 1400 + len * 48));
+            const baseWait = isPageEnd ? pageMs : autoMs;
+            const ms = Math.max(baseWait, Math.min(baseWait + 3800, baseWait + Math.round(len * 28)));
             vnAutoTimer = setTimeout(go, ms);
         }
     }
@@ -15578,9 +16070,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const nowMs = performance.now();
         if (nowMs - _vnUserSpeakLastAt < 48) return;
         _vnUserSpeakLastAt = nowMs;
-        const gVol = Number(G?.globalVolume);
-        const scale = Number.isFinite(gVol) ? Math.max(0, Math.min(1.5, gVol / 100)) : 1;
-        const targetVol = Math.min(1, 0.45 * scale);
+        const targetVol = Math.min(1, 0.55 * vnSfxScale());
+        if (targetVol <= 0.001) return;
         try {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (AC && _vnUserSpeakBuf) {
@@ -15630,13 +16121,46 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return false;
     }
 
+    const VN_TEXT_SPEED_LEVELS = [
+        { lv: 1, ms: 76, label: '매우 느림' },
+        { lv: 2, ms: 64, label: '느림' },
+        { lv: 3, ms: 54, label: '조금 느림' },
+        { lv: 4, ms: 46, label: '차분함' },
+        { lv: 5, ms: 38, label: '보통' },
+        { lv: 6, ms: 34, label: '기본' },
+        { lv: 7, ms: 24, label: '빠름' },
+        { lv: 8, ms: 16, label: '매우 빠름' },
+        { lv: 9, ms: 9, label: '초고속' },
+        { lv: 10, ms: 0, label: '즉시 출력' }
+    ];
+
+    function vnGetTextSpeedEntry(msVal) {
+        const n = Number(msVal);
+        if (Number.isFinite(n) && n <= 0) return VN_TEXT_SPEED_LEVELS[VN_TEXT_SPEED_LEVELS.length - 1];
+        const target = Number.isFinite(n) ? n : 34;
+        let best = VN_TEXT_SPEED_LEVELS[5];
+        let bestDiff = Infinity;
+        for (const entry of VN_TEXT_SPEED_LEVELS) {
+            if (entry.ms <= 0) continue;
+            const d = Math.abs(entry.ms - target);
+            if (d < bestDiff) { bestDiff = d; best = entry; }
+        }
+        return best;
+    }
+
     function vnStartTyping(msgEl, fullHtml, onDone, opts = null) {
         clearInterval(vnTypingTimer);
         vnTypingTargetEl = msgEl || null;
         vnTypingFullHtml = fullHtml;
-        if (!vnCfg.typing || !msgEl) {
+        vnTypingReadKey = (opts && opts.readKey) ? String(opts.readKey) : '';
+        const rawOverride = (opts && Number.isFinite(Number(opts.speedMs))) ? Number(opts.speedMs) : null;
+        const speedMs = rawOverride !== null
+            ? Math.max(0, rawOverride)
+            : (Number.isFinite(Number(vnCfg.typingSpeed)) ? Math.max(0, Number(vnCfg.typingSpeed)) : 34);
+        if (!vnCfg.typing || speedMs <= 0 || !msgEl) {
             if (msgEl) msgEl.innerHTML = fullHtml;
             vnTypingDone = true;
+            if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
             onDone?.();
             return;
         }
@@ -15665,9 +16189,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 clearInterval(vnTypingTimer);
                 vnTypingTimer = null;
                 vnTypingDone = true;
+                if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
                 onDone?.();
             }
-        }, Math.max(28, Number(vnCfg.typingSpeed) || 34));
+        }, Math.max(5, speedMs));
     }
 
     function vnFinishTypingImmediate() {
@@ -15675,6 +16200,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         clearInterval(vnTypingTimer);
         vnTypingTimer = null;
         vnTypingDone = true;
+        if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
         const msgEl = vnTypingTargetEl || document.getElementById('hb-vn-msg-text');
         if (msgEl) msgEl.innerHTML = vnTypingFullHtml;
         return true;
@@ -15854,6 +16380,47 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     filter: drop-shadow(0 8px 22px rgba(0,0,0,0.38));
     display: block;
 }
+.hb-vn-char-stack {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+.hb-vn-char-img {
+    transition: opacity 0.24s ease;
+    will-change: opacity;
+}
+.hb-vn-char-img.is-cur {
+    position: relative;
+    z-index: 2;
+    opacity: 1;
+}
+.hb-vn-char-img.is-cur.is-fading-in {
+    opacity: 0;
+}
+.hb-vn-char-img.is-prev {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    opacity: 1;
+    pointer-events: none;
+}
+.hb-vn-char-img.is-prev.is-fading-out {
+    opacity: 0;
+}
+.hb-vn-slot.is-entering {
+    opacity: 0 !important;
+    transform: translateX(-50%) scale(0.97) !important;
+}
+.hb-vn-slot.is-leaving {
+    opacity: 0 !important;
+    transform: translateX(-50%) scale(0.96) !important;
+    pointer-events: none;
+    z-index: 1 !important;
+}
 .hb-vn-slot.is-speaking {
     z-index: 4;
     transform: translateX(-50%) scale(1.02);
@@ -15878,7 +16445,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         height: calc(100vh - 42px);
         max-height: none;
     }
-    .hb-vn-slot img {
+    .hb-vn-slot img,
+    .hb-vn-slot img.hb-vn-char-img {
         height: 100%;
         width: auto;
         max-width: none;
@@ -18181,6 +18749,13 @@ u[data-rt]::after {
       </div>
       <input type="range" id="hb-vn-voice-vol" min="0" max="150" step="5" value="${Math.round(Number(G.globalVolume ?? 100))}" style="width:100%;accent-color:#38bdf8;cursor:pointer;">
     </div>
+    <div class="hb-vn-menu-speed-row" id="hb-vn-menu-speed-row" style="padding:5px 10px 7px;display:flex;flex-direction:column;gap:4px;border-bottom:1px solid rgba(255,255,255,0.12);">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;color:#fcd34d;">
+        <span>⌨️ 텍스트 속도</span>
+        <span id="hb-vn-text-speed-val">${vnGetTextSpeedEntry(vnCfg.typing ? vnCfg.typingSpeed : 0).label}</span>
+      </div>
+      <input type="range" id="hb-vn-text-speed" min="1" max="10" step="1" value="${vnGetTextSpeedEntry(vnCfg.typing ? vnCfg.typingSpeed : 0).lv}" style="width:100%;accent-color:#f59e0b;cursor:pointer;">
+    </div>
     <button class="hb-vn-menu-item" id="hb-vn-btn-tts-ovl">🎙 TTS 오버레이</button>
     <button class="hb-vn-menu-item" id="hb-vn-btn-cfg">⚙ VN · TTS 설정</button>
   </div>
@@ -18239,6 +18814,11 @@ u[data-rt]::after {
         const curGVol = Math.round(Number(G.globalVolume ?? 100));
         if (voiceVolEl && Number(voiceVolEl.value) !== curGVol) voiceVolEl.value = String(curGVol);
         if (voiceVolValEl) voiceVolValEl.textContent = `${curGVol}%`;
+        const speedEntry = vnGetTextSpeedEntry(vnCfg.typing ? vnCfg.typingSpeed : 0);
+        const speedEl = document.getElementById('hb-vn-text-speed');
+        const speedValEl = document.getElementById('hb-vn-text-speed-val');
+        if (speedEl && Number(speedEl.value) !== speedEntry.lv) speedEl.value = String(speedEntry.lv);
+        if (speedValEl) speedValEl.textContent = speedEntry.label;
         const ovlBtn = document.getElementById('hb-vn-btn-tts-ovl');
         if (ovlBtn) {
             ovlBtn.style.display = ttsOn ? '' : 'none';
@@ -18414,19 +18994,136 @@ u[data-rt]::after {
             }
             if (charsEl) {
                 charsEl.classList.toggle('mobile-focus', vnCfg.mobileFocus && slots.length >= 2);
-                charsEl.innerHTML = slots.map((s, pos) => {
-                    const isSpk = spkKey && s.charKey === spkKey;
-                    const isMob = s.charKey === focusKey;
-                    const cls = [
-                        'hb-vn-slot',
-                        isSpk ? 'is-speaking' : (spkKey ? 'is-dimmed' : ''),
-                        isMob ? 'is-mobile-focus' : ''
-                    ].filter(Boolean).join(' ');
-                    const imgHtml = s.url
-                        ? `<img src="${esc(s.url)}" alt="${esc(s.charKey)}">`
-                        : `<div style="padding:14px 18px;border-radius:14px;background:rgba(0,0,0,0.55);color:#fff;font-size:13px;margin-bottom:170px;">${esc(vnGetCharLabel(s.charKey))}<br><small style="opacity:.75">${esc(s.assetName)}</small></div>`;
-                    return `<div class="${cls}" data-count="${slots.length}" data-pos="${pos}">${imgHtml}</div>`;
-                }).join('');
+                const wantChars = new Set(slots.map(s => String(s.charKey)));
+                const existingMap = new Map();
+                charsEl.querySelectorAll('.hb-vn-slot[data-char]').forEach(el => {
+                    const ck = el.getAttribute('data-char');
+                    if (ck) existingMap.set(ck, el);
+                });
+
+                // 퇴장 캐릭터: 페이드아웃 후 제거 (다시 등장하면 타이머 취소)
+                for (const [ck, el] of existingMap.entries()) {
+                    if (!wantChars.has(ck)) {
+                        if (!el.classList.contains('is-leaving')) {
+                            el.classList.remove('is-speaking', 'is-dimmed', 'is-mobile-focus');
+                            el.classList.add('is-leaving');
+                            clearTimeout(el._leaveTimer);
+                            el._leaveTimer = setTimeout(() => {
+                                try { el.remove(); } catch (_) { }
+                            }, 280);
+                        }
+                    }
+                }
+
+                // 등장/유지/표정 전환 캐릭터: DOM 노드 유지 + 이미지 크로스페이드 + 위치/포커스 글라이드
+                const buildFallbackNode = (s) => {
+                    const box = document.createElement('div');
+                    box.className = 'hb-vn-char-fallback';
+                    box.style.cssText = 'padding:14px 18px;border-radius:14px;background:rgba(0,0,0,0.55);color:#fff;font-size:13px;margin-bottom:170px;';
+                    box.innerHTML = `${esc(vnGetCharLabel(s.charKey))}<br><small style="opacity:.75">${esc(s.assetName)}</small>`;
+                    return box;
+                };
+                const startImgCrossfade = (stack, newUrl, altText) => {
+                    stack.querySelectorAll('.hb-vn-char-img.is-prev, .hb-vn-char-fallback').forEach(n => n.remove());
+                    const prevImg = stack.querySelector('.hb-vn-char-img.is-cur');
+                    if (prevImg) {
+                        prevImg.classList.remove('is-cur', 'is-fading-in');
+                        prevImg.classList.add('is-prev');
+                        clearTimeout(prevImg._rmTimer);
+                    }
+                    const newImg = document.createElement('img');
+                    newImg.className = 'hb-vn-char-img is-cur is-fading-in';
+                    newImg.alt = altText;
+                    newImg.decoding = 'async';
+                    let started = false;
+                    const runFade = () => {
+                        if (started) return;
+                        started = true;
+                        clearTimeout(waitCap);
+                        requestAnimationFrame(() => {
+                            requestAnimationFrame(() => {
+                                newImg.classList.remove('is-fading-in');
+                                if (prevImg) {
+                                    prevImg.classList.add('is-fading-out');
+                                    prevImg._rmTimer = setTimeout(() => {
+                                        try { prevImg.remove(); } catch (_) { }
+                                    }, 280);
+                                }
+                            });
+                        });
+                    };
+                    const waitCap = setTimeout(runFade, 300);
+                    newImg.onload = runFade;
+                    newImg.onerror = runFade;
+                    newImg.src = newUrl;
+                    stack.appendChild(newImg);
+                    if (newImg.complete && newImg.naturalWidth > 0) runFade();
+                };
+
+                slots.forEach((s, pos) => {
+                    const ck = String(s.charKey);
+                    const isSpk = !!(spkKey && s.charKey === spkKey);
+                    const isMob = (s.charKey === focusKey);
+                    const nextUrl = s.url || '';
+                    let slotEl = existingMap.get(ck);
+
+                    if (!slotEl) {
+                        slotEl = document.createElement('div');
+                        slotEl.className = 'hb-vn-slot is-entering';
+                        slotEl.setAttribute('data-char', ck);
+                        slotEl.setAttribute('data-count', String(slots.length));
+                        slotEl.setAttribute('data-pos', String(pos));
+                        slotEl.dataset.imgUrl = nextUrl;
+
+                        const stack = document.createElement('div');
+                        stack.className = 'hb-vn-char-stack';
+                        if (nextUrl) {
+                            const img = document.createElement('img');
+                            img.className = 'hb-vn-char-img is-cur';
+                            img.src = nextUrl;
+                            img.alt = ck;
+                            img.decoding = 'async';
+                            stack.appendChild(img);
+                        } else {
+                            stack.appendChild(buildFallbackNode(s));
+                        }
+                        slotEl.appendChild(stack);
+                        charsEl.appendChild(slotEl);
+                        if (isSpk) slotEl.classList.add('is-speaking');
+                        else if (spkKey) slotEl.classList.add('is-dimmed');
+                        if (isMob) slotEl.classList.add('is-mobile-focus');
+                        requestAnimationFrame(() => {
+                            requestAnimationFrame(() => {
+                                slotEl.classList.remove('is-entering');
+                            });
+                        });
+                    } else {
+                        if (slotEl._leaveTimer) { clearTimeout(slotEl._leaveTimer); slotEl._leaveTimer = null; }
+                        slotEl.classList.remove('is-leaving');
+                        slotEl.setAttribute('data-count', String(slots.length));
+                        slotEl.setAttribute('data-pos', String(pos));
+                        slotEl.classList.toggle('is-speaking', isSpk);
+                        slotEl.classList.toggle('is-dimmed', !isSpk && !!spkKey);
+                        slotEl.classList.toggle('is-mobile-focus', isMob);
+
+                        if (slotEl.dataset.imgUrl !== nextUrl) {
+                            slotEl.dataset.imgUrl = nextUrl;
+                            let stack = slotEl.querySelector('.hb-vn-char-stack');
+                            if (!stack) {
+                                stack = document.createElement('div');
+                                stack.className = 'hb-vn-char-stack';
+                                slotEl.innerHTML = '';
+                                slotEl.appendChild(stack);
+                            }
+                            if (nextUrl) {
+                                startImgCrossfade(stack, nextUrl, ck);
+                            } else {
+                                stack.innerHTML = '';
+                                stack.appendChild(buildFallbackNode(s));
+                            }
+                        }
+                    }
+                });
             }
             if (chipsEl) {
                 chipsEl.classList.toggle('has-multi', slots.length >= 2);
@@ -18494,9 +19191,11 @@ u[data-rt]::after {
                 if (stepChanged) {
                     vnLastPlayedStepKey = curStepKey;
                     const voiceStarted = vnPlayStepVoice(step, false);
+                    const readKey = `${vnChatIdx}_${vnMsgIdx}_${vnStepIdx}`;
+                    const speedMs = vnCfg.unreadInstant ? 0 : Math.max(0, Number(vnCfg.typingSpeed ?? 34));
                     vnStartTyping(activeTextEl, step.html, () => {
                         vnScheduleAutoNext(step, voiceStarted);
-                    });
+                    }, { speedMs, readKey });
                 } else if (activeTextEl) {
                     activeTextEl.innerHTML = step.html || '';
                 }
@@ -18555,9 +19254,11 @@ u[data-rt]::after {
                         if (playUserBlip) {
                             try { halt?.(); } catch (_) { }
                         }
+                        const readKey = `${vnChatIdx}_${vnMsgIdx}_${vnStepIdx}`;
+                        const speedMs = vnCfg.unreadInstant ? 0 : Math.max(0, Number(vnCfg.typingSpeed ?? 34));
                         vnStartTyping(msgEl, step.html, () => {
                             vnScheduleAutoNext(step, voiceStarted);
-                        }, { userSpeakSfx: playUserBlip });
+                        }, { userSpeakSfx: playUserBlip, speedMs, readKey });
                     }
                 }
             } else {
@@ -19115,9 +19816,8 @@ u[data-rt]::after {
     }
 
     function vnPlayChoiceConfirmSfx() {
-        const gVol = Number(G?.globalVolume);
-        const scale = Number.isFinite(gVol) ? Math.max(0, Math.min(1.5, gVol / 100)) : 1;
-        const targetVol = Math.min(1, 0.72 * scale);
+        const targetVol = Math.min(1, 0.85 * vnSfxScale());
+        if (targetVol <= 0.001) return;
         try {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (AC && _vnUserInteractBuf) {
@@ -19191,20 +19891,19 @@ u[data-rt]::after {
 
     async function vnSendWithPendingMove(userText) {
         const msg = String(userText || '').trim();
-        if (!msg || vnWaitingResponse) return false;
         const moveMeta = vnPendingMove;
+        if (vnWaitingResponse) return false;
         if (!moveMeta) {
+            if (!msg) return false;
             return vnSendToRisuChat(msg);
         }
-        const moveHeader = `[장소 이동: ${moveMeta.name} | 배경 코드: ${moveMeta.bgCode} | 시간대: ${moveMeta.timeLabel} ${moveMeta.clock}${moveMeta.calHint}]\n${moveMeta.encTxt}`;
-        const combined = `${moveHeader}\n\n${msg}`;
+        const baseHeader = `[장소 이동: ${moveMeta.name} | 배경 코드: ${moveMeta.bgCode} | 시간대: ${moveMeta.timeLabel} ${moveMeta.clock}${moveMeta.calHint}]`;
+        const combined = msg
+            ? `${baseHeader}\n\n${msg}`
+            : `${baseHeader}\n${moveMeta.encTxt}`;
         const ok = await vnSendToRisuChat(combined);
         if (ok) {
             if (!moveMeta.freeMove) vnAdvanceTimeSlot(1);
-            for (const ck of (moveMeta.chars || [])) {
-                vnMarkCharacterMet(ck);
-                vnAddBond(ck, 10, '');
-            }
             if (vnPendingMove === moveMeta) vnPendingMove = null;
         }
         return ok;
@@ -19233,10 +19932,10 @@ u[data-rt]::after {
         const directSendBtn = document.getElementById('hb-vn-direct-send');
         const doDirectSend = () => {
             const value = (directInput?.value || '').trim();
-            if (!value || vnWaitingResponse) return;
+            if ((!value && !vnPendingMove) || vnWaitingResponse) return;
             vnPlayChoiceConfirmSfx();
             void vnSendWithPendingMove(value).then(ok => {
-                if (ok && vnDirectDraft.trim() === value) vnDirectDraft = '';
+                if (ok && value && vnDirectDraft.trim() === value) vnDirectDraft = '';
             });
         };
         if (directInput) {
@@ -19303,6 +20002,7 @@ u[data-rt]::after {
             return;
         }
         modal.onclick = null;
+        vnClearOptPreviewTimers();
         if (!vnSubModal) {
             modal.classList.remove('active', 'is-fms', 'is-map-mobile-full', 'is-tablet');
             modal.innerHTML = '';
@@ -19799,6 +20499,7 @@ ${specials.map((sp) => `
         } else if (vnSubModal === 'map') {
             const cal = vnGetCalState();
             const sl = VN_CAL_SLOTS[cal.slot || 0] || VN_CAL_SLOTS[0];
+            const tmInfo = vnGetClockTimeInfo(cal.clock, cal.slot);
             const mDef = VN_WORLD_MAPS[vnMapTab] || VN_WORLD_MAPS.campus;
             const byRoom = vnComputeSlotPresence(cal.day, cal.slot, cal.seasonIdx, vnMsgIdx);
             const avMap = vnGetCharAvatarMap();
@@ -19842,7 +20543,7 @@ ${specials.map((sp) => `
             modal.innerHTML = `
 <div class="hb-vn-modal-box map-wide">
   <div class="hb-vn-modal-hd">
-    <span>🗺️ 아마가와 시 · ${esc(mDef.label)} (${sl.icon} ${sl.label} ${cal.clock || sl.clock})</span>
+    <span>🗺️ 아마가와 시 · ${esc(mDef.label)} (${tmInfo.icon} ${tmInfo.label} ${tmInfo.clock})</span>
     <button class="hb-vn-btn" id="hb-vn-m-close">닫기</button>
   </div>
   <div class="hb-vn-map-top">
@@ -19897,7 +20598,7 @@ ${specials.map((sp) => `
                     const loc = b.getAttribute('data-move-loc');
                     const rName = b.getAttribute('data-move-name');
                     const rChars = (b.getAttribute('data-move-chars') || '').split(',').filter(Boolean);
-                    const bgCode = `${loc}.${sl.bgTime}.cl`;
+                    const bgCode = `${loc}.${tmInfo.bgTime}.cl`;
                     const encTxt = rChars.length
                         ? `마침 그곳에 있던 ${rChars.map(vnGetCharLabel).join(', ')}와(과) 자연스럽게 마주치며 대화를 나눈다.`
                         : '주변을 둘러보며 여유롭게 시간을 보낸다.';
@@ -19908,8 +20609,8 @@ ${specials.map((sp) => `
                         bgCode,
                         chars: rChars,
                         freeMove: !!cal.freeMove,
-                        timeLabel: sl.label,
-                        clock: cal.clock || sl.clock,
+                        timeLabel: tmInfo.label,
+                        clock: tmInfo.clock,
                         calHint,
                         encTxt
                     };
@@ -20882,6 +21583,29 @@ ${specials.map((sp) => `
                 try { void saveCfg?.(); } catch (_) { }
             });
         }
+        const menuSpeedEl = document.getElementById('hb-vn-text-speed');
+        const menuSpeedValEl = document.getElementById('hb-vn-text-speed-val');
+        if (menuSpeedEl) {
+            menuSpeedEl.addEventListener('click', (e) => e.stopPropagation());
+            menuSpeedEl.addEventListener('input', (e) => {
+                e.stopPropagation();
+                const lv = Math.max(1, Math.min(10, Number(menuSpeedEl.value) || 6));
+                const entry = VN_TEXT_SPEED_LEVELS[lv - 1] || VN_TEXT_SPEED_LEVELS[5];
+                vnCfg.typing = true;
+                if (entry.ms <= 0) {
+                    vnCfg.unreadInstant = true;
+                } else {
+                    vnCfg.unreadInstant = false;
+                    vnCfg.typingSpeed = entry.ms;
+                }
+                if (menuSpeedValEl) menuSpeedValEl.textContent = entry.label;
+                void vnSaveCfg();
+            });
+            menuSpeedEl.addEventListener('change', (e) => {
+                e.stopPropagation();
+                void vnSaveCfg();
+            });
+        }
         document.getElementById('hb-vn-btn-tts-ovl')?.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!isTtsSystemEnabled()) {
@@ -20958,7 +21682,7 @@ ${specials.map((sp) => `
             vnReturnAfterSettings = { msgIdx: vnMsgIdx, stepIdx: vnStepIdx };
             vnClearTimers();
             vnActive = false;
-            void openSettings();
+            void openSettings('vn-text');
         });
         document.getElementById('hb-vn-btn-replay')?.addEventListener('click', (e) => {
             e.stopPropagation();
