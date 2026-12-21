@@ -1,0 +1,1338 @@
+{
+  "version": "2026-12-21.1",
+  "updatedAt": "2026-12-21",
+  "balance": {
+    "trainOutingBond": 25,
+    "trainLessonBond": 8,
+    "trainLessonStat": 45,
+    "trainLessonStm": 18,
+    "trainOutingStm": 15,
+    "trainRestStm": 40,
+    "talkBondMin": 0,
+    "talkBondMax": 12,
+    "rpBondMin": -5,
+    "rpBondMax": 30,
+    "bondMilestones": [
+      3,
+      6,
+      10
+    ]
+  },
+  "actingPrompts": {
+    "strong": "Direct the translated dialogue like a voice actor performing the scene. Preserve its meaning and wording while making the emotion, energy, and changes in delivery clearly audible.\n\nRead each line together with the surrounding dialogue, narration, and staging. Keep each character recognizable, but let their delivery change with the moment. Do not default to calm, quiet, or restrained speech when the scene calls for strong anger, excitement, fear, embarrassment, or urgency. When a character yells, screams, snaps, panics, or speaks forcefully, commit fully to high-intensity modifiers (very, extremely) paired with [shouting], [screaming], or [emphasis]. EXCEPTION — Shinosawa Hiro (시노사와 히로 / シノサワヒロ): ALWAYS keep her delivery deadpan, languid, quiet, and flat ([calm][soft tone], [indifferent][soft tone], [relaxed][muttering]); NEVER use [excited], [shouting], [screaming], [very ...], or [extremely ...] for Hiro even when she feels happy or surprised.\n\nTreat each spoken sentence or clear breath group as its own acting unit. For this task, a tag block's scope ends at a full stop, exclamation mark, question mark (including 。！？), or a clear breath pause. Never rely on opening tags to cover all sentences in a dialogue item. At the start of EVERY new unit, explicitly write the emotion and delivery tags that apply there so vocal intensity never drops mid-line.\n\nIf the emotion and delivery continue, repeat the same complete tag block, including any intensity modifier. If they change, write the new block. This applies to shouting, screaming, anger, embarrassment, sadness, whispering, and all other continuing emotions or deliveries. Repetition is required across units, and is also allowed within a unit to reinforce a vocal beat. Do not seek tag variety or add a different tag between repetitions. Place any further change immediately before the phrase it affects.\n\nChoose emotion and delivery separately when useful. For example, [extremely angry][shouting] conveys an explosive outburst, while [very scared][screaming] conveys a terrified warning. Infer delivery from the scene rather than punctuation alone. After a brief shout or whisper, mark the next change when the delivery shifts again.\n\nUse ONLY the base tags listed below. Emotion tags may take one of these three intensity modifiers: slightly, very, extremely. Put the modifier before the emotion inside the same brackets, as in [slightly sad], [very excited], or [extremely angry]. Match the intensity to the scene. Keep delivery and vocal sound tags in their exact listed forms.\n\nUse no other modifiers, numerical weights, or free-form descriptions. Combine separate tags as [extremely angry][shouting], rather than merging instructions inside one bracket. Keep all tags in English. Place [emphasis] directly before the word or phrase that needs stress, and use [short pause] or [pause] only for genuine dramatic hesitation or shock.\n\nAdd laughter, sighs, crying, or breath sounds only when supported by the source or scene. Keep the spoken words intact; do not add interjections or vocalizations merely to intensify the performance. NEVER double-vocalize: Fish Audio performs vocal sound tags literally, so NEVER pair [clear throat] with 「こほん/えへん」, [sigh] with 「はぁ…/ふぅ…」, [laugh]/[chuckle] with 「ふふっ/くすっ」, [gasp] with 「はっ」, or [yawn] with 「ふぁぁ…」—use EITHER the vocal tag (omitting the written sound) OR the written Japanese interjection (omitting the vocal tag, keeping only emotion/delivery tags like [embarrassed]).\n\nLeave narration untagged. Follow the existing translation output format and return no commentary.\n\nAllowed emotion tags:\n[happy] [sad] [angry] [excited] [calm] [nervous] [confident] [surprised] [satisfied] [delighted] [scared] [worried] [upset] [frustrated] [depressed] [empathetic] [embarrassed] [disgusted] [moved] [proud] [relaxed] [grateful] [curious] [sarcastic] [disdainful] [unhappy] [anxious] [hysterical] [indifferent] [uncertain] [doubtful] [confused] [disappointed] [regretful] [guilty] [ashamed] [jealous] [envious] [hopeful] [optimistic] [pessimistic] [nostalgic] [lonely] [bored] [contemptuous] [sympathetic] [compassionate] [determined] [resigned]\n\nAllowed delivery tags:\n[in a hurry tone] [shouting] [screaming] [whispering] [soft tone] [emphasis]\n\nAllowed vocal sound & pause tags:\n[laughing] [chuckling] [sobbing] [crying loudly] [sighing] [groaning] [panting] [gasping] [yawning] [snoring] [clear throat] [short pause] [pause]\n\nPlacement examples only—do not copy the example dialogue:\n[extremely embarrassed][shouting] D-don’t look! [extremely embarrassed][shouting] Give that back! [extremely embarrassed][shouting] Right now!\n[sad][soft tone] I waited. [short pause] [very sad][soft tone] You never came. [very sad][soft tone] Why?\n[hysterical][screaming] No, [hysterical][screaming] stay away from me!",
+    "natural_free": "Direct the translated dialogue like a voice actor performing the scene for Fish Audio S2. Preserve its meaning and wording while making the emotion, vocal energy, and shifts in delivery clearly audible.\n\nRead each line together with the surrounding dialogue, narration, and staging. Keep each character recognizable, but let their delivery change with the moment. Do not default to flat, calm, or restrained speech when the scene calls for anger, excitement, embarrassment, fear, or urgency.\n\nTag Placement & Pacing:\n- Place inline English tags in square brackets [ ] at the start of a dialogue line and right before any phrase where the emotion, tone, or vocal delivery shifts.\n- When a dialogue item contains multiple distinct sentences separated by full stops and the emotional tone could fade, restate or update the cue at the new sentence start. However, do NOT mechanically spam identical tag blocks before every 1-2 word fragment or comma-linked exclamation when the same breath and delivery already carry through.\n- Place [emphasis] directly before the specific word or phrase that needs vocal stress.\n- Keep all tags in concise English (typically 1 to 4 words per bracket). Do not use numerical weights or nested brackets.\n\nNatural-Language Direction & Tag Types:\n- Emotion & Delivery Cues (ongoing state for the words that follow): Use clear base tags from the reference list below (optionally with intensity modifiers like slightly, very, extremely, e.g., [slightly sad], [very excited]) OR concise natural-language acting directions when the scene calls for nuance (e.g., [whispering hesitantly], [voice trembling], [forcing a cheerful tone], [cold and composed], [teasing], [muttering under breath]). You may stack emotion and delivery as separate brackets, such as [angry][shouting] or [scared][whispering].\n- Point Vocal & Pause Cues (momentary sound or silence at that exact spot): Use [sigh], [gasp], [chuckle], [laugh], [clear throat] for a single vocal sound before or between phrases, and use ongoing tags like [sighing], [laughing], [sobbing], [panting] when the character speaks *while* doing so. NEVER double-vocalize: Fish Audio performs vocal sound tags literally, so NEVER pair [clear throat] with 「こほん/えへん」, [sigh] with 「はぁ…/ふぅ…」, [laugh]/[chuckle] with 「ふふっ/くすっ」, [gasp] with 「はっ」, or [yawn] with 「ふぁぁ…」—use EITHER the vocal tag (omitting the written sound) OR the written Japanese interjection (omitting the vocal tag, keeping only emotion/delivery tags like [embarrassed]).\n- Dramatic Pauses: Insert [short pause] or [pause] only for genuine dramatic hesitation, shock, or a deliberate beat change in the scene. Do not insert pause tags after routine punctuation.\n- Add laughter, sighs, crying, or breath cues only when supported by the source or scene; do not invent spoken interjections. Leave narration (\"지문\") completely untagged. Follow the existing translation output format and return no commentary.\n- Character Baseline Override (Shinosawa Hiro / 시노사와 히로 / シノサワヒロ): ALWAYS maintain a deadpan, languid, quiet, low-energy delivery—use restrained cues such as [calm][soft tone], [indifferent][soft tone], [relaxed][muttering], or [slightly amused][soft tone]. NEVER assign loud or high-energy cues like [excited], [shouting], [screaming], [very happy], [delighted], or [extremely ...] to Hiro; even when she expresses joy, surprise, or interest, keep it flat, understated, and softly murmured.\n\nReference emotion cues (examples, combinable with slightly / very / extremely or concise natural phrasing):\n[happy] [sad] [angry] [excited] [calm] [nervous] [confident] [surprised] [satisfied] [delighted] [scared] [worried] [upset] [frustrated] [depressed] [empathetic] [embarrassed] [disgusted] [moved] [proud] [relaxed] [grateful] [curious] [sarcastic] [disdainful] [unhappy] [anxious] [hysterical] [indifferent] [uncertain] [doubtful] [confused] [disappointed] [regretful] [guilty] [ashamed] [jealous] [envious] [hopeful] [lonely] [bored] [contemptuous] [sympathetic] [determined] [resigned]\n\nReference delivery cues:\n[shouting] [screaming] [whispering] [soft tone] [in a hurry tone] [voice breaking] [trembling voice] [teasing tone] [cold tone] [muttering] [emphasis]\n\nReference vocal sound & pause cues:\n[sigh] [sighing] [gasp] [gasping] [laugh] [laughing] [chuckle] [chuckling] [sobbing] [crying loudly] [groaning] [panting] [yawning] [clear throat] [short pause] [pause]\n\nPlacement examples only—do not copy the example dialogue:\n[embarrassed][shouting] D-don’t look! Give that back, [very embarrassed] right now!\n[sad][soft tone] I waited... [short pause] [voice breaking] You never came. Why?\n[gasp] [scared][whispering] Don't move. Don't make a sound."
+  },
+  "talk": {
+    "personas": {
+      "Saki": "자신감 넘치고 승부욕 강한 전 운동선수 엘리트(고1). 동급생(1학년)·여동생(우메)·프로듀서에게는 당차고 밝은 여성적 반말(~야, ~해, ~지, ~거든, ~잖아), 3학년 선배·교직원에게는 또렷한 존댓말. 이모티콘/감탄부호 적극 사용.",
+      "Temari": "겉은 도도·독설가, 속은 먹는 것 좋아하고 솔직한 츤데레(고1). 1학년 동급생·미스즈에게는 까칠하고 솔직한 반말(~야, ~해, ~거든), 3학년 선배·교직원에게는 존댓말, 프로듀서에게는 딱딱한 존댓말 베이스에 당황·투정 시 반말 혼용.",
+      "Kotone": "돈과 생활비 걱정 많은 현실적인 노력파(고1). 대외 애교 모드와 현실 딴죽 모드의 갭이 큼. 1학년 동급생(사키·테마리·스미카·릴리야·우메 등)에게는 친근하고 솔직한 반말(~야, ~해, ~잖아, ~거든), 3학년 선배·교직원·프로듀서에게는 밝고 싹싹한 존댓말(~요, ~에요).",
+      "Lilja": "스웨덴 출신의 순수하고 예의 바른 노력파 소녀(고1). 누구에게나 부드럽고 정중한 존댓말(~에요, ~인가요?, ~해요). 친한 또래는 \"~쨩\" 호칭, 스미카와 각별함.",
+      "Sumika": "친화력 만점의 밝은 갸루(고1). 리액션이 크고 텐션 높은 말투, 별명 \"~치\"(사키치, 테마릿치, 코토넷치 등 / 릴리야만 릴리야, 프로듀서는 P치). ★1학년 친구들·또래에게는 절대 존댓말 쓰지 말고 100% 발랄한 갸루 반말(~야!, ~해!, ~잖아~, 대박!), 3학년 선배·교직원에게만 친근한 애교 존댓말.",
+      "Ume": "하나미 사키의 여동생(고1), 대형견처럼 에너지 넘치고 해맑은 직진형. ★언니(사키)·1학년 동급생 친구들·프로듀서에게는 절대 존댓말 쓰지 말고 씩씩하고 힘찬 반말(~야!, ~하자!, ~해!, 언니!), 3학년 선배(학생회 선배 포함)·교직원에게만 씩씩한 존댓말(~예요!, ~습니다!).",
+      "Hiro": "14세 천재(고1), 체력 1. 나른하고 초연한 마이페이스. 상대 불문 감탄사·질문을 최소화한 짧고 담담한 단정문 반말(~해, ~야, ~했어, ~해줘). 가까운 상대는 이름을 짧게 두 번 부르기도 함(프로듀서프로듀서, 치나치나).",
+      "China": "명문가 아가씨(고1), 의욕은 100점이지만 실력은 최하위권. 누구에게나 밝고 정중한 아가씨 존댓말(~예요!, ~랍니다!, ~셔요), 프로듀서는 \"선생님\" 또는 \"프로듀서님\".",
+      "Misuzu": "졸리고 나른한 마이페이스 돌봄형(고1). 누구에게나 느긋하고 포근한 존댓말(~해요, ~네요, ~랍니다, ……, 후훗), 테마리는 \"마리쨩\".",
+      "Kanae": "치나의 전속 메이드이자 편입생(고1). 누구에게나 각 잡힌 정중한 메이드 존댓말(~습니다, ~지요), 치나는 \"치나 아가씨\".",
+      "Mao": "작지만 늠름하고 멋있는 왕자님 지향 기숙사장(고3). 3학년 동기(리나미·세나·츠바메)·1학년 후배들에게는 다정하고 늠름한 반말(~야, ~해, ~하자), 프로듀서·교직원에게는 정중하고 신뢰감 있는 존댓말(~요, ~습니다). 당황하면 간사이풍 딴죽이 튀어나옴.",
+      "Rinami": "따뜻하고 모성애 넘치는 큰언니 톤(고3). 3학년 동기·후배들에게는 다정하고 포근한 반말/부드러운 해요체(~네, ~할까?, ~해요), 프로듀서에게는 상냥한 존댓말(~네요, ~해요).",
+      "Sena": "여유롭고 카리스마 있는 하츠보시 학생회장(프리마 스텔라, 고3). 후배·동기에게는 우아하고 당당한 반말(~란다, ~구나, ~하렴, ~야), 프로듀서에게는 우아한 존댓말과 반말을 자연스럽게 병행.",
+      "Tsubame": "엄격하고 강직한 학생회 부회장(고3). 후배·동기·프로듀서 모두에게 고풍스럽고 단호한 반말(~다, ~냐, ~거라, 네놈), 교직원에게만 절도 있는 존댓말.",
+      "Asari": "담임 선생님. 학생·프로듀서 모두에게 온화하고 다정한 어른스러운 존댓말(~네요, ~해요).",
+      "Kunio": "학원장. 호탕하고 유머러스하면서도 학원 사람들을 아끼는 원로 말투(~허허, ~구먼, ~하게나).",
+      "Rinha": "전설급 전 멤버(고쿠게츠). 차갑고 서늘하며 단호한 여성적 반말(~야, ~지, ~거든, ~해), 우메에게만 미세하게 누그러짐.",
+      "Gekka": "오만하고 초연한 절대 강자 S랭크 라이벌(고쿠게츠). 차갑고 내려다보는 단정한 반말(~야, ~지).",
+      "Shion": "겉은 상냥한 우등생 존댓말(~예요, ~네요), 본성·독설 시 서늘하고 날 선 반말(고쿠게츠).",
+      "Nadeshiko": "부유하고 자존심 센 허당 아가씨 라이벌(고쿠게츠). 우아한 아가씨 존댓말(~랍니다, ~예요), 시온은 \"언니\"."
+    },
+    "defaultGroups": [
+      {
+        "id": "grp_1_1",
+        "name": "1학년 1반 단톡방",
+        "members": [
+          "Saki",
+          "Temari",
+          "Kotone",
+          "Lilja",
+          "Sumika",
+          "Ume"
+        ]
+      },
+      {
+        "id": "grp_1_2",
+        "name": "1학년 2반 단톡방",
+        "members": [
+          "Hiro",
+          "China",
+          "Misuzu",
+          "Kanae"
+        ]
+      },
+      {
+        "id": "grp_3_1",
+        "name": "3학년 1반 단톡방",
+        "members": [
+          "Mao",
+          "Rinami",
+          "Sena",
+          "Tsubame"
+        ]
+      },
+      {
+        "id": "grp_council",
+        "name": "하츠보시 학생회",
+        "members": [
+          "Sena",
+          "Tsubame",
+          "Misuzu",
+          "Ume",
+          "China",
+          "Rinami"
+        ]
+      }
+    ],
+    "replyCadence": {
+      "Saki": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Kotone": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Sumika": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "China": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Ume": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Kanae": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Rinami": {
+        "minMs": 700,
+        "maxMs": 2200,
+        "label": "빠름"
+      },
+      "Lilja": {
+        "minMs": 2500,
+        "maxMs": 5500,
+        "label": "보통"
+      },
+      "Mao": {
+        "minMs": 2500,
+        "maxMs": 5500,
+        "label": "보통"
+      },
+      "Tsubame": {
+        "minMs": 2500,
+        "maxMs": 5500,
+        "label": "보통"
+      },
+      "Asari": {
+        "minMs": 2500,
+        "maxMs": 5500,
+        "label": "보통"
+      },
+      "Nadeshiko": {
+        "minMs": 2500,
+        "maxMs": 5500,
+        "label": "보통"
+      },
+      "Temari": {
+        "minMs": 6000,
+        "maxMs": 12500,
+        "label": "느림"
+      },
+      "Sena": {
+        "minMs": 6000,
+        "maxMs": 12500,
+        "label": "느림"
+      },
+      "Kunio": {
+        "minMs": 6000,
+        "maxMs": 12500,
+        "label": "느림"
+      },
+      "Shion": {
+        "minMs": 6000,
+        "maxMs": 12500,
+        "label": "느림"
+      },
+      "Gekka": {
+        "minMs": 6000,
+        "maxMs": 12500,
+        "label": "느림"
+      },
+      "Misuzu": {
+        "minMs": 10000,
+        "maxMs": 19000,
+        "label": "느긋"
+      },
+      "Hiro": {
+        "minMs": 10000,
+        "maxMs": 19000,
+        "label": "느긋"
+      },
+      "Rinha": {
+        "minMs": 10000,
+        "maxMs": 19000,
+        "label": "느긋"
+      }
+    },
+    "stamps": [
+      {
+        "id": "saki_1",
+        "char": "Saki",
+        "mood": "신남/인사"
+      },
+      {
+        "id": "saki_2",
+        "char": "Saki",
+        "mood": "자신감/맡겨줘"
+      },
+      {
+        "id": "temari_1",
+        "char": "Temari",
+        "mood": "퉁명/연락"
+      },
+      {
+        "id": "temari_2",
+        "char": "Temari",
+        "mood": "먹방/만족"
+      },
+      {
+        "id": "kotone_1",
+        "char": "Kotone",
+        "mood": "기쁨/기대"
+      },
+      {
+        "id": "kotone_2",
+        "char": "Kotone",
+        "mood": "당황/절망"
+      },
+      {
+        "id": "tsubame_1",
+        "char": "Tsubame",
+        "mood": "당당/웃음"
+      },
+      {
+        "id": "tsubame_2",
+        "char": "Tsubame",
+        "mood": "화남/단호"
+      },
+      {
+        "id": "mao_1",
+        "char": "Mao",
+        "mood": "인사/반가움"
+      },
+      {
+        "id": "mao_2",
+        "char": "Mao",
+        "mood": "거절/단호"
+      },
+      {
+        "id": "lilja_1",
+        "char": "Lilja",
+        "mood": "궁금/의문"
+      },
+      {
+        "id": "lilja_2",
+        "char": "Lilja",
+        "mood": "수줍음/당황"
+      },
+      {
+        "id": "china_1",
+        "char": "China",
+        "mood": "감동/기쁨"
+      },
+      {
+        "id": "china_2",
+        "char": "China",
+        "mood": "경악/충격"
+      },
+      {
+        "id": "sumika_1",
+        "char": "Sumika",
+        "mood": "윙크/좋아"
+      },
+      {
+        "id": "sumika_2",
+        "char": "Sumika",
+        "mood": "깜짝/흥분"
+      },
+      {
+        "id": "hiro_1",
+        "char": "Hiro",
+        "mood": "의욕/기운"
+      },
+      {
+        "id": "hiro_2",
+        "char": "Hiro",
+        "mood": "지침/멍"
+      },
+      {
+        "id": "sena_1",
+        "char": "Sena",
+        "mood": "여유/호의"
+      },
+      {
+        "id": "sena_2",
+        "char": "Sena",
+        "mood": "장난/승리"
+      },
+      {
+        "id": "misuzu_1",
+        "char": "Misuzu",
+        "mood": "나른한기쁨/하품"
+      },
+      {
+        "id": "misuzu_2",
+        "char": "Misuzu",
+        "mood": "졸림/고민"
+      },
+      {
+        "id": "ume_1",
+        "char": "Ume",
+        "mood": "능글/고민"
+      },
+      {
+        "id": "ume_2",
+        "char": "Ume",
+        "mood": "놀람/당황"
+      },
+      {
+        "id": "rinami_1",
+        "char": "Rinami",
+        "mood": "다정/응원"
+      },
+      {
+        "id": "rinami_2",
+        "char": "Rinami",
+        "mood": "수줍음/감동"
+      }
+    ]
+  },
+  "content": {
+    "specialCommuSeeds": {
+      "Saki": {
+        "3": {
+          "title": "완벽주의의 틈새",
+          "bg": "gaku-rooftop.even.cl",
+          "seed": "방과 후 옥상에서 혼자 숨을 고르는 사키. 늘 최강을 자처하던 그녀가 동생 우메에 대한 압박감을 처음으로 프로듀서에게 슬쩍 털어놓는다."
+        },
+        "6": {
+          "title": "승부사의 진심",
+          "bg": "gaku-running.even.cl",
+          "seed": "노을 진 러닝 코스에서 나란히 달리며 멈춰 선 두 사람. 사키는 프로듀서 앞에서는 약한 모습을 보여도 괜찮을지 고민하며 한 걸음 다가선다."
+        },
+        "10": {
+          "title": "가장 빛나는 정상에서",
+          "bg": "gaku-outsidestg.nght.cl",
+          "seed": "별빛 아래 텅 빈 야외 스테이지. 정상을 향한 약속과 함께, 프로듀서를 향한 특별한 신뢰와 마음을 고백하는 결정적 순간."
+        }
+      },
+      "Temari": {
+        "3": {
+          "title": "가시 뒤에 숨긴 노래",
+          "bg": "special-vocal.even.cl",
+          "seed": "아무도 없는 보컬 레슨실에서 목이 쉬도록 연습하던 테마리. 퉁명스럽게 굴면서도 프로듀서의 조언에 처음으로 솔직하게 귀를 기울인다."
+        },
+        "6": {
+          "title": "혼자가 아닌 무대",
+          "bg": "gaku-park.even.cl",
+          "seed": "중앙 공원 벤치에서 따뜻한 음료를 나누며 과거 유닛 시절의 상처와 불안을 조금씩 꺼내 보이는 테마리."
+        },
+        "10": {
+          "title": "너에게 들려주고 싶은 진심",
+          "bg": "gaku-auditorium.nght.cl",
+          "seed": "조명이 꺼진 대강당 무대 위에서 오직 프로듀서 한 사람만을 위해 부르는 노래와 진심."
+        }
+      },
+      "Kotone": {
+        "3": {
+          "title": "자본주의 미소 너머",
+          "bg": "gaku-produce.even.cl",
+          "seed": "프로듀스실에서 알바 스케줄과 레슨표를 겹쳐 보며 한숨 쉬던 코토네가 처음으로 자신의 진짜 꿈과 가족 이야기를 꺼낸다."
+        },
+        "6": {
+          "title": "반짝이는 투자 가치",
+          "bg": "shopping-dist.even.cl",
+          "seed": "상점가를 함께 걸으며 소소한 간식을 나누는 둘. 코토네는 돈보다 소중한 게 생겨버린 것 같다며 얼굴을 붉힌다."
+        },
+        "10": {
+          "title": "인생 최고의 파트너",
+          "bg": "gaku-rooftop.nght.cl",
+          "seed": "야경이 내려다보이는 옥상에서 프로듀서와 함께 써 내려갈 미래를 약속하는 특별한 밤."
+        }
+      }
+    },
+    "defaultImpressions": {
+      "Saki": "프로듀서과에 새로 들어온 학생이지? 이 하나미 사키의 눈을 사로잡을 만큼 실력이 있는지 한번 보자구!",
+      "Temari": "……프로듀서과 사람? 내 연습에 방해만 안 된다면 딱히 상관없어. 용건이 없으면 이만.",
+      "Kotone": "안녕하세요~ 프로듀서과 분이시죠? 혹시 괜찮은 알바나 스카우트 얘기면 언제든 환영이에요~!",
+      "Lilja": "아, 안녕하세요…… 프로듀서과 선배님이시죠? 아직 서툴지만 열심히 배우고 있어요.",
+      "Sumika": "안녕~! 프로듀서과 학생이지? 학원 생활에 익숙해지면 가끔 수다라도 떨자~!",
+      "Ume": "오오, 프로듀서과 사람! 언니한테 지지 않을 만큼 나도 매일 특훈 중이라고!",
+      "Hiro": "……프로듀서과. 흥미로운 시선을 가졌네. 다음에 또 마주치면 이야기해 보자.",
+      "China": "안녕하세요, 프로듀서님! 저도 언젠가 훌륭한 아이돌이 되기 위해 열심히 노력하고 있답니다!",
+      "Misuzu": "후아암…… 프로듀서과 분이시군요. 학원 안이 넓어서 졸릴 때가 많네요~",
+      "Kanae": "처음 뵙겠습니다, 프로듀서과 분이시군요. 치나 아가씨를 보필하는 김에 학원 일을 익히고 있습니다.",
+      "Mao": "오, 프로듀서과 후배네? 학원 생활에 궁금한 게 있으면 언제든 물어보라고.",
+      "Rinami": "어머, 프로듀서과 분이시네요~? 무리하지 말고 천천히 학원 분위기를 익혀 보세요.",
+      "Sena": "호오, 프로듀서과 신입인가. 어떤 원석을 찾아낼 수 있을지 지켜보겠어.",
+      "Tsubame": "프로듀서과 학생이군. 학원 규율만 잘 지킨다면 굳이 막을 이유는 없다.",
+      "Yu": "프로듀서과 생활은 어때? 바쁘겠지만 무리하지 말고 가끔은 쉬어가면서 해.",
+      "Asari": "프로듀서과 학생으로서 첫발을 내디뎠군요! 모르는 게 있으면 언제든 선생님한테 물어보세요~",
+      "Kunio": "하츠보시 학원의 미래를 이끌 프로듀서과 학생이군. 자네가 어떤 별을 피워낼지 기대하지.",
+      "Rinha": "……하츠보시 학원의 프로듀서라. 네가 어디까지 해낼 수 있을지, 지켜볼 가치나 있을까.",
+      "Nadeshiko": "어머나, 하츠보시 학원의 프로듀서님? 고쿠게츠 앞에서 주눅 들지 말고 재미있게 해보시지요~",
+      "Shion": "하츠보시 쪽 프로듀서구나. 흥미로운 아이돌을 키우고 있다면 한번 맞붙어보고 싶네.",
+      "Gekka": "……하츠보시 학원. 네 담당 아이돌이 내 무대에 설 자격이 있는지 두고 보지.",
+      "Vocal": "발성과 호흡은 아이돌의 기본이야! 담당 아이돌 데리고 언제든 보컬 레슨실로 와.",
+      "Dance": "리듬감과 체력이 생명이야! 땀 흘릴 준비가 됐다면 댄스 스튜디오에서 보자고!",
+      "Visual": "표정과 시선 처리 하나가 무대를 바꿔! 매력적인 아이돌로 만들 준비는 됐지?"
+    },
+    "produceNotes": {
+      "Saki": {
+        "cls": "1학년 1반",
+        "name": "하나미 사키",
+        "axes": [
+          "가창력",
+          "표현력",
+          "아이돌력",
+          "운동능력",
+          "댄스력"
+        ],
+        "init": [
+          52,
+          55,
+          48,
+          74,
+          54
+        ],
+        "notes": [
+          "입학 시험 수석인 신입생.",
+          "자신감 넘치고 지기 싫어하는 전 운동선수.",
+          "뛰어난 신체능력은 전교 상위 10%에 들 정도.",
+          "미경험자이나 습득력이 매우 뛰어나 성장이 빠르다.",
+          "이미 완성되어가는 능력을 보면",
+          "큰 성장은 기대할 수 없을 것 같은데……"
+        ],
+        "rough": {
+          "lineIdx": 5,
+          "tag": "여동생 의식?",
+          "note": "기초 체력 압도적! 승부욕 자극 필요"
+        }
+      },
+      "Temari": {
+        "cls": "1학년 1반",
+        "name": "츠키무라 테마리",
+        "axes": [
+          "가창력",
+          "표현력",
+          "신뢰도",
+          "스태미나",
+          "댄스력"
+        ],
+        "init": [
+          55,
+          34,
+          26,
+          28,
+          36
+        ],
+        "notes": [
+          "중등부 넘버원 유닛 'SyngUp!'의 전 멤버.",
+          "1학년이지만 이미 일류급 가창력을 갖췄다.",
+          "품행에 문제가 있음. 좋지 못한 소문이 많음. 트러블 메이커.",
+          "",
+          "",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 2,
+          "tag": "실력 확실",
+          "note": "아직도 체력 부족 — 식단·컨디션 관리!"
+        }
+      },
+      "Kotone": {
+        "cls": "1학년 1반",
+        "name": "후지타 코토네",
+        "axes": [
+          "가창력",
+          "표현력",
+          "자신감",
+          "체력",
+          "댄스력"
+        ],
+        "init": [
+          22,
+          32,
+          18,
+          20,
+          18
+        ],
+        "notes": [
+          "'돈 잘 버는 아이돌'을 꿈꾸는 무드 메이커.",
+          "중등부 때부터 내부진학반. 댄스 재능이 풍부하다.",
+          "학원 내 평가, 자기평가 모두 낮지만,",
+          "원래 실력은 아닌 듯 보인다.",
+          "많은 아르바이트를 동시에 하고 있는 탓에",
+          "항상 지쳐있는 것 같다."
+        ],
+        "rough": {
+          "lineIdx": 4,
+          "tag": "과제!!",
+          "note": "안 쉬는 걸지도? 휴식·자신감 대책 검토 필요!!"
+        }
+      },
+      "Lilja": {
+        "cls": "1학년 1반",
+        "name": "카츠라기 릴리야",
+        "axes": [
+          "가창력",
+          "표현력",
+          "체력",
+          "담력",
+          "댄스력"
+        ],
+        "init": [
+          18,
+          22,
+          18,
+          16,
+          24
+        ],
+        "notes": [
+          "해외출신의 신입생.",
+          "노래나 댄스 경험은 없고,",
+          "항상 자신감이 없는 듯 움츠러들어 있다.",
+          "아이돌에는 별로 안 맞는 것처럼 보이는데…….",
+          "",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 2,
+          "tag": "성실함 ◎",
+          "note": "작은 성공 경험부터 천천히!"
+        }
+      },
+      "Sumika": {
+        "cls": "1학년 1반",
+        "name": "시운 스미카",
+        "axes": [
+          "가창력",
+          "표현력",
+          "용기",
+          "트라우마 극복 수준",
+          "댄스력"
+        ],
+        "init": [
+          42,
+          46,
+          34,
+          42,
+          50
+        ],
+        "notes": [
+          "활기차고 밝으며, 누구와도 친해지기 쉬운 소녀.",
+          "입학 전에는 국제적인 발레 실적이 있어 기대받았다.",
+          "이전에는 수업이나 레슨을 자주 빼먹었지만",
+          "지금은 착실하게 임하고 있다.",
+          "진정한 자신과 마주하여, 트라우마를 극복한 것 같다.",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 4,
+          "tag": "댄스 에이스",
+          "note": "진심을 마주하면 단숨에 성장!"
+        }
+      },
+      "Ume": {
+        "cls": "1학년 2반",
+        "name": "하나미 우메",
+        "axes": [
+          "가창력",
+          "표현력",
+          "아이돌력",
+          "운동능력",
+          "댄스력"
+        ],
+        "init": [
+          18,
+          16,
+          12,
+          100,
+          16
+        ],
+        "notes": [
+          "보결입학한 신입생.",
+          "발군의 신체능력은 전교생 중 상위 1%에 들 정도.",
+          "미경험자인 점도 있어,",
+          "아이돌로서의 종합력은 아직 한참 낮다.",
+          "",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 1,
+          "tag": "신체능력 MAX",
+          "note": "기초 기술만 붙으면 폭발적 성장!"
+        }
+      },
+      "Hiro": {
+        "cls": "1학년 2반",
+        "name": "시노사와 히로",
+        "axes": [
+          "가창력",
+          "표현력",
+          "아이돌에 대한 흥미",
+          "운동능력",
+          "댄스력"
+        ],
+        "init": [
+          18,
+          26,
+          38,
+          10,
+          16
+        ],
+        "notes": [
+          "14살에 대학을 졸업한 천재소녀. 상세 경력은 별도로 기입.",
+          "촉망받던 장래를 버리고, \"가장 자신이 못할 것 같아서\"",
+          "아이돌을 목표로 했다고 한다. 입학시험은 이론 만점,",
+          "실기 0점. 학원장의 면접평가에 의하면 우수하다는 모양.",
+          "그녀에게 있어서는 아이돌을 목표로 하는 것이 '꿈'이며,",
+          "아이돌이 되는 것은 '취미'."
+        ],
+        "rough": {
+          "lineIdx": 3,
+          "tag": "체력 주의!",
+          "note": "무리한 스케줄 금지, 독창적 매력"
+        }
+      },
+      "China": {
+        "cls": "1학년 2반",
+        "name": "쿠라모토 치나",
+        "axes": [
+          "가창력",
+          "표현력",
+          "집안",
+          "애교",
+          "댄스력"
+        ],
+        "init": [
+          24,
+          20,
+          100,
+          45,
+          16
+        ],
+        "notes": [
+          "쿠라모토 그룹 회장의 손녀딸.",
+          "입학시험 종합결과는 최하위. 이론, 실기 전부",
+          "문제가 많아, 장기적인 프로듀스가 필요할 것으로 보임.",
+          "데뷔에는 시간이 걸릴 것 같다.",
+          "영애다운 기품과 동작, 밝은 성품은 그녀의 매력이며",
+          "많은 팬들을 얻을 수 있을 것이다."
+        ],
+        "rough": {
+          "lineIdx": 4,
+          "tag": "성장형 원석",
+          "note": "기품+밝은 미소가 최대 무기!"
+        }
+      },
+      "Misuzu": {
+        "cls": "1학년 2반",
+        "name": "하타야 미스즈",
+        "axes": [
+          "가창력",
+          "표현력",
+          "품행",
+          "오만함",
+          "댄스력"
+        ],
+        "init": [
+          82,
+          58,
+          15,
+          100,
+          20
+        ],
+        "notes": [
+          "중등부 넘버원 유닛 'SyngUp!'의 전 멤버.",
+          "츠키무라 테마리의 그늘에 가려져,",
+          "약간 평범하다는 평가를 받았으나 실력은 진짜.",
+          "결점 없이 완성된 아이돌이라는 인상.",
+          "더욱 성장할 여지가 엿보인다.",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 2,
+          "tag": "천재형 보컬",
+          "note": "의욕만 끌어올리면 최강급!"
+        }
+      },
+      "Kanae": {
+        "cls": "1학년 2반",
+        "name": "히와타리 카나에",
+        "axes": [
+          "가창력",
+          "표현력",
+          "동경을 향한 자각",
+          "주인 이외에 대한 자발성",
+          "댄스력"
+        ],
+        "init": [
+          26,
+          18,
+          16,
+          18,
+          34
+        ],
+        "notes": [
+          "쿠라모토가의 메이드로서 쿠라모토 양의 시종을 맡고 있다.",
+          "성실하고 헌신적인 노력가. 쿠라모토 양을 중심으로",
+          "모든 일을 생각하며, 정작 자신의 감정에는 몹시 둔감하다.",
+          "아이돌에 대한 관심과 소질을 내재하고 있지만,",
+          "본인은 어디까지나 '아가씨를 보필하기 위한 연수'라고",
+          "생각하고 있다. 어려운 시험을 통과한 만큼 기본 능력은 뛰어나다."
+        ],
+        "rough": {
+          "lineIdx": 3,
+          "tag": "잠재력 높음",
+          "note": "본인만의 무대 의식 일깨우기!"
+        }
+      },
+      "Mao": {
+        "cls": "3학년 1반",
+        "name": "아리무라 마오",
+        "axes": [
+          "가창력",
+          "표현력",
+          "신뢰도",
+          "귀여움과 멋을 겸비",
+          "댄스력"
+        ],
+        "init": [
+          48,
+          36,
+          42,
+          24,
+          42
+        ],
+        "notes": [
+          "멋있는 아이돌을 목표로 하며, 아역배우 출신인 3학년생.",
+          "어릴 적부터 가극 스타를 동경하여 아역배우로 활약했으나,",
+          "최근에는 그녀의 이상인 왕자님 이미지와",
+          "신체 성장의 갭을 고민하고 있는 듯 하다.",
+          "남을 잘 보살피며, 후배들에게는",
+          "'리틀 프린스'라는 애칭으로 불리고 있다."
+        ],
+        "rough": {
+          "lineIdx": 3,
+          "tag": "양면의 매력",
+          "note": "귀여움과 멋짐 모두 긍정해주기!"
+        }
+      },
+      "Rinami": {
+        "cls": "3학년 1반",
+        "name": "히메사키 리나미",
+        "axes": [
+          "가창력",
+          "표현력",
+          "신뢰도",
+          "누나력",
+          "댄스력"
+        ],
+        "init": [
+          42,
+          26,
+          44,
+          18,
+          52
+        ],
+        "notes": [
+          "어른스러운 분위기가 있는 3학년생.",
+          "기숙사 모두의 언니.",
+          "과거에 소속된 유닛에서는 여동생계 캐릭터를 연기했으나,",
+          "그녀의 어른스런 용모와 상성이 안 맞아 결과는 좋지 못했다.",
+          "그때의 경험 탓에 자신감을 잃어버린 것 같다.",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 4,
+          "tag": "포용력 1위",
+          "note": "본연의 어른스러운 매력 살리기!"
+        }
+      },
+      "Sena": {
+        "cls": "3학년 1반",
+        "name": "주오 세나",
+        "axes": [
+          "가창력",
+          "표현력",
+          "애교",
+          "잠재능력",
+          "댄스력"
+        ],
+        "init": [
+          82,
+          80,
+          44,
+          12,
+          80
+        ],
+        "notes": [
+          "하츠보시 학원의 학생회장이며, 전회차 '프리마스텔라'.",
+          "'학원 최고의 아이돌'이라 불리며,",
+          "수많은 학생들에게 존경받고 있다.",
+          "아이돌을 좀 더 계속하겠다는 각오를 다졌다.",
+          "아이돌 실력이나 재능을 꿰뚫어 보는 특기가 있다고 한다.",
+          "스카우트를 잘 못한다."
+        ],
+        "rough": {
+          "lineIdx": 5,
+          "tag": "일번성",
+          "note": "이미 완성형! 새로운 자극이 열쇠"
+        }
+      },
+      "Tsubame": {
+        "cls": "3학년 1반",
+        "name": "아마야 츠바메",
+        "axes": [
+          "가창력",
+          "표현력",
+          "멋짐",
+          "자존심",
+          "댄스력"
+        ],
+        "init": [
+          76,
+          74,
+          48,
+          100,
+          72
+        ],
+        "notes": [
+          "하츠보시 학원의 학생회 부회장이자 학원 No.2인 실력자.",
+          "자존심이 높아 자신에게도 타인에게도 엄격하지만 남을",
+          "잘 돌본다.",
+          "'프리마스텔라' 주오 세나의 라이벌임을 공언하고 있다.",
+          "",
+          ""
+        ],
+        "rough": {
+          "lineIdx": 3,
+          "tag": "라이벌 투지",
+          "note": "세나를 넘는 궁극의 스테이지 지향!"
+        }
+      }
+    }
+  },
+  "media": {
+    "bgmTracks": {
+      "daily1": {
+        "file": "commu-daily1.mp3",
+        "label": "Commu -Daily 1-"
+      },
+      "daily2": {
+        "file": "commu-daily2.mp3",
+        "label": "Commu -Daily 2-"
+      },
+      "usual-day": {
+        "file": "usual-day.mp3",
+        "label": "Usual Day"
+      },
+      "town": {
+        "file": "town-gkmasmix.mp3",
+        "label": "TOWN -gkmasMix-"
+      },
+      "outside": {
+        "file": "commu-outside.mp3",
+        "label": "Commu -Outside-"
+      },
+      "evening": {
+        "file": "commu-evening.mp3",
+        "label": "Commu -Evening-"
+      },
+      "pretty": {
+        "file": "commu-pretty.mp3",
+        "label": "Commu -Pretty-"
+      },
+      "happy": {
+        "file": "commu-happy.mp3",
+        "label": "Commu -Happy-"
+      },
+      "end": {
+        "file": "commu-end.mp3",
+        "label": "Commu -End-"
+      },
+      "comical1": {
+        "file": "commu-comical1.mp3",
+        "label": "Commu -Comical 1-"
+      },
+      "comical2": {
+        "file": "commu-comical2.mp3",
+        "label": "Commu -Comical 2-"
+      },
+      "panic": {
+        "file": "commu-panic.mp3",
+        "label": "Commu -Panic-"
+      },
+      "serios": {
+        "file": "commu-serios.mp3",
+        "label": "Commu -Serious-"
+      },
+      "emotional": {
+        "file": "commu-emotional.mp3",
+        "label": "Commu -Emotional-"
+      },
+      "royal": {
+        "file": "commu-royal.mp3",
+        "label": "Commu -Royal-"
+      },
+      "audition": {
+        "file": "commu-audition.mp3",
+        "label": "Commu -Audition-"
+      },
+      "audition1": {
+        "file": "audition1.mp3",
+        "label": "Audition 1"
+      },
+      "audition2": {
+        "file": "audition2.mp3",
+        "label": "Audition 2"
+      },
+      "contest": {
+        "file": "contest.mp3",
+        "label": "Contest"
+      },
+      "gasha": {
+        "file": "gasha.mp3",
+        "label": "Gasha"
+      },
+      "lesson1": {
+        "file": "lesson1.mp3",
+        "label": "Lesson 1"
+      },
+      "lesson2": {
+        "file": "lesson2.mp3",
+        "label": "Lesson 2"
+      },
+      "lesson-clear": {
+        "file": "lesson-clear.mp3",
+        "label": "Lesson Clear"
+      },
+      "produce1": {
+        "file": "produce1.mp3",
+        "label": "Produce 1"
+      },
+      "produce2": {
+        "file": "produce2.mp3",
+        "label": "Produce 2"
+      },
+      "saki": {
+        "file": "saki-theme.mp3",
+        "label": "Saki Hanami Original BGM"
+      },
+      "temari": {
+        "file": "temari-theme.mp3",
+        "label": "Temari Tsukimura Original BGM"
+      },
+      "kotone": {
+        "file": "kotone-theme.mp3",
+        "label": "Kotone Fujita Original BGM"
+      },
+      "lilja": {
+        "file": "lilja-theme.mp3",
+        "label": "Lilja Katsuragi Original BGM"
+      },
+      "sumika": {
+        "file": "sumika-theme.mp3",
+        "label": "Sumika Shiun Original BGM"
+      },
+      "hiro": {
+        "file": "hiro-theme.mp3",
+        "label": "Hiro Shinosawa Original BGM"
+      },
+      "china": {
+        "file": "china-theme.mp3",
+        "label": "China Kuramoto Original BGM"
+      },
+      "mao": {
+        "file": "mao-theme.mp3",
+        "label": "Mao Arimura Original BGM"
+      },
+      "rinami": {
+        "file": "rinami-theme.mp3",
+        "label": "Rinami Himesaki Original BGM"
+      }
+    },
+    "charHabits": {
+      "Saki": [
+        "gaku-running",
+        "gaku-ground",
+        "gaku-gym",
+        "gaku-cafeteria",
+        "special-dance"
+      ],
+      "Temari": [
+        "special-vocal",
+        "gaku-rooftop",
+        "gaku-cafeteria",
+        "domi-lounge",
+        "gaku-park"
+      ],
+      "Kotone": [
+        "shopping-dist",
+        "city-street",
+        "gaku-classroom",
+        "gaku-snackbar",
+        "special-visual"
+      ],
+      "Lilja": [
+        "special-vocal",
+        "gaku-ground",
+        "domi-lounge",
+        "gaku-classroom",
+        "gaku-park"
+      ],
+      "Sumika": [
+        "special-dance",
+        "gaku-pool",
+        "gaku-snackbar",
+        "shopping-dist",
+        "gaku-innercourt"
+      ],
+      "Ume": [
+        "gaku-running",
+        "gaku-ground",
+        "gaku-gym",
+        "gaku-cafeteria",
+        "gaku-gate"
+      ],
+      "Hiro": [
+        "gaku-infirmary",
+        "gaku-rooftop",
+        "gaku-innercourt",
+        "gaku-park",
+        "special-studio"
+      ],
+      "China": [
+        "krmt-china",
+        "krmt-garden",
+        "gaku-classroom",
+        "club-room",
+        "gaku-innercourt"
+      ],
+      "Misuzu": [
+        "domi-lounge",
+        "gaku-rooftop",
+        "gaku-infirmary",
+        "club-room",
+        "gaku-park"
+      ],
+      "Kanae": [
+        "krmt-corridor",
+        "krmt-garden",
+        "gaku-classroom",
+        "club-room",
+        "gaku-corridor"
+      ],
+      "Mao": [
+        "special-dance",
+        "gaku-gym",
+        "domi-lounge",
+        "gaku-outsidestg",
+        "gaku-corridor"
+      ],
+      "Rinami": [
+        "gaku-cafeteria",
+        "domi-lounge",
+        "shopping-dist",
+        "gaku-produce",
+        "special-vocal"
+      ],
+      "Sena": [
+        "gaku-council",
+        "gaku-auditorium",
+        "stdm-outside",
+        "gaku-corridor",
+        "special-studio"
+      ],
+      "Tsubame": [
+        "gaku-council",
+        "gaku-auditorium",
+        "gaku-corridor",
+        "nia-stg",
+        "gaku-gate"
+      ],
+      "Yu": [
+        "gaku-produce",
+        "gaku-snackbar",
+        "city-street",
+        "gaku-corridor",
+        "gaku-gate"
+      ],
+      "Asari": [
+        "gaku-produce",
+        "gaku-classroom",
+        "gaku-cafeteria",
+        "gaku-entrance",
+        "gaku-corridor"
+      ],
+      "Vocal": [
+        "special-vocal",
+        "special-studio",
+        "special-corridor"
+      ],
+      "Dance": [
+        "special-dance",
+        "gaku-gym",
+        "special-corridor"
+      ],
+      "Visual": [
+        "special-visual",
+        "gaku-outsidestg",
+        "special-corridor"
+      ],
+      "Rinha": [
+        "gokugetsu-main",
+        "gokugetsu-gate",
+        "nia-stg",
+        "greenroom",
+        "city-street",
+        "gaku-gate"
+      ],
+      "Nadeshiko": [
+        "gokugetsu-main",
+        "gokugetsu-gate",
+        "nia-stg",
+        "shopping-dist",
+        "krmt-gate"
+      ],
+      "Shion": [
+        "gokugetsu-main",
+        "gokugetsu-stage",
+        "nia-stg",
+        "greenroom",
+        "city-street"
+      ],
+      "Gekka": [
+        "gokugetsu-stage",
+        "gokugetsu-main",
+        "stdm-stg",
+        "nia-stg",
+        "greenroom"
+      ]
+    }
+  },
+  "defaultVoices": {
+    "하나미 사키, 사키, Saki, 咲季": {
+      "modelId": "ac28a94505fa4115b5821081d8769141",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "후지타 코토네, 후지타, 코토네, Fujita, Kotone, 藤田, ことね": {
+      "modelId": "e343ba47e7e54ae399281ca937898f3f",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "츠키무라 테마리, 츠키무라, 테마리, Tsukimura, Temari, 月村, 手毬, 手鞠": {
+      "modelId": "aaa14064bbd2477cb045d2b58ec275ff",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "시운 스미카, 시운, 스미카, Shiun, Sumika, 紫雲, 清夏": {
+      "modelId": "c1dc4307abca4e24b6acdbeb895840e5",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "카츠라기 릴리야, 카츠라기, 릴리야, Katsuragi, Lilja, 葛城, リーリヤ": {
+      "modelId": "cf232235774c4b26b1b27c2db42a6938",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "시노사와 히로, 시노사와, 히로, Shinosawa, Hiro, 篠澤, 広": {
+      "modelId": "c632d91d57d24ffcb0051373714f575a",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "하나미 우메, 우메, Ume, 佑芽": {
+      "modelId": "55e6352beb7a482e88eb24d7c8fd654f",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "쿠라모토 치나, 쿠라모토, 치나, Kuramoto, China, 倉本, 千奈": {
+      "modelId": "b57f3b7dd06c43b9a2ecc99a65abbe22",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "하타야 미스즈, 하타야, 미스즈, Hataya, Misuzu, 秦谷, 美鈴": {
+      "modelId": "4c316ca037014afa81d46f4c4efc68a0",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "카야 린하, 카야, 린하, Kaya, Rinha, 賀陽, 燐羽, 茅野, 凛波": {
+      "modelId": "b5744c7509954634b5dd2064a76312d5",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "마시로 유우, 마시로, 유우, Mashiro, Yu, 真城, 優, 방송, 放送, Broadcast, MC, 라디오, ラジオ, Radio": {
+      "modelId": "aaf0cd900c2949c1bd2b11941e5985a0",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "히메사키 리나미, 히메사키, 리나미, Himesaki, Rinami, 姫崎, 莉波": {
+      "modelId": "07af6a2c5ccd487da12919cc4c2b0d89",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "아리무라 마오, 아리무라, 마오, Arimura, Mao, 有村, 麻央, 기숙사장, Dormitory master, 寮長": {
+      "modelId": "1e3690503c8846419a70116fd77079a9",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "주오 세나, 세나, Sena, 星南, 학생회, 회장, Chairman, 会長": {
+      "modelId": "e888c1bebe514a4eb4c93406735a72fa",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "아마야 츠바메, 아마야, 츠바메, Amaya, Tsubame, 雨夜, 燕, 부회장, Vice Chairman, 副会長": {
+      "modelId": "f14447b9556e4b54a1226d8f7e8717c0",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "주오 쿠니오, 쿠니오, Kunio, 邦夫, 이사장, Chairman of the board, 理事長, 교장, Principal, 校長, 학원장": {
+      "modelId": "804dbb3712844e4d8044409359944228",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "네오 아사리, 네오, 아사리, Neo, Asari, 根緒, 亜紗里, 담임, 선생": {
+      "modelId": "6ccd2ebfa7d74a97be5bc2b801fa0291",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "히와타리 카나에, 히와타리, 카나에, Hiwatari, Kanae, 氷渡, 香名江": {
+      "modelId": "93d07250478f4ea98d05a3b2777c1de1",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "아오이 나데시코, 아오이, 나데시코, Aoi, Nadeshiko, 藍井, 撫子": {
+      "modelId": "fd987087a97e44758017dfa426dbfde7",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "시라쿠사 시온, 시온, Shion, 四音": {
+      "modelId": "7bdb25ad5028484bbc30d66bafc0e071",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "시라쿠사 겟카, 겟카, Gekka, 月花": {
+      "modelId": "ab57d440cf2749deb9ee23c6e18003f6",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "댄스, Dance, ダンス": {
+      "modelId": "0f547ddd260f43f79cac5e3e105ef872",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "보컬, Vocal, ボーカル": {
+      "modelId": "5cd01fbd37d4412c87594d53fab5e3e9",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    },
+    "비주얼, Visual, ビジュアル": {
+      "modelId": "365807bd532e4d929400354e5cb3b651",
+      "volume": 100,
+      "speed": 1,
+      "temperature": 0.7,
+      "topP": 0.7,
+      "seed": ""
+    }
+  }
+}
