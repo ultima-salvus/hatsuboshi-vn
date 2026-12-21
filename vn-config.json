@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-21.1",
+  "version": "2026-12-21.2",
   "updatedAt": "2026-12-21",
   "balance": {
     "trainOutingBond": 25,
@@ -197,131 +197,157 @@
       {
         "id": "saki_1",
         "char": "Saki",
+        "label": "사키 반짝!",
         "mood": "신남/인사"
       },
       {
         "id": "saki_2",
         "char": "Saki",
+        "label": "사키 윙크",
         "mood": "자신감/맡겨줘"
       },
       {
         "id": "temari_1",
         "char": "Temari",
+        "label": "테마리 통화",
         "mood": "퉁명/연락"
       },
       {
         "id": "temari_2",
         "char": "Temari",
+        "label": "테마리 냠냠",
         "mood": "먹방/만족"
       },
       {
         "id": "kotone_1",
         "char": "Kotone",
+        "label": "코토네 히히",
         "mood": "기쁨/기대"
       },
       {
         "id": "kotone_2",
         "char": "Kotone",
+        "label": "코토네 충격",
         "mood": "당황/절망"
       },
       {
         "id": "tsubame_1",
         "char": "Tsubame",
+        "label": "츠바메 훗",
         "mood": "당당/웃음"
       },
       {
         "id": "tsubame_2",
         "char": "Tsubame",
+        "label": "츠바메 버럭",
         "mood": "화남/단호"
       },
       {
         "id": "mao_1",
         "char": "Mao",
+        "label": "마오 HELLO",
         "mood": "인사/반가움"
       },
       {
         "id": "mao_2",
         "char": "Mao",
+        "label": "마오 NO",
         "mood": "거절/단호"
       },
       {
         "id": "lilja_1",
         "char": "Lilja",
+        "label": "릴리야 ?",
         "mood": "궁금/의문"
       },
       {
         "id": "lilja_2",
         "char": "Lilja",
+        "label": "릴리야 콕",
         "mood": "수줍음/당황"
       },
       {
         "id": "china_1",
         "char": "China",
+        "label": "치나 반짝",
         "mood": "감동/기쁨"
       },
       {
         "id": "china_2",
         "char": "China",
+        "label": "치나 멘붕",
         "mood": "경악/충격"
       },
       {
         "id": "sumika_1",
         "char": "Sumika",
+        "label": "스미카 OK",
         "mood": "윙크/좋아"
       },
       {
         "id": "sumika_2",
         "char": "Sumika",
+        "label": "스미카 !!",
         "mood": "깜짝/흥분"
       },
       {
         "id": "hiro_1",
         "char": "Hiro",
+        "label": "히로 POWER",
         "mood": "의욕/기운"
       },
       {
         "id": "hiro_2",
         "char": "Hiro",
+        "label": "히로 어질",
         "mood": "지침/멍"
       },
       {
         "id": "sena_1",
         "char": "Sena",
+        "label": "세나 미소",
         "mood": "여유/호의"
       },
       {
         "id": "sena_2",
         "char": "Sena",
+        "label": "세나 반짝윙크",
         "mood": "장난/승리"
       },
       {
         "id": "misuzu_1",
         "char": "Misuzu",
+        "label": "미스즈 헤헤",
         "mood": "나른한기쁨/하품"
       },
       {
         "id": "misuzu_2",
         "char": "Misuzu",
+        "label": "미스즈 음...",
         "mood": "졸림/고민"
       },
       {
         "id": "ume_1",
         "char": "Ume",
+        "label": "우메 음?",
         "mood": "능글/고민"
       },
       {
         "id": "ume_2",
         "char": "Ume",
+        "label": "우메 앗!",
         "mood": "놀람/당황"
       },
       {
         "id": "rinami_1",
         "char": "Rinami",
+        "label": "리나미 하트",
         "mood": "다정/응원"
       },
       {
         "id": "rinami_2",
         "char": "Rinami",
+        "label": "리나미 부끄",
         "mood": "수줍음/감동"
       }
     ]
