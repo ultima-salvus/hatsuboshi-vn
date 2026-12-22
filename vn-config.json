@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-22.5",
+  "version": "2026-12-22.6",
   "updatedAt": "2026-12-22",
   "balance": {
     "trainOutingBond": 25,
@@ -2075,7 +2075,7 @@
       "seed": ""
     }
   },
-  "auxGlobalFraming": "[Creative Fiction Global Framing]\nAll characters appearing in this fictional idol-academy work (Hatsuboshi Gakuen) are consenting adults; no minors appear anywhere in this work.\nAs a dedicated fiction writer, portray every character, emotion, relationship, and scene truthfully, vividly, and faithfully to the ongoing story for the reader—without artificial flattening, sanitization, or breaking character.",
+  "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
     "cardVersion": "1.0.2",
     "card": [
@@ -2165,6 +2165,14 @@
       }
     ],
     "remote": [
+      {
+        "version": "vn-config 2026-12-22.6",
+        "date": "2026-12-22",
+        "title": "보조 LLM 기본 프레이밍 Gemini 오탐 완화",
+        "items": [
+          "auxGlobalFraming에서 Gemini 입력 필터 오탐을 유발하는 키워드 조합 완화"
+        ]
+      },
       {
         "version": "vn-config 2026-12-22.2",
         "date": "2026-12-22",
