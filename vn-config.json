@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-23.2",
+  "version": "2026-12-23.3",
   "updatedAt": "2026-12-23",
   "balance": {
     "trainOutingBond": 25,
@@ -2077,8 +2077,18 @@
   },
   "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
-    "cardVersion": "1.0.2",
+    "cardVersion": "1.0.3",
     "card": [
+      {
+        "version": "V1.0.3",
+        "date": "2026-12-23",
+        "title": "커스텀 스탠딩 R2 오치환 수정 · 히로 로어북 보정",
+        "items": [
+          "R2 감정 에셋 치환 정규식을 공식 23인 전용으로 제한해 커스텀 모듈/유저 페르소나 스탠딩이 R2 URL로 오치환되는 문제 해결 및 이중 gaku-illust 래핑 방지",
+          "시노사와 히로 로어북의 숫자 나이 표기를 '천재이자 지고의 신동.'으로 자연스럽게 보정 (쿠니오·아사리 성인 나이 유지)",
+          "제작자 코멘트 및 오프닝 타이틀 버전 표기를 V1.0.3으로 갱신"
+        ]
+      },
       {
         "version": "V1.0.2",
         "date": "2026-12-16",
