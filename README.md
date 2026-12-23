@@ -18,6 +18,18 @@
 
 ## 📋 업데이트 로그
 
+### 플러그인 V1.7.1.0 (2026-12-24)
+- **🎨 배경 연동 스탠딩 조명 (`VN 설정 > 화면 연출 · 모션`)**:
+  - 5개 시간대(`mrng`·`noon`·`even`·`nght`·`dark`) × 5개 날씨(`cl`·`cd`·`rn`·`sn`·`ts`) 조합을 인라인 SVG `<feColorMatrix color-interpolation-filters="sRGB">`로 투명 스탠딩 알파 안쪽에만 자연스럽게 반영 (`even` 노을 톤은 옅게 조정)
+  - ON/OFF 토글(기본 ON) 및 강도 3단(**은은하게 / 표준 / 진하게**) 실시간 미리보기 지원 + 그림자 `--hb-lit-shadow` 연동
+- **🖼️ 커스텀 NPC 도감 프로필 이미지 등록**:
+  - 인물 도감 상세 팝업 및 `[커스텀 캐릭터]` 탭에서 이미지 업로드(`256×256` WebP/JPEG, 세로 스탠딩 상단 `6%` 얼굴 크롭) 또는 `https://` URL 연결 지원 — 스텔라 톡·스텔라그램·도감 자동 연동
+- **🗺️ 커스텀 NPC 월드맵 등장**:
+  - `[커스텀 캐릭터]` 탭에 **월드맵에 등장** 토글 및 5개 출몰 구역(`학원 전체·시가지 / 교실·교정·식당 / 레슨동·체육관 / 기숙사·시가지 / 고쿠게츠 학원`) 프리셋 추가 (**유저 페르소나 ON 시 자동 비활성화 및 월드맵 미등장**)
+- **🛠️ 스탠딩 스튜디오 `.risum` 추출 안정화 & `chatId` 호환성 수정**:
+  - 패키징 중 버튼 잠금·진행률(`d/t`) 표시·로그 기록·영구 `<a download>` 직접 저장 버튼 추가, 2초 `revokeObjectURL` 제거 및 `atob()`/`doneScenes` 폴백 보강
+  - `vnGenMsgChatId()` / `vnEnsureChatMessageIds(chat)` 추가 및 `api.setChatToIndex()` 전 호출부(6곳) 적용으로 최신 RisuAI/해적리스의 `Error: message must have a non-empty chatId` 프롤로그 적용 오류 해결
+
 ### 플러그인 V1.7.0.0 (2026-12-23)
 - **🎨 모바일/PC 내장 `스탠딩 스튜디오` (`VN 설정 > 스탠딩 스튜디오` 탭)**:
   - 별도 서버·PC 프로그램 없이 RisuAI 내부(`nativeFetch`)에서 SDStudio 기본 프리셋(`bare legs` 제외)으로 **73종 투명 배경 감정 스탠딩**을 NAI 직접 생성 (`IndexedDB` 저장 · 이어뽑기 · 개별 리롤)

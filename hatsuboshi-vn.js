@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.0.0
+//@version 1.7.1.0
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.0.0). 내장 페르소나 스탠딩 스튜디오(모바일/PC · NAI 73종 투명 생성 · 로어북 · 다중 합본 .risum), 태블릿 스텔라그램(NAI 사진 생성 · 혼합 피드), 커스텀 캐릭터 VN 풀 통합, 미등장 상태 오변동 수정 및 R2 오치환 복구.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.0). 배경 연동 스탠딩 조명(5×5 시간대·날씨), 커스텀 NPC 도감 프로필 이미지·월드맵 등장, 내장 페르소나 스탠딩 스튜디오(73종·합본 .risum 직접 저장), 스텔라그램(NAI), 해적리스 chatId 호환 수정.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.0.0";
+    const VERSION = "1.7.1.0";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.0.0";
+    const APP_LABEL = "하츠보시 VN 1.7.1.0";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -2608,9 +2608,28 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             }
             delete chat.scriptstate[CHAT_TTS_AU_KEY];
             if (typeof api.setChatToIndex === 'function') {
+                vnEnsureChatMessageIds(chat);
                 await api.setChatToIndex(ci, chi, chat);
             }
         } catch (e) { logError('[구버전 중복 오디오 정리 실패]', e); }
+    }
+
+    function vnGenMsgChatId() {
+        try {
+            if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                return crypto.randomUUID();
+            }
+        } catch (_) { }
+        return `hb-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    function vnEnsureChatMessageIds(chat) {
+        if (!chat || !Array.isArray(chat.message)) return chat;
+        for (const m of chat.message) {
+            if (m && typeof m === 'object' && (!m.chatId || !String(m.chatId).trim())) {
+                m.chatId = vnGenMsgChatId();
+            }
+        }
+        return chat;
     }
 
     async function readChatTtsBuckets() {
@@ -2671,6 +2690,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 trimTurnDict(meta, CHAT_TTS_MAX_TURNS);
                 chat.scriptstate[CHAT_TTS_TR_KEY] = JSON.stringify(tr);
                 chat.scriptstate[CHAT_TTS_META_KEY] = JSON.stringify(meta);
+                vnEnsureChatMessageIds(chat);
                 await api.setChatToIndex(ci, chi, chat);
             } catch (e) { logError('[채팅 TTS 메타 동기화 실패]', e); }
             finally { _chatTtsFlushing = false; }
@@ -7830,6 +7850,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 const bgOn = vnCfg.fxBgTransition !== false;
                 const emoOn = vnCfg.fxStandingMotion !== false;
                 const impOn = vnCfg.fxScreenImpact !== false;
+                const litOn = vnCfg.fxStandingLighting !== false;
+                const litLv = vnCfg.fxStandingLightingLevel || 'normal';
                 const talkOn = vnCfg.stellaTalkEnabled !== false;
                 const auxStdOn = vnCfg.auxStandingEnabled === true;
                 container.innerHTML = `
@@ -7854,6 +7876,20 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     <div class="hb-vnset-label">충격 · 긴장 화면 이펙트<span class="hb-vnset-sub">강한 외침/충격 시 미세 흔들림 · 야간 안전 플래시 · 긴장/속마음 비네트</span></div>
     <div class="hb-vnset-presets">
       <button type="button" class="hb-vnset-pill ${impOn ? 'is-active' : ''}" id="hb-vnset-fxScreenImpact">${impOn ? 'ON' : 'OFF'}</button>
+    </div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">배경 조명 스탠딩 연동<span class="hb-vnset-sub">배경 시간대(아침·낮·노을·밤·심야)와 날씨(맑음·흐림·비·눈·뇌우) 색감을 스탠딩 알파 영역 안에 자연스럽게 반영</span></div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${litOn ? 'is-active' : ''}" id="hb-vnset-fxStandingLighting">${litOn ? 'ON' : 'OFF'}</button>
+    </div>
+  </div>
+  <div class="hb-vnset-row" style="${litOn ? '' : 'opacity:0.45;pointer-events:none;'}">
+    <div class="hb-vnset-label">조명 효과 강도<span class="hb-vnset-sub">실시간 미리보기 반영 (기본값: 표준)</span></div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${litLv === 'soft' ? 'is-active' : ''}" data-vnset-lit-lv="soft">은은하게</button>
+      <button type="button" class="hb-vnset-pill ${litLv === 'normal' ? 'is-active' : ''}" data-vnset-lit-lv="normal">표준</button>
+      <button type="button" class="hb-vnset-pill ${litLv === 'strong' ? 'is-active' : ''}" data-vnset-lit-lv="strong">진하게</button>
     </div>
   </div>
   <div class="hb-vnset-note">✨ 모든 연출은 눈부심을 줄인 절제된 강도로 동작하며, 개별적으로 언제든 켜고 끌 수 있어요.</div>
@@ -8157,7 +8193,15 @@ ${isTyped ? `<textarea class="ft-in" data-gp-inner="${idx}" rows="2" placeholder
 ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시할 업데이트 로그가 없습니다.</div></div>'}`;
             } else if (tabKey === 'vn-custom') {
                 const list = vnGetCustomChars();
-                const cardsHtml = list.length ? list.map((c, idx) => `
+                const cardsHtml = list.length ? list.map((c, idx) => {
+                    const av = String(c.avatar || '').trim();
+                    const col = /^#[0-9a-fA-F]{3,8}$/.test(c.color || '') ? c.color : '#ff7a1a';
+                    const initCh = String(c.label || c.key || '?').trim().charAt(0).toUpperCase();
+                    const avPreview = av
+                        ? `<div style="width:48px;height:48px;border-radius:999px;border:2.5px solid ${esc(col)};background-image:url('${esc(av)}');background-size:cover;background-position:center 16%;flex-shrink:0;"></div>`
+                        : `<div style="width:48px;height:48px;border-radius:999px;border:2.5px solid ${esc(col)};background:${esc(col)};color:#fff;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(initCh)}</div>`;
+                    const urlVal = /^https?:\/\//i.test(av) ? av : '';
+                    return `
 <div class="hb-vnset-card" data-cc-idx="${idx}">
   <div class="hb-vnset-head">
     <div class="hb-vnset-title" style="display:flex;align-items:center;gap:6px;">
@@ -8166,6 +8210,18 @@ ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시�
       ${c.isUserPersona ? '<span class="hb-vnset-badge">페르소나</span>' : '<span class="hb-vnset-badge">NPC</span>'}
     </div>
     <button type="button" class="hb-vnset-pill" data-cc-del="${idx}" style="color:#b91c1c;">삭제</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
+    ${avPreview}
+    <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:5px;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <input type="file" accept="image/*" data-cc-av-file="${idx}" style="display:none;">
+        <button type="button" class="hb-vnset-pill" data-cc-av-pick="${idx}" style="padding:4px 10px;font-size:11.5px;">📷 이미지 업로드</button>
+        ${av ? `<button type="button" class="hb-vnset-pill" data-cc-av-clear="${idx}" style="padding:4px 9px;font-size:11.5px;color:#b91c1c;">✕ 제거</button>` : ''}
+        <span style="font-size:10.5px;color:#78716c;">${av ? (urlVal ? 'URL 연결됨' : '업로드됨 (256×256)') : '도감·톡·스텔라그램 프로필'}</span>
+      </div>
+      <input type="text" data-cc-av-url="${idx}" value="${esc(urlVal)}" placeholder="이미지 업로드 또는 https:// URL 입력" style="width:100%;padding:5px 8px;border:1px solid #d6cbb9;border-radius:7px;font-size:11.5px;box-sizing:border-box;">
+    </div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr 78px;gap:6px;margin-top:8px;">
     <div>
@@ -8193,11 +8249,24 @@ ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시�
     <div class="hb-vnset-label" style="margin-bottom:3px;">NAI 캐릭터 태그</div>
     <textarea data-cc-field="naiTags" data-cc-i="${idx}" placeholder="예: 1girl, long brown hair, amber eyes, ..." style="width:100%;min-height:52px;padding:6px 8px;border:1px solid #d6cbb9;border-radius:7px;font-size:12px;box-sizing:border-box;">${esc(c.naiTags || '')}</textarea>
   </div>
-  <div style="display:flex;gap:12px;margin-top:6px;font-size:11.5px;color:#44403c;">
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:#44403c;">
     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" data-cc-chk="isUserPersona" data-cc-i="${idx}" ${c.isUserPersona ? 'checked' : ''}> 유저 페르소나</label>
     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" data-cc-chk="showInDex" data-cc-i="${idx}" ${c.showInDex !== false ? 'checked' : ''}> 인물 도감에 표시</label>
+    <label style="display:inline-flex;align-items:center;gap:4px;cursor:${c.isUserPersona ? 'not-allowed' : 'pointer'};${c.isUserPersona ? 'opacity:0.45;' : ''}"><input type="checkbox" data-cc-chk="showInMap" data-cc-i="${idx}" ${c.showInMap !== false && !c.isUserPersona ? 'checked' : ''} ${c.isUserPersona ? 'disabled' : ''}> 월드맵에 등장</label>
   </div>
-</div>`).join('') : '<div class="hb-vnset-card"><div class="hb-vnset-note">아직 등록된 커스텀 캐릭터가 없어요. 아래 버튼으로 스즈메·히카리 같은 페르소나나 커스텀 NPC를 추가해 보세요.</div></div>';
+  <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;${c.isUserPersona ? 'opacity:0.45;' : ''}">
+    <span class="hb-vnset-label" style="margin:0;white-space:nowrap;">월드맵 출몰 구역</span>
+    <select data-cc-field="mapZone" data-cc-i="${idx}" ${c.isUserPersona ? 'disabled' : ''} style="flex:1;min-width:160px;padding:5px 8px;border:1px solid #d6cbb9;border-radius:7px;font-size:12px;box-sizing:border-box;">
+      <option value="all" ${(c.mapZone || 'all') === 'all' ? 'selected' : ''}>학원 전체 · 시가지</option>
+      <option value="campus" ${c.mapZone === 'campus' ? 'selected' : ''}>교실 · 교정 · 식당</option>
+      <option value="lesson" ${c.mapZone === 'lesson' ? 'selected' : ''}>레슨동 · 체육관</option>
+      <option value="city" ${c.mapZone === 'city' ? 'selected' : ''}>기숙사 · 시가지</option>
+      <option value="gokugetsu" ${c.mapZone === 'gokugetsu' ? 'selected' : ''}>고쿠게츠 학원</option>
+    </select>
+    ${c.isUserPersona ? '<span style="font-size:10.5px;color:#78716c;">유저 페르소나 ON 시 월드맵 미등장</span>' : ''}
+  </div>
+</div>`;
+                }).join('') : '<div class="hb-vnset-card"><div class="hb-vnset-note">아직 등록된 커스텀 캐릭터가 없어요. 아래 버튼으로 스즈메·히카리 같은 페르소나나 커스텀 NPC를 추가해 보세요.</div></div>';
                 container.innerHTML = `
 <div class="hb-vnset-card">
   <div class="hb-vnset-head">
@@ -8207,7 +8276,7 @@ ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시�
       <button type="button" class="hb-vnset-pill" id="hb-cc-save">💾 저장</button>
     </div>
   </div>
-  <div class="hb-vnset-note">등록한 캐릭터는 VN 이름표 컬러·스탠딩 슬롯·스텔라그램 프로필/NAI 사진 태그에 자동 연동되며, <b>유저 페르소나 OFF</b>(커스텀 NPC)인 경우 스텔라 톡 1:1 DM과 인물 도감에도 추가됩니다.</div>
+  <div class="hb-vnset-note">등록한 캐릭터는 VN 이름표 컬러·스탠딩 슬롯·스텔라그램 프로필/NAI 사진 태그에 자동 연동되며, <b>유저 페르소나 OFF</b>(커스텀 NPC)인 경우 스텔라 톡 1:1 DM·인물 도감·월드맵에도 추가됩니다.</div>
 </div>
 ${cardsHtml}`;
             } else if (tabKey === 'vn-nai') {
@@ -8520,13 +8589,22 @@ ${dbgOn ? `
                 renderVnSettingsTab(tabKey, container);
                 runPreview();
             });
-            ['fxBgTransition', 'fxStandingMotion', 'fxScreenImpact'].forEach(fxKey => {
+            ['fxBgTransition', 'fxStandingMotion', 'fxScreenImpact', 'fxStandingLighting'].forEach(fxKey => {
                 container.querySelector(`#hb-vnset-${fxKey}`)?.addEventListener('click', () => {
                     vnCfg[fxKey] = (vnCfg[fxKey] === false);
                     void vnSaveCfg();
                     if (fxKey === 'fxScreenImpact' && !vnCfg[fxKey]) {
                         document.getElementById('hb-vn-vignette')?.classList.remove('is-on');
                     }
+                    if (fxKey === 'fxStandingLighting' && vnActive) vnRenderStage();
+                    renderVnSettingsTab(tabKey, container);
+                });
+            });
+            container.querySelectorAll('[data-vnset-lit-lv]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    vnCfg.fxStandingLightingLevel = btn.getAttribute('data-vnset-lit-lv') || 'normal';
+                    void vnSaveCfg();
+                    if (vnActive) vnRenderStage();
                     renderVnSettingsTab(tabKey, container);
                 });
             });
@@ -8576,8 +8654,11 @@ ${dbgOn ? `
                         color: '#ec4899',
                         tone: '',
                         naiTags: '',
+                        avatar: '',
                         isUserPersona: false,
-                        showInDex: true
+                        showInDex: true,
+                        showInMap: true,
+                        mapZone: 'all'
                     });
                     void vnSaveCfg();
                     renderVnSettingsTab(tabKey, container);
@@ -8601,15 +8682,72 @@ ${dbgOn ? `
                     container.querySelectorAll('[data-cc-chk]').forEach(el => {
                         const i = Number(el.getAttribute('data-cc-i'));
                         const f = el.getAttribute('data-cc-chk');
-                        if (vnCfg.customChars[i] && f) vnCfg.customChars[i][f] = !!el.checked;
+                        if (!vnCfg.customChars[i] || !f || el.disabled) return;
+                        vnCfg.customChars[i][f] = !!el.checked;
+                    });
+                    container.querySelectorAll('[data-cc-av-url]').forEach(el => {
+                        const i = Number(el.getAttribute('data-cc-av-url'));
+                        const rawUrl = String(el.value || '').trim();
+                        if (vnCfg.customChars[i] && rawUrl && /^https?:\/\//i.test(rawUrl)) {
+                            vnCfg.customChars[i].avatar = rawUrl;
+                        }
                     });
                 };
+                container.querySelectorAll('[data-cc-av-pick]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const i = btn.getAttribute('data-cc-av-pick');
+                        container.querySelector(`[data-cc-av-file="${i}"]`)?.click();
+                    });
+                });
+                container.querySelectorAll('[data-cc-av-file]').forEach(inp => {
+                    inp.addEventListener('change', async () => {
+                        const file = inp.files?.[0];
+                        if (!file) return;
+                        const i = Number(inp.getAttribute('data-cc-av-file'));
+                        try {
+                            readCustomForm();
+                            if (!vnCfg.customChars[i]) return;
+                            const dataUrl = await vnFileToAvatarDataUrl(file, 256);
+                            vnCfg.customChars[i].avatar = dataUrl;
+                            await vnSaveCfg();
+                            vnShowToast('📷 프로필 이미지를 등록했어요.');
+                            if (vnActive && vnSubModal === 'notebook') vnRenderSubModal();
+                            renderVnSettingsTab(tabKey, container);
+                        } catch (e) {
+                            vnShowToast(`이미지 등록 실패: ${e?.message || e}`);
+                        } finally {
+                            inp.value = '';
+                        }
+                    });
+                });
+                container.querySelectorAll('[data-cc-av-clear]').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const i = Number(btn.getAttribute('data-cc-av-clear'));
+                        readCustomForm();
+                        if (vnCfg.customChars[i]) vnCfg.customChars[i].avatar = '';
+                        await vnSaveCfg();
+                        vnShowToast('프로필 이미지를 제거했어요.');
+                        if (vnActive && vnSubModal === 'notebook') vnRenderSubModal();
+                        renderVnSettingsTab(tabKey, container);
+                    });
+                });
+                container.querySelectorAll('[data-cc-chk="isUserPersona"]').forEach(el => {
+                    el.addEventListener('change', async () => {
+                        readCustomForm();
+                        await vnSaveCfg();
+                        renderVnSettingsTab(tabKey, container);
+                        if (vnActive && (vnSubModal === 'map' || vnSubModal === 'notebook')) vnRenderSubModal();
+                    });
+                });
                 container.querySelector('#hb-cc-save')?.addEventListener('click', () => {
                     readCustomForm();
                     vnCfg.customChars = vnCfg.customChars.filter(c => c && c.key);
                     void vnSaveCfg();
                     vnShowToast('✨ 커스텀 캐릭터 설정을 저장했어요.');
-                    if (vnActive) vnRenderStage();
+                    if (vnActive) {
+                        vnRenderStage();
+                        if (vnSubModal === 'map' || vnSubModal === 'notebook') vnRenderSubModal();
+                    }
                     renderVnSettingsTab(tabKey, container);
                 });
             }
@@ -13492,6 +13630,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         fxBgTransition: true,
         fxStandingMotion: true,
         fxScreenImpact: true,
+        fxStandingLighting: true,
+        fxStandingLightingLevel: 'normal',
         stellaTalkEnabled: true,
         snsEnabled: true,
         snsAutoPost: true,
@@ -13976,6 +14116,24 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         Shion: ['gokugetsu-main', 'gokugetsu-stage', 'nia-stg', 'greenroom', 'city-street'],
         Gekka: ['gokugetsu-stage', 'gokugetsu-main', 'stdm-stg', 'nia-stg', 'greenroom']
     };
+
+    const VN_CUSTOM_MAP_ZONES = {
+        all: ['gaku-classroom', 'gaku-corridor', 'gaku-cafeteria', 'gaku-snackbar', 'gaku-rooftop', 'gaku-innercourt', 'gaku-park', 'gaku-gate', 'domi-lounge', 'shopping-dist', 'city-street'],
+        campus: ['gaku-classroom', 'gaku-corridor', 'gaku-cafeteria', 'gaku-snackbar', 'gaku-rooftop', 'gaku-innercourt', 'gaku-produce', 'club-room'],
+        lesson: ['special-vocal', 'special-dance', 'special-visual', 'special-studio', 'gaku-gym', 'gaku-running', 'gaku-ground'],
+        city: ['domi-lounge', 'domi-room', 'shopping-dist', 'city-street', 'gaku-park', 'gaku-gate'],
+        gokugetsu: ['gokugetsu-main', 'gokugetsu-gate', 'gokugetsu-stage', 'nia-stg', 'greenroom', 'city-street']
+    };
+
+    function vnGetCharHabits(charKey) {
+        if (!charKey) return null;
+        if (VN_CHAR_HABITS[charKey]) return VN_CHAR_HABITS[charKey];
+        const cc = (typeof vnFindCustomChar === 'function') ? vnFindCustomChar(charKey) : null;
+        if (cc && !cc.isUserPersona && cc.showInMap !== false) {
+            return VN_CUSTOM_MAP_ZONES[cc.mapZone] || VN_CUSTOM_MAP_ZONES.all;
+        }
+        return null;
+    }
 
     let vnMapTab = 'campus';
     let vnMapSelectedPinId = null;
@@ -15840,6 +15998,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (ck && c.avatar) map[ck] = c.avatar;
             }
         }
+        for (const cc of vnGetCustomChars()) {
+            const av = String(cc.avatar || '').trim();
+            if (cc.key && av) map[cc.key] = av;
+        }
         return map;
     }
 
@@ -15853,9 +16015,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const st = vnSteps[i];
             const stLoc = String(st?.bgCode || vnBgCode || '').trim().toLowerCase().split('.')[0];
             if (curLoc && stLoc && stLoc !== curLoc) break;
-            if (st?.speakerKey && VN_CHAR_HABITS[st.speakerKey]) sceneChars.add(st.speakerKey);
+            if (st?.speakerKey && vnGetCharHabits(st.speakerKey)) sceneChars.add(st.speakerKey);
             for (const sl of (st?.slots || [])) {
-                if (sl?.charKey && VN_CHAR_HABITS[sl.charKey]) sceneChars.add(sl.charKey);
+                if (sl?.charKey && vnGetCharHabits(sl.charKey)) sceneChars.add(sl.charKey);
             }
         }
         return { curLoc, sceneChars };
@@ -15875,10 +16037,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             byRoom[curLoc] = [...sceneChars].slice(0, 3);
         }
 
-        const allKeys = Object.keys(VN_CHAR_HABITS);
+        const customMapKeys = vnGetCustomChars()
+            .filter(c => c && c.key && !c.isUserPersona && c.showInMap !== false && !VN_CHAR_HABITS[c.key])
+            .map(c => c.key);
+        const allKeys = [...Object.keys(VN_CHAR_HABITS), ...customMapKeys];
         for (const ck of allKeys) {
             if (sceneChars.has(ck)) continue;
-            const locs = VN_CHAR_HABITS[ck];
+            const locs = vnGetCharHabits(ck);
             if (!locs || !locs.length) continue;
             // 밤 시간대엔 기숙사/저택/시가지 확률 소폭 상승, 약 76% 캐릭터가 맵 어딘가에 등장
             if (rnd() > 0.76) continue;
@@ -16368,6 +16533,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 return { skipped: true, reason: 'stale_msg' };
             }
             freshMsg.data = injected.text;
+            vnEnsureChatMessageIds(freshChat);
             await api.setChatToIndex(ci, chi, freshChat);
             if (!vnBondState._auxStanding || typeof vnBondState._auxStanding !== 'object') vnBondState._auxStanding = {};
             vnBondState._auxStanding[msgIdx] = sig;
@@ -16499,7 +16665,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     if (chat && Array.isArray(chat.message)) {
                         const r2Url = `${VN_R2_BASE}/emo/${encodeURIComponent(key)}.smile.webp`;
                         const turnData = `<!-- HB_TRAIN_QUOTE -->\n<img src="${r2Url}">\n[${label}: "${line}"]`;
-                        chat.message.push({ role: 'char', data: turnData, time: Date.now() });
+                        chat.message.push({ role: 'char', data: turnData, time: Date.now(), chatId: vnGenMsgChatId() });
+                        vnEnsureChatMessageIds(chat);
                         await api.setChatToIndex(ci, chi, chat);
                         vnCurrentRawMsg = turnData;
                         vnMsgIdx = chat.message.length - 1;
@@ -16709,6 +16876,33 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     }
 
     /* ══ V1.7.0.0 커스텀 캐릭터 통합 · NAI 이미지 생성 · 스텔라그램 엔진 ══ */
+    async function vnFileToAvatarDataUrl(file, size = 256) {
+        if (!file) throw new Error('이미지 파일이 없습니다.');
+        const objUrl = URL.createObjectURL(file);
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error('이미지 디코딩 실패'));
+                el.src = objUrl;
+            });
+            const w = img.naturalWidth || size;
+            const h = img.naturalHeight || size;
+            const side = Math.min(w, h);
+            const sx = Math.max(0, Math.round((w - side) / 2));
+            const sy = h > w ? Math.max(0, Math.min(h - side, Math.round(h * 0.06))) : 0;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+            const webpUrl = canvas.toDataURL('image/webp', 0.88);
+            return (webpUrl && webpUrl.startsWith('data:image/webp')) ? webpUrl : canvas.toDataURL('image/jpeg', 0.88);
+        } finally {
+            URL.revokeObjectURL(objUrl);
+        }
+    }
+
     function vnGetCustomChars() {
         return Array.isArray(vnCfg.customChars) ? vnCfg.customChars.filter(c => c && typeof c === 'object' && String(c.key || '').trim()) : [];
     }
@@ -18018,6 +18212,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         multiOpen: false,
         multiSel: new Set(),
         lightboxSid: '',
+        exporting: false,
+        exportStatus: '',
+        lastExport: null,
         mountEl: null
     };
 
@@ -18046,11 +18243,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const m = s.match(/^data:([^;]+);base64,([\s\S]+)$/);
         if (!m) return { mime: 'image/png', ext: 'png', bytes: new Uint8Array(0) };
         const mime = m[1].toLowerCase();
-        const bin = atob(m[2]);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const ext = mime.includes('webp') ? 'webp' : 'png';
-        return { mime, ext, bytes };
+        try {
+            const bin = atob(m[2].replace(/\s+/g, ''));
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const ext = mime.includes('webp') ? 'webp' : 'png';
+            return { mime, ext, bytes };
+        } catch (_) {
+            return { mime, ext: mime.includes('webp') ? 'webp' : 'png', bytes: new Uint8Array(0) };
+        }
     }
 
     async function vnStudioListProjects() {
@@ -18122,7 +18323,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     async function vnStudioGetImagesForChar(charId) {
         const list = await vnStudioListProjects();
         const proj = list.find(p => p.charId === charId);
-        const sceneIds = Array.isArray(proj?.doneScenes) ? proj.doneScenes : [];
+        const rawDone = Array.isArray(proj?.doneScenes) ? proj.doneScenes : [];
+        const sceneIds = rawDone.length ? rawDone : VN_STUDIO_SCENES.map(s => s[0]);
         const out = [];
         for (const sid of sceneIds) {
             const key = vnStudioImgKey(charId, sid);
@@ -18200,19 +18402,28 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return { ext: parsed.ext, bytes: parsed.bytes };
     }
 
-    async function vnStudioExportRisum(charIds) {
+    async function vnStudioExportRisum(charIds, onProgress) {
         if (!charIds || !charIds.length) throw new Error('내보낼 캐릭터를 선택해 주세요.');
         const allProjs = await vnStudioListProjects();
         const sceneOrder = new Map(VN_STUDIO_SCENES.map((s, i) => [s[0], i]));
-        const ids = [], names = [], assetsMeta = [], assetBlobs = [], lorebook = [];
+        const charImgsList = [];
+        let totalImgs = 0;
         for (const cid of charIds) {
             const p = allProjs.find(x => x.charId === cid);
             if (!p) continue;
+            const imgs = (await vnStudioGetImagesForChar(cid)).sort((a, b) => (sceneOrder.get(a.sceneId) ?? 999) - (sceneOrder.get(b.sceneId) ?? 999));
+            charImgsList.push({ cid, p, imgs });
+            totalImgs += imgs.length;
+        }
+        let processed = 0;
+        const ids = [], names = [], assetsMeta = [], assetBlobs = [], lorebook = [];
+        for (const { cid, p, imgs } of charImgsList) {
             ids.push(cid);
             names.push(p.displayName || cid);
-            const imgs = (await vnStudioGetImagesForChar(cid)).sort((a, b) => (sceneOrder.get(a.sceneId) ?? 999) - (sceneOrder.get(b.sceneId) ?? 999));
             for (const rec of imgs) {
                 const conv = await vnStudioDataUrlToWebpOrPng(rec.dataUrl);
+                processed++;
+                try { onProgress?.(processed, totalImgs); } catch (_) { }
                 if (!conv.bytes.length) continue;
                 assetsMeta.push([`${cid}.${rec.sceneId}.${conv.ext}`, '', conv.ext]);
                 assetBlobs.push(conv.bytes);
@@ -18265,14 +18476,20 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         }
         const bytes = vnBuildRisumBytes(meta, assetBlobs);
         const filename = `[에셋 모듈] ${joinedName.replace(/[\\/:*?"<>|]+/g, '_')} 스탠딩.risum`;
+        try {
+            if (vnStudioState.lastExport?.url) URL.revokeObjectURL(vnStudioState.lastExport.url);
+        } catch (_) { }
         const dlUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => { a.remove(); URL.revokeObjectURL(dlUrl); }, 2000);
-        return { filename, size: bytes.length, assets: assetsMeta.length, lorebooks: lorebook.length };
+        vnStudioState.lastExport = { url: dlUrl, filename, size: bytes.length, assets: assetsMeta.length, lorebooks: lorebook.length };
+        try {
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { try { a.remove(); } catch (_) { } }, 1000);
+        } catch (_) { }
+        return { filename, size: bytes.length, assets: assetsMeta.length, lorebooks: lorebook.length, url: dlUrl };
     }
 
     async function vnStudioGenerateOne(proj, sceneTuple) {
@@ -18501,7 +18718,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
   <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
     ${st.projects.map(p => `<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" data-st-multi="${esc(p.charId)}" ${st.multiSel.has(p.charId) ? 'checked' : ''}> <b>${esc(p.displayName)}</b> (${esc(p.charId)} · 로어북 ${(p.lorebook||[]).length}건)</label>`).join('')}
   </div>
-  <button type="button" class="hb-vnset-pill is-active" id="hb-st-multi-go">📦 선택한 캐릭터 합본 추출</button>
+  <button type="button" class="hb-vnset-pill is-active" id="hb-st-multi-go" ${st.exporting ? 'disabled' : ''}>${st.exporting ? '⏳ 패키징 중…' : '📦 선택한 캐릭터 합본 추출'}</button>
+</div>` : '';
+        const exportReadyHtml = st.lastExport?.url ? `
+<div style="margin-top:8px;padding:9px 11px;border:1px solid #86efac;border-radius:9px;background:#ecfdf5;display:flex;flex-direction:column;gap:4px;">
+  <a href="${esc(st.lastExport.url)}" download="${esc(st.lastExport.filename)}" style="font-size:12px;font-weight:900;color:#047857;text-decoration:none;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">⬇ ${esc(st.lastExport.filename)} 직접 저장 (${(st.lastExport.size / 1024 / 1024).toFixed(2)} MB · ${st.lastExport.assets}장${st.lastExport.lorebooks ? ` · 로어북 ${st.lastExport.lorebooks}건` : ''})</a>
+  <div style="font-size:10.5px;color:#065f46;">자동 다운로드가 브라우저에 막힌 경우 위 버튼을 눌러 바로 저장하세요.</div>
 </div>` : '';
         const galleryHtml = filtered.map(s => {
             const isDone = st.doneIds.has(s[0]);
@@ -18583,11 +18805,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 <div class="hb-vnset-card">
   <div style="height:6px;background:#ece3d5;border-radius:999px;overflow:hidden;margin-bottom:7px;"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#ff7a1a,#ffb830);"></div></div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;">
-    <button type="button" class="hb-vnset-pill is-active" id="hb-st-go-miss" ${st.running ? 'disabled' : ''}>▶ 빈 씬 모두 뽑기</button>
+    <button type="button" class="hb-vnset-pill is-active" id="hb-st-go-miss" ${st.running || st.exporting ? 'disabled' : ''}>▶ 빈 씬 모두 뽑기</button>
     <button type="button" class="hb-vnset-pill" id="hb-st-stop" ${!st.running ? 'disabled' : ''} style="color:#b91c1c;">⏹ 중지</button>
-    <button type="button" class="hb-vnset-pill" id="hb-st-exp-one" ${st.running || !st.curId ? 'disabled' : ''}>📦 .risum 다운로드</button>
-    <button type="button" class="hb-vnset-pill" id="hb-st-exp-multi" ${st.running || !st.projects.length ? 'disabled' : ''}>🔗 여러 캐릭터 합본</button>
+    <button type="button" class="hb-vnset-pill" id="hb-st-exp-one" ${st.running || st.exporting || !st.curId ? 'disabled' : ''}>${st.exporting ? '⏳ 추출 중…' : '📦 .risum 다운로드'}</button>
+    <button type="button" class="hb-vnset-pill" id="hb-st-exp-multi" ${st.running || st.exporting || !st.projects.length ? 'disabled' : ''}>🔗 여러 캐릭터 합본</button>
   </div>
+  ${st.exporting && st.exportStatus ? `<div id="hb-st-exp-status" style="margin-top:6px;font-size:11.5px;font-weight:700;color:#c2410c;">${esc(st.exportStatus)}</div>` : ''}
+  ${exportReadyHtml}
   ${multiHtml}
   ${logTxt ? `<div style="margin-top:7px;padding:6px 8px;background:#faf6ee;border-radius:7px;font-size:10.5px;font-family:monospace;line-height:1.45;">${logTxt}</div>` : ''}
 </div>
@@ -18664,7 +18888,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (!Array.isArray(vnCfg.customChars)) vnCfg.customChars = [];
                 const ex = vnCfg.customChars.find(c => String(c.key).toLowerCase() === p.charId.toLowerCase());
                 if (ex) { ex.label = p.displayName; ex.naiTags = p.charPrompt; }
-                else vnCfg.customChars.push({ key: p.charId, label: p.displayName, aliases: '', color: '#ec4899', tone: '', naiTags: p.charPrompt, isUserPersona: false, showInDex: true });
+                else vnCfg.customChars.push({ key: p.charId, label: p.displayName, aliases: '', color: '#ec4899', tone: '', naiTags: p.charPrompt, avatar: '', isUserPersona: false, showInDex: true, showInMap: true, mapZone: 'all' });
                 await vnSaveCfg();
                 vnShowToast(`✨ '${p.displayName}'을(를) 커스텀 캐릭터 탭에 등록했어요!`);
             } catch (e) { vnShowToast(e.message); }
@@ -18672,12 +18896,27 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         container.querySelector('#hb-st-go-miss')?.addEventListener('click', () => void vnStudioStartBatch('missing'));
         container.querySelector('#hb-st-stop')?.addEventListener('click', () => { st.stopReq = true; vnShowToast('현재 이미지 완료 후 중지됩니다.'); });
         container.querySelector('#hb-st-exp-one')?.addEventListener('click', async () => {
+            if (st.exporting) return;
+            st.exporting = true;
+            st.exportStatus = '.risum 패키징 준비 중…';
+            vnStudioRender();
             try {
                 const p = await vnStudioSaveCurrentProject();
-                vnShowToast('.risum 패키징 중…');
-                const res = await vnStudioExportRisum([p.charId]);
-                vnShowToast(`✓ ${res.filename} (${res.assets}장 · 로어북 ${res.lorebooks}건)`);
-            } catch (e) { vnShowToast(`추출 실패: ${e.message}`); }
+                const res = await vnStudioExportRisum([p.charId], (d, t) => {
+                    st.exportStatus = `📦 변환 중… (${d}/${t})`;
+                    const sEl = container.querySelector('#hb-st-exp-status');
+                    if (sEl) sEl.textContent = st.exportStatus;
+                });
+                vnStudioLog(`✓ ${res.filename} (${res.assets}장 · 로어북 ${res.lorebooks}건 · ${(res.size/1024/1024).toFixed(2)}MB)`, 'ok');
+                vnShowToast(`✓ ${res.filename} 준비 완료! 자동 저장이 안 되면 초록색 직접 저장 버튼을 눌러 주세요.`);
+            } catch (e) {
+                vnStudioLog(`추출 실패: ${e?.message || e}`, 'err');
+                vnShowToast(`추출 실패: ${e?.message || e}`);
+            } finally {
+                st.exporting = false;
+                st.exportStatus = '';
+                vnStudioRender();
+            }
         });
         container.querySelector('#hb-st-exp-multi')?.addEventListener('click', () => {
             st.multiOpen = !st.multiOpen;
@@ -18689,13 +18928,27 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             if (el.checked) st.multiSel.add(cid); else st.multiSel.delete(cid);
         }));
         container.querySelector('#hb-st-multi-go')?.addEventListener('click', async () => {
+            if (st.exporting) return;
+            st.exporting = true;
+            st.exportStatus = '합본 .risum 패키징 준비 중…';
+            vnStudioRender();
             try {
-                vnShowToast('합본 .risum 패키징 중…');
-                const res = await vnStudioExportRisum([...st.multiSel]);
+                const res = await vnStudioExportRisum([...st.multiSel], (d, t) => {
+                    st.exportStatus = `📦 합본 변환 중… (${d}/${t})`;
+                    const sEl = container.querySelector('#hb-st-exp-status');
+                    if (sEl) sEl.textContent = st.exportStatus;
+                });
                 st.multiOpen = false;
-                vnShowToast(`✓ ${res.filename} (${res.assets}장 · 로어북 ${res.lorebooks}건)`);
+                vnStudioLog(`✓ ${res.filename} (${res.assets}장 · 로어북 ${res.lorebooks}건 · ${(res.size/1024/1024).toFixed(2)}MB)`, 'ok');
+                vnShowToast(`✓ ${res.filename} 준비 완료! 자동 저장이 안 되면 초록색 직접 저장 버튼을 눌러 주세요.`);
+            } catch (e) {
+                vnStudioLog(`합본 실패: ${e?.message || e}`, 'err');
+                vnShowToast(`합본 실패: ${e?.message || e}`);
+            } finally {
+                st.exporting = false;
+                st.exportStatus = '';
                 vnStudioRender();
-            } catch (e) { vnShowToast(`합본 실패: ${e.message}`); }
+            }
         });
         container.querySelectorAll('[data-st-flt]').forEach(b => b.addEventListener('click', () => { st.filter = b.getAttribute('data-st-flt'); vnStudioRender(); }));
         container.querySelector('#hb-st-search')?.addEventListener('input', (e) => { st.search = e.target.value; vnStudioRender(); });
@@ -20109,6 +20362,18 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.1.0',
+                date: '2026-12-24',
+                title: '배경 연동 스탠딩 조명 · 커스텀 NPC 프로필/월드맵 · 추출/chatId 버그 수정',
+                items: [
+                    '배경 연동 스탠딩 조명 (VN 설정 > 화면 연출 · 모션): 5개 시간대(아침·낮·노을·밤·심야) × 5개 날씨(맑음·흐림·비·눈·뇌우) SVG feColorMatrix 조명 색보정 및 강도 3단(은은하게/표준/진하게) 추가',
+                    '커스텀 NPC 프로필 이미지 등록: 인물 도감 상세 팝업 및 [커스텀 캐릭터] 탭에서 이미지 업로드(256×256 WebP 상단 크롭)/URL 연결 지원 — 스텔라 톡·스텔라그램·도감 자동 연동',
+                    '커스텀 NPC 월드맵 등장: [커스텀 캐릭터] 탭에 월드맵 등장 토글 및 5개 출몰 구역 프리셋 추가 (유저 페르소나 ON 시 자동 비활성화 및 월드맵 미등장)',
+                    '스탠딩 스튜디오 .risum 추출 개선: 패키징 잠금·진행률 표시·영구 직접 저장 버튼(<a download>) 추가, 2초 revokeObjectURL 제거 및 atob()/doneScenes 폴백 보강',
+                    '최신 RisuAI/해적리스 호환성 수정: api.setChatToIndex 호출부 6곳 전원 vnEnsureChatMessageIds 가드 적용 및 신규 메시지 chatId 기본 부여(message must have a non-empty chatId 오류 해결)'
+                ]
+            },
             {
                 version: 'V1.7.0.0',
                 date: '2026-12-23',
@@ -22045,7 +22310,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const stLocked = String(chat?.scriptstate?.['$hb_tr_locked_idol'] || '').toLowerCase();
             if (stLocked && VN_IDOL_ID_TO_KEY[stLocked]) vnLockedIdolKey = VN_IDOL_ID_TO_KEY[stLocked];
                     if (chat && Array.isArray(chat.message)) {
-                        chat.message.push({ role: 'user', data: msg, time: Date.now() });
+                        chat.message.push({ role: 'user', data: msg, time: Date.now(), chatId: vnGenMsgChatId() });
+                        vnEnsureChatMessageIds(chat);
                         await api.setChatToIndex(ci, chi, chat);
                         vnWaitingResponse = false;
                         vnPendingReopenAfterHostSend = true;
@@ -22132,7 +22398,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
             const chat = await api.getChatFromIndex(ci, chi);
             if (chat && Array.isArray(chat.message) && typeof api.setChatToIndex === 'function') {
-                const newMsg = { role: 'char', data: item.content, time: Date.now() };
+                const newMsg = { role: 'char', data: item.content, time: Date.now(), chatId: vnGenMsgChatId() };
                 if (chat.message.length === 0) {
                     chat.message.push(newMsg);
                 } else {
@@ -22196,6 +22462,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     chat.scriptstate['$hb_bg'] = initBg;
                     chat.scriptstate['$hb_bg_ok'] = '1';
                 }
+                vnEnsureChatMessageIds(chat);
                 await api.setChatToIndex(ci, chi, chat);
                 vnSubModal = null;
                 vnPlayedIntroKey = ''; // 프롤로그 변경 시 에피소드 사인 인트로 애니메이션 재재생!
@@ -23030,8 +23297,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     height: 100%; width: auto; max-width: 92vw;
     object-fit: contain; object-position: bottom center;
     transform-origin: center bottom;
-    filter: drop-shadow(0 8px 22px rgba(0,0,0,0.38));
+    filter: drop-shadow(0 8px 22px var(--hb-lit-shadow, rgba(0,0,0,0.38)));
     display: block;
+}
+#hb-vn-root.has-char-lighting .hb-vn-char-stack {
+    filter: url(#hb-vn-lit-filter);
 }
 .hb-vn-char-stack {
     position: relative;
@@ -25777,6 +26047,87 @@ textarea.hb-talk-input {
 </div>`;
     }
 
+    const VN_LIT_TIME_PRESETS = {
+        mrng: { m: [1.03, 1.01, 0.97, 0.015, 0.010, 0.002], s: [20, 26, 40, 0.36] },
+        noon: { m: [1.00, 1.00, 1.00, 0.000, 0.000, 0.000], s: [0, 0, 0, 0.38] },
+        even: { m: [0.98, 0.85, 0.76, 0.030, 0.008, 0.018], s: [44, 20, 16, 0.44] },
+        nght: { m: [0.78, 0.83, 0.94, 0.010, 0.018, 0.042], s: [10, 16, 34, 0.48] },
+        dark: { m: [0.64, 0.72, 0.89, 0.015, 0.030, 0.068], s: [6, 10, 26, 0.55] }
+    };
+    const VN_LIT_WEATHER_MODS = {
+        cl: [1.00, 1.00, 1.00, 0.000, 0.000, 0.000],
+        cd: [0.94, 0.95, 0.98, 0.004, 0.007, 0.014],
+        rn: [0.86, 0.90, 0.96, 0.010, 0.018, 0.032],
+        ts: [0.78, 0.83, 0.92, 0.008, 0.015, 0.036],
+        sn: [0.93, 0.96, 1.03, 0.014, 0.020, 0.034]
+    };
+    function vnComputeStandingLighting(bgCode, levelKey) {
+        const parts = String(bgCode || '').trim().toLowerCase().split('.');
+        const rawT = parts[1] || 'noon';
+        const rawW = parts[2] || 'cl';
+        const tAlias = { morn: 'mrng', morning: 'mrng', day: 'noon', evening: 'even', sunset: 'even', night: 'nght' };
+        const wAlias = { clear: 'cl', cloud: 'cd', cloudy: 'cd', rain: 'rn', snow: 'sn', storm: 'ts' };
+        const tKey = VN_LIT_TIME_PRESETS[rawT] ? rawT : (tAlias[rawT] || 'noon');
+        const wKey = VN_LIT_WEATHER_MODS[rawW] ? rawW : (wAlias[rawW] || 'cl');
+        const tp = VN_LIT_TIME_PRESETS[tKey];
+        const wm = VN_LIT_WEATHER_MODS[wKey];
+        const offDamp = tKey === 'dark' ? 0.35 : (tKey === 'nght' ? 0.55 : 1.0);
+        const strength = levelKey === 'soft' ? 0.65 : (levelKey === 'strong' ? 1.35 : 1.0);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const sr = clamp(1 + (tp.m[0] * wm[0] - 1) * strength, 0.45, 1.15);
+        const sg = clamp(1 + (tp.m[1] * wm[1] - 1) * strength, 0.45, 1.15);
+        const sb = clamp(1 + (tp.m[2] * wm[2] - 1) * strength, 0.45, 1.15);
+        const or = clamp((tp.m[3] + wm[3] * offDamp) * strength, -0.05, 0.14);
+        const og = clamp((tp.m[4] + wm[4] * offDamp) * strength, -0.05, 0.14);
+        const ob = clamp((tp.m[5] + wm[5] * offDamp) * strength, -0.05, 0.14);
+        const isNeutral = Math.abs(sr - 1) < 0.005 && Math.abs(sg - 1) < 0.005 && Math.abs(sb - 1) < 0.005
+            && Math.abs(or) < 0.003 && Math.abs(og) < 0.003 && Math.abs(ob) < 0.003;
+        const f = n => n.toFixed(4);
+        const values = `${f(sr)} 0 0 0 ${f(or)} 0 ${f(sg)} 0 0 ${f(og)} 0 0 ${f(sb)} 0 ${f(ob)} 0 0 0 1 0`;
+        const sh = `rgba(${tp.s[0]},${tp.s[1]},${tp.s[2]},${clamp(tp.s[3] + (wKey === 'rn' || wKey === 'ts' ? 0.06 : 0), 0.25, 0.68).toFixed(2)})`;
+        return { values, shadow: sh, isNeutral };
+    }
+    function vnApplyStandingLighting(root, bgCode) {
+        if (!root) return;
+        let svg = root.querySelector('#hb-vn-lit-svg');
+        if (!svg) {
+            const NS = 'http://www.w3.org/2000/svg';
+            svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('id', 'hb-vn-lit-svg');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;');
+            const defs = document.createElementNS(NS, 'defs');
+            const filter = document.createElementNS(NS, 'filter');
+            filter.setAttribute('id', 'hb-vn-lit-filter');
+            filter.setAttribute('color-interpolation-filters', 'sRGB');
+            const mat = document.createElementNS(NS, 'feColorMatrix');
+            mat.setAttribute('id', 'hb-vn-lit-matrix');
+            mat.setAttribute('type', 'matrix');
+            mat.setAttribute('values', '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0');
+            filter.appendChild(mat);
+            defs.appendChild(filter);
+            svg.appendChild(defs);
+            root.appendChild(svg);
+        }
+        if (vnCfg.fxStandingLighting === false) {
+            root.classList.remove('has-char-lighting');
+            root.style.removeProperty('--hb-lit-shadow');
+            return;
+        }
+        const lit = vnComputeStandingLighting(bgCode, vnCfg.fxStandingLightingLevel || 'normal');
+        if (lit.isNeutral) {
+            root.classList.remove('has-char-lighting');
+            root.style.setProperty('--hb-lit-shadow', lit.shadow);
+            return;
+        }
+        const matEl = svg.querySelector('#hb-vn-lit-matrix');
+        if (matEl && matEl.getAttribute('values') !== lit.values) {
+            matEl.setAttribute('values', lit.values);
+        }
+        root.style.setProperty('--hb-lit-shadow', lit.shadow);
+        root.classList.add('has-char-lighting');
+    }
+
     function vnRenderStage() {
         if (!vnActive) return;
         const root = document.getElementById('hb-vn-root');
@@ -25853,6 +26204,7 @@ textarea.hb-talk-input {
         const bgEl = document.getElementById('hb-vn-bg');
         const activeBgUrl = step?.bgUrl || vnBgUrl;
         const activeBgLoc = String(step?.bgCode || vnBgCode || '').split('.')[0] || '';
+        vnApplyStandingLighting(root, step?.bgCode || vnBgCode);
         if (bgEl && activeBgUrl && activeBgUrl !== vnLastBgUrl) {
             const hadPrev = !!vnLastBgUrl;
             const prevUrl = vnLastBgUrl;
@@ -27654,7 +28006,8 @@ textarea.hb-talk-input {
                 id: c.key,
                 name: c.label || c.key,
                 color: /^#[0-9a-fA-F]{3,8}$/.test(String(c.color || '').trim()) ? c.color : '#ff7a1a',
-                avatar: ''
+                avatar: String(c.avatar || '').trim(),
+                isCustom: true
             }));
             const groups = [
                 ...(Array.isArray(VN_DEX_DATA) ? VN_DEX_DATA : []),
@@ -27662,6 +28015,13 @@ textarea.hb-talk-input {
             ];
             const allChars = groups.flatMap(g => g.chars.map(c => ({ ...c, groupTitle: g.title })));
             const selChar = allChars.find(c => c.id === vnDexSelectedId) || null;
+            const mkDexAv = (c, isPop) => {
+                const av = String(c.avatar || '').trim();
+                const sz = isPop ? 'width:74px;height:74px;' : '';
+                if (av) return `<div class="hb-vn-dex-av" style="${sz}background-image:url('${esc(av)}');"></div>`;
+                const ch = String(c.name || c.id || '?').trim().charAt(0).toUpperCase();
+                return `<div class="hb-vn-dex-av" style="${sz}display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isPop ? '26px' : '20px'};color:#fff;background:${esc(c.color)};">${esc(ch)}</div>`;
+            };
 
             let popupHtml = '';
             if (selChar) {
@@ -27675,7 +28035,7 @@ textarea.hb-talk-input {
   <div class="hb-vn-dex-pop-card" style="--cc:${esc(selChar.color)};">
     <button type="button" class="hb-vn-dex-pop-close" id="hb-vn-dex-pop-close" title="팝업 닫기">✕</button>
     <div class="hb-vn-dex-pop-top">
-      <div class="hb-vn-dex-av" style="width:74px;height:74px;background-image:url('${selChar.avatar}');"></div>
+      ${mkDexAv(selChar, true)}
       <div style="flex:1;min-width:180px;">
         <div style="font-size:11px;font-weight:800;color:#78716c;">${esc(selChar.groupTitle)}</div>
         <div style="font-size:18px;font-weight:900;color:#1c1917;margin-top:2px;">${esc(selChar.name)}</div>
@@ -27691,6 +28051,7 @@ textarea.hb-talk-input {
       <div class="hb-vn-dex-imp-txt ${isMet ? '' : 'is-unmet'}">${esc(impTxt)}</div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+      ${selChar.isCustom ? `<input type="file" accept="image/*" id="hb-vn-dex-av-file" style="display:none;"><button type="button" class="hb-vn-btn" id="hb-vn-dex-av-btn" style="background:#f5efe4;color:#44403c;border-color:#e0d2bc;">${selChar.avatar ? '📷 이미지 변경' : '📷 프로필 이미지 등록'}</button>${selChar.avatar ? `<button type="button" class="hb-vn-btn" id="hb-vn-dex-av-del" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">🗑 이미지 제거</button>` : ''}` : ''}
       ${isMet ? `<button type="button" class="hb-vn-btn" id="hb-vn-dex-reimp" data-ck="${esc(ck)}" style="background:#f5efe4;color:#44403c;border-color:#e0d2bc;">✨ 감상 새로쓰기</button>` : ''}
       ${spForChar.length ? `<button type="button" class="hb-vn-btn is-on" data-sp-cid="${esc(spForChar[0].cid)}">★ ${esc(spForChar[0].tierLabel)} 「${esc(spForChar[0].title)}」</button>` : ''}
     </div>
@@ -27708,7 +28069,7 @@ textarea.hb-talk-input {
         const lv = vnBondState.chars?.[ck]?.lv || 1;
         return `
     <div class="hb-vn-dex-card ${c.id === vnDexSelectedId ? 'selected' : ''} ${isMet ? '' : 'is-unmet'}" style="--cc:${esc(c.color)};" data-dex-id="${esc(c.id)}">
-      <div class="hb-vn-dex-av" style="background-image:url('${c.avatar}');"></div>
+      ${mkDexAv(c, false)}
       <div class="hb-vn-dex-name">${esc(c.name)}</div>
       <div class="hb-vn-dex-lv">${isMet ? `Lv.${lv}` : '미만남'}</div>
     </div>`;
@@ -27742,6 +28103,42 @@ textarea.hb-talk-input {
                     vnRenderSubModal();
                 }
             });
+            document.getElementById('hb-vn-dex-av-btn')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.getElementById('hb-vn-dex-av-file')?.click();
+            });
+            document.getElementById('hb-vn-dex-av-file')?.addEventListener('change', async (e) => {
+                const inp = e.currentTarget;
+                const file = inp.files?.[0];
+                if (!file || !selChar?.isCustom) return;
+                try {
+                    const entry = Array.isArray(vnCfg.customChars)
+                        ? vnCfg.customChars.find(c => c && String(c.key).toLowerCase() === String(selChar.id).toLowerCase())
+                        : null;
+                    if (!entry) return;
+                    const dataUrl = await vnFileToAvatarDataUrl(file, 256);
+                    entry.avatar = dataUrl;
+                    await vnSaveCfg();
+                    vnShowToast(`📷 '${selChar.name}' 프로필 이미지를 등록했어요.`);
+                    vnRenderSubModal();
+                } catch (err) {
+                    vnShowToast(`이미지 등록 실패: ${err?.message || err}`);
+                } finally {
+                    inp.value = '';
+                }
+            });
+            document.getElementById('hb-vn-dex-av-del')?.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (!selChar?.isCustom) return;
+                const entry = Array.isArray(vnCfg.customChars)
+                    ? vnCfg.customChars.find(c => c && String(c.key).toLowerCase() === String(selChar.id).toLowerCase())
+                    : null;
+                if (!entry) return;
+                entry.avatar = '';
+                await vnSaveCfg();
+                vnShowToast(`'${selChar.name}' 프로필 이미지를 제거했어요.`);
+                vnRenderSubModal();
+            });
             document.getElementById('hb-vn-dex-reimp')?.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 const btn = e.currentTarget;
@@ -27771,6 +28168,14 @@ textarea.hb-talk-input {
             const mDef = VN_WORLD_MAPS[vnMapTab] || VN_WORLD_MAPS.campus;
             const byRoom = vnComputeSlotPresence(cal.day, cal.slot, cal.seasonIdx, vnMsgIdx);
             const avMap = vnGetCharAvatarMap();
+            const mkMapAv = (ck) => {
+                const label = vnGetCharLabel(ck);
+                if (avMap[ck]) return `<span class="hb-vn-map-av" title="${esc(label)}" style="background-image:url('${esc(avMap[ck])}');"></span>`;
+                const cc = vnFindCustomChar(ck);
+                const col = (cc && /^#[0-9a-fA-F]{3,8}$/.test(String(cc.color || '').trim())) ? cc.color : '#ff7a1a';
+                const ch = String(label || ck || '?').trim().charAt(0).toUpperCase();
+                return `<span class="hb-vn-map-av" title="${esc(label)}" style="display:inline-flex;align-items:center;justify-content:center;background:${esc(col)};color:#fff;font-size:10px;font-weight:900;line-height:1;overflow:hidden;">${esc(ch)}</span>`;
+            };
 
             const pinHtml = mDef.pins.map(pin => {
                 const chars = [];
@@ -27779,9 +28184,7 @@ textarea.hb-talk-input {
                         if (!chars.includes(ck)) chars.push(ck);
                     }
                 }
-                const avHtml = chars.slice(0, 3).map(ck =>
-                    avMap[ck] ? `<span class="hb-vn-map-av" title="${esc(vnGetCharLabel(ck))}" style="background-image:url('${avMap[ck]}');"></span>` : ''
-                ).join('');
+                const avHtml = chars.slice(0, 3).map(mkMapAv).join('');
                 const isSel = vnMapSelectedPinId === pin.id;
                 return `<button type="button" class="hb-vn-map-pin ${isSel ? 'selected' : ''}" data-pin-id="${pin.id}" style="left:${pin.x}%;top:${pin.y}%;--pc:${pin.color};">
                   <span>📍 ${esc(pin.name)}</span>
@@ -27792,9 +28195,7 @@ textarea.hb-talk-input {
             const selPin = mDef.pins.find(p => p.id === vnMapSelectedPinId) || mDef.pins[0];
             const roomCards = selPin.rooms.map(rm => {
                 const rChars = byRoom[rm.loc] || [];
-                const rAvs = rChars.map(ck =>
-                    avMap[ck] ? `<span class="hb-vn-map-av" title="${esc(vnGetCharLabel(ck))}" style="background-image:url('${avMap[ck]}');"></span>` : ''
-                ).join('');
+                const rAvs = rChars.map(mkMapAv).join('');
                 const whoTxt = rChars.length ? rChars.map(vnGetCharLabel).join(' · ') : '조용한 분위기';
                 const { curLoc: mapCurLoc } = vnGetCurrentSceneLocAndChars();
                 const hereTag = (mapCurLoc && rm.loc === mapCurLoc) ? '<span class="hb-vn-room-wip" style="background:#fff7ed;color:#ea580c;border:1px solid #fdba74;">📍 현재 위치</span>' : '';
