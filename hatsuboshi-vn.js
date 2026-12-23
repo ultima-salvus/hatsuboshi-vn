@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.1.0
+//@version 1.7.1.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.0). 배경 연동 스탠딩 조명(5×5 시간대·날씨), 커스텀 NPC 도감 프로필 이미지·월드맵 등장, 내장 페르소나 스탠딩 스튜디오(73종·합본 .risum 직접 저장), 스텔라그램(NAI), 해적리스 chatId 호환 수정.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.1). 배경 연동 스탠딩 조명(5×5), 커스텀 NPC 프로필 이미지·월드맵, 스탠딩 스튜디오 직접 저장, 장면 와이프 트랜지션 동기화, chatId 호환 수정.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.1.0";
+    const VERSION = "1.7.1.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.1.0";
+    const APP_LABEL = "하츠보시 VN 1.7.1.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -20363,6 +20363,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         ],
         plugin: [
             {
+                version: 'V1.7.1.1',
+                date: '2026-12-24',
+                title: 'VN 장면 전환 와이프 동기화 타이밍 개선',
+                items: [
+                    '장소 이동 3단 검은 와이프가 화면을 완전히 닫은 순간(420ms, is-hold)에 배경·스탠딩/CG·조명·에피소드 배지·대사창/NVL·타이핑 연출이 일괄 갱신되도록 개선',
+                    '와이프 닫힘 구간(0~420ms) 동안 빠른 클릭/리렌더로 새 에셋이나 대사가 먼저 노출되지 않도록 vnWipePendingCommit 가드 추가'
+                ]
+            },
+            {
                 version: 'V1.7.1.0',
                 date: '2026-12-24',
                 title: '배경 연동 스탠딩 조명 · 커스텀 NPC 프로필/월드맵 · 추출/chatId 버그 수정',
@@ -26204,7 +26213,6 @@ textarea.hb-talk-input {
         const bgEl = document.getElementById('hb-vn-bg');
         const activeBgUrl = step?.bgUrl || vnBgUrl;
         const activeBgLoc = String(step?.bgCode || vnBgCode || '').split('.')[0] || '';
-        vnApplyStandingLighting(root, step?.bgCode || vnBgCode);
         if (bgEl && activeBgUrl && activeBgUrl !== vnLastBgUrl) {
             const hadPrev = !!vnLastBgUrl;
             const prevUrl = vnLastBgUrl;
@@ -26213,7 +26221,12 @@ textarea.hb-talk-input {
             vnLastBgLoc = activeBgLoc;
             if (hadPrev && vnCfg.fxBgTransition !== false) {
                 if (activeBgLoc && prevLoc && activeBgLoc !== prevLoc) {
-                    vnRunBlockWipeTransition(activeBgUrl);
+                    vnWipePendingCommit = true;
+                    vnRunBlockWipeTransition(activeBgUrl, () => {
+                        vnWipePendingCommit = false;
+                        if (vnActive) vnRenderStage();
+                    });
+                    return;
                 } else {
                     vnRunBgCrossfade(prevUrl, activeBgUrl);
                 }
@@ -26223,6 +26236,8 @@ textarea.hb-talk-input {
         } else if (bgEl && activeBgUrl && !bgEl.style.backgroundImage) {
             bgEl.style.backgroundImage = `url("${activeBgUrl.replace(/"/g, '\\"')}")`;
         }
+        if (vnWipePendingCommit) return;
+        vnApplyStandingLighting(root, step?.bgCode || vnBgCode);
         const epWrap = document.getElementById('hb-vn-ep');
         const activeEp = (step?.episode && (step.episode.loc || step.episode.title)) ? step.episode : vnEpisode;
         const isFlashback = /회상|과거|기억\s*속/.test(activeEp?.title || '') || /회상/.test(activeEp?.loc || '');
@@ -27181,6 +27196,7 @@ textarea.hb-talk-input {
     let vnLastBgUrl = '';
     let vnLastBgLoc = '';
     let vnWipeTimer1 = null, vnWipeTimer2 = null, vnWipeTimer3 = null;
+    let vnWipePendingCommit = false;
     let vnShakeTimer = null, vnFlashTimer = null;
     const VN_WIPE_VOICE_DELAY_MS = 1600;
     let vnWipeVoiceReadyAt = 0;
@@ -27204,6 +27220,7 @@ textarea.hb-talk-input {
         clearTimeout(vnWipeTimer1); vnWipeTimer1 = null;
         clearTimeout(vnWipeTimer2); vnWipeTimer2 = null;
         clearTimeout(vnWipeTimer3); vnWipeTimer3 = null;
+        vnWipePendingCommit = false;
         clearTimeout(vnShakeTimer); vnShakeTimer = null;
         clearTimeout(vnFlashTimer); vnFlashTimer = null;
         vnWipeVoiceReadyAt = 0;
@@ -27228,12 +27245,16 @@ textarea.hb-talk-input {
         }
     }
 
-    function vnRunBlockWipeTransition(nextUrl) {
+    function vnRunBlockWipeTransition(nextUrl, onCovered) {
         const bgEl = document.getElementById('hb-vn-bg');
         const wipe = document.getElementById('hb-vn-wipe');
-        if (!bgEl) return;
+        if (!bgEl) {
+            try { onCovered?.(); } catch (_) { }
+            return;
+        }
         if (!wipe) {
             bgEl.style.backgroundImage = `url("${nextUrl.replace(/"/g, '\\"')}")`;
+            try { onCovered?.(); } catch (_) { }
             return;
         }
         vnClearDelayedVoice();
@@ -27250,6 +27271,7 @@ textarea.hb-talk-input {
             bgEl.style.backgroundImage = `url("${nextUrl.replace(/"/g, '\\"')}")`;
             wipe.classList.add('is-hold');
             wipe.classList.remove('is-cover');
+            try { onCovered?.(); } catch (_) { }
         }, 420);
         vnWipeTimer2 = setTimeout(() => {
             wipe.classList.add('is-reveal');

@@ -1,13 +1,10 @@
 {
-  "plugin": "1.7.1.0",
+  "plugin": "1.7.1.1",
   "card": "1.0.3",
-  "note": "배경 연동 스탠딩 조명(5×5) · 커스텀 NPC 프로필 이미지/월드맵 · 스탠딩 스튜디오 추출 수정 · chatId 오류 수정",
+  "note": "VN 장면 이동 와이프가 완전히 닫힌 순간 에셋·조명·대사창을 일괄 갱신하도록 타이밍 개선",
   "changes": [
-    "배경 연동 스탠딩 조명 (VN 설정 > 화면 연출 · 모션): 5개 시간대(아침·낮·노을·밤·심야) × 5개 날씨(맑음·흐림·비·눈·뇌우) feColorMatrix 색보정 및 ON/OFF · 강도 3단(은은하게/표준/진하게) 추가",
-    "커스텀 NPC 프로필 이미지 등록: 인물 도감 상세 팝업 및 [커스텀 캐릭터] 탭 업로드(256×256 상단 크롭)/URL 지원 (도감·스텔라 톡·스텔라그램 자동 연동)",
-    "커스텀 NPC 월드맵 등장: 5개 출몰 구역 프리셋 및 등장 토글 추가 (유저 페르소나 ON 시 엄격 제외)",
-    "스탠딩 스튜디오 .risum 추출 안정화: 변환 진행률·잠금·영구 직접 저장 버튼(<a download>) 추가 및 2초 revokeObjectURL 제거",
-    "해적리스/최신 RisuAI 호환 수정: 프롤로그 적용 등 setChatToIndex 6곳 전원에 chatId 자동 부여 가드 적용(non-empty chatId 오류 해결)"
+    "장소 이동 3단 검은 와이프가 완전히 닫힌 시점(420ms, is-hold)에 배경·스탠딩/CG·배경 조명·에피소드 배지·대사창/NVL이 함께 갱신되도록 동기화 개선",
+    "와이프 닫힘 중(0~420ms) 선노출 방지 가드(vnWipePendingCommit) 추가 및 타이머 정리 시 자동 해제"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/192215520"
