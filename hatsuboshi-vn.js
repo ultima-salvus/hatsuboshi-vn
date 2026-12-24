@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.1.2
+//@version 1.7.2.0
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.2). 하츠보시 커뮤 자막·자동 분할, 모바일 좌하단 메뉴, 다크모드 보강, 일반 채팅 커스텀 스탠딩 결합, 방울음 토글, 스텔라 톡 단톡방 초대·나가기·날짜 표시, 번역 파서 보강.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.2.0). 하츠보시 커뮤 자막·자동 분할, 모바일 좌하단 메뉴, 다크모드 보강, 일반 채팅 커스텀 스탠딩 결합, 방울음 토글, 스텔라 톡 단톡방 초대·나가기·날짜 표시, 번역 파서 보강.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.1.2";
+    const VERSION = "1.7.2.0";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.1.2";
+    const APP_LABEL = "하츠보시 VN 1.7.2.0";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -20763,7 +20763,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         ],
         plugin: [
             {
-                version: 'V1.7.1.2',
+                version: 'V1.7.2.0',
                 date: '2026-12-24',
                 title: '하츠보시 커뮤 자막 · 단톡방 초대/나가기 · 방울음 토글 · 스탠딩 결합 · 파서 보강',
                 items: [
