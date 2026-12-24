@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.1.1
+//@version 1.7.1.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.1). 배경 연동 스탠딩 조명(5×5), 커스텀 NPC 프로필 이미지·월드맵, 스탠딩 스튜디오 직접 저장, 장면 와이프 트랜지션 동기화, chatId 호환 수정.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.1.2). 하츠보시 커뮤 자막·자동 분할, 모바일 좌하단 메뉴, 다크모드 보강, 일반 채팅 커스텀 스탠딩 결합, 방울음 토글, 스텔라 톡 단톡방 초대·나가기·날짜 표시, 번역 파서 보강.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.1.1";
+    const VERSION = "1.7.1.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.1.1";
+    const APP_LABEL = "하츠보시 VN 1.7.1.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -3215,12 +3215,21 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const unwrapArray = (val) => {
             if (Array.isArray(val)) return val;
             if (val && typeof val === 'object') {
-                if ('id' in val && 'text' in val) return [val];
+                if ('id' in val && ('text' in val || 'translation' in val || 'translated' in val || 'ja' in val || 'jp' in val || 'en' in val || 'zh' in val)) return [val];
                 for (const key of ['translations', 'items', 'lines', 'result', 'results', 'data', 'output']) {
                     if (Array.isArray(val[key])) return val[key];
                 }
                 for (const v of Object.values(val)) {
                     if (Array.isArray(v)) return v;
+                }
+                const entries = Object.entries(val);
+                if (entries.length && entries.every(([k, v]) => typeof v === 'string' && /^(?:u?\d+)$/i.test(k))) {
+                    return entries.map(([k, v]) => ({ id: k, text: v }));
+                }
+                const wantedIds = new Set((items || []).map(it => it.id));
+                const matched = entries.filter(([k, v]) => typeof v === 'string' && wantedIds.has(k));
+                if (matched.length) {
+                    return matched.map(([k, v]) => ({ id: k, text: v }));
                 }
             }
             return null;
@@ -3231,19 +3240,68 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             try { return JSON.parse(stripTrailingCommas(src)); } catch (_) { }
             return null;
         };
+        const normalizeId = (rawId, wantedSet) => {
+            if (typeof rawId === 'number' && Number.isFinite(rawId)) {
+                const s = String(rawId);
+                if (wantedSet.has(s)) return s;
+                if (wantedSet.has('u' + s)) return 'u' + s;
+                if (wantedSet.has('u' + (rawId - 1))) return 'u' + (rawId - 1);
+                return 'u' + s;
+            }
+            const s = String(rawId ?? '').trim();
+            if (wantedSet.has(s)) return s;
+            if (/^\d+$/.test(s)) {
+                if (wantedSet.has('u' + s)) return 'u' + s;
+                const n = parseInt(s, 10);
+                if (n > 0 && wantedSet.has('u' + (n - 1))) return 'u' + (n - 1);
+            }
+            return s;
+        };
+        const pickText = (obj) => {
+            if (!obj || typeof obj !== 'object') return undefined;
+            for (const k of ['text', 'translation', 'translated', 'ja', 'jp', 'en', 'zh']) {
+                if (typeof obj[k] === 'string') return obj[k];
+            }
+            return undefined;
+        };
         const salvageObjects = (src) => {
             const out = [];
-            const objRe = /\{[^{}]*"id"\s*:\s*"((?:\\.|[^"\\])*)"[^{}]*"text"\s*:\s*"((?:\\.|[^"\\])*)"[^{}]*\}|\{[^{}]*"text"\s*:\s*"((?:\\.|[^"\\])*)"[^{}]*"id"\s*:\s*"((?:\\.|[^"\\])*)"[^{}]*\}/g;
+            const objRe = /\{[^{}]*\}/g;
             let m;
             while ((m = objRe.exec(src)) !== null) {
+                const chunk = stripTrailingCommas(m[0])
+                    .replace(/([{,]\s*)'?([A-Za-z_][A-Za-z0-9_]*)'?\s*:/g, '$1"$2":');
                 try {
-                    const obj = JSON.parse(stripTrailingCommas(m[0]));
-                    if (obj && typeof obj.id === 'string' && typeof obj.text === 'string') out.push(obj);
-                } catch (_) { }
+                    const obj = JSON.parse(chunk);
+                    const txt = pickText(obj);
+                    if (obj && obj.id !== undefined && typeof txt === 'string') {
+                        out.push({ id: obj.id, text: txt });
+                    }
+                } catch (_) {
+                    const idM = m[0].match(/["']?id["']?\s*[:=]\s*["']?([^"',}\s]+)["']?/i);
+                    const txM = m[0].match(/["']?(?:text|translation|translated|ja|jp|en|zh)["']?\s*[:=]\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/i);
+                    if (idM && txM) {
+                        const rawVal = txM[1] !== undefined ? txM[1] : txM[2];
+                        out.push({ id: idM[1], text: rawVal.replace(/\\"/g, '"').replace(/\\n/g, '\n') });
+                    }
+                }
+            }
+            return out.length ? out : null;
+        };
+        const salvageLines = (src, wantedSet) => {
+            const out = [];
+            const lines = String(src || '').split(/\r?\n/);
+            for (const ln of lines) {
+                const lm = ln.trim().match(/^(?:[-*•]\s*)?\[?(u\d+|\d+)\]?\s*[:：\-]\s*(.+)$/i);
+                if (!lm) continue;
+                const nid = normalizeId(lm[1], wantedSet);
+                const txt = lm[2].trim().replace(/^["“]|["”]$/g, '');
+                if (wantedSet.has(nid) && txt) out.push({ id: nid, text: txt });
             }
             return out.length ? out : null;
         };
 
+        const wanted = new Set(items.map(it => it.id));
         let cleaned = stripReasoning(raw);
         const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
         const candidate = fenceMatch ? fenceMatch[1].trim() : cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
@@ -3269,6 +3327,12 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (!parsed) {
             parsed = salvageObjects(candidate) || salvageObjects(cleaned);
         }
+        if (!parsed) {
+            parsed = salvageLines(candidate, wanted) || salvageLines(cleaned, wanted);
+        }
+        if (!parsed && items.length === 1 && cleaned && !/^\s*[\[{]/.test(cleaned) && !/sorry|cannot|unable|error|refus/i.test(cleaned)) {
+            parsed = [{ id: items[0].id, text: cleaned.replace(/^["“]|["”]$/g, '').trim() }];
+        }
         if (!Array.isArray(parsed)) {
             console.warn('[HB-VN TTS] 번역 응답 JSON 파싱 실패 미리보기:', String(cleaned || '').slice(0, 120));
             throw new Error('번역 응답이 JSON 배열이 아닙니다.');
@@ -3288,12 +3352,13 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         // Accept it only when every position is present and every value is a string.
         if (options.customPrompt && parsed.length === items.length && parsed.every(x => typeof x === 'string'))
             return parsed.map((value, i) => cueText(value, items[i]?.kind));
-        const wanted = new Set(items.map(it => it.id));
         const found = new Map(), duplicate = new Set();
         for (const entry of parsed) {
-            if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !wanted.has(entry.id)) continue;
-            if (found.has(entry.id)) duplicate.add(entry.id);
-            found.set(entry.id, entry.text);
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+            const nid = normalizeId(entry.id, wanted);
+            if (!wanted.has(nid)) continue;
+            if (found.has(nid)) duplicate.add(nid);
+            found.set(nid, pickText(entry));
         }
         return items.map(it => duplicate.has(it.id) ? null : cueText(found.get(it.id), it.kind));
     }
@@ -5383,6 +5448,145 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         .replace(/["'“”‘’「」『』()（）\[\]…·.,!?？！\s]+/g, '')
         .toLowerCase();
 
+    let _hbPairProbeSeq = 0;
+    function vnRawContextHasNonStandingAsset(rawData, speaker, snippet) {
+        if (!rawData) return false;
+        const norm = (t) => String(t || '').replace(/\s+/g, '');
+        const rawStr = String(rawData);
+        let pos = -1;
+        const cleanSnip = String(snippet || '').replace(/["'“”‘’()（）\[\]…·.,!?？！]/g, '').trim();
+        if (cleanSnip.length >= 4) {
+            const key = cleanSnip.slice(0, Math.min(14, cleanSnip.length));
+            pos = rawStr.indexOf(key);
+            if (pos < 0) {
+                const ws = cleanSnip.slice(0, Math.min(8, cleanSnip.length)).split(/\s+/).filter(Boolean)[0];
+                if (ws && ws.length >= 2) pos = rawStr.indexOf(ws);
+            }
+        }
+        if (pos < 0 && speaker) {
+            const m = new RegExp(`\\[\\s*${String(speaker).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:`, 'i').exec(rawStr);
+            if (m) pos = m.index;
+        }
+        const ctx = pos >= 0 ? rawStr.slice(Math.max(0, pos - 350), pos) : '';
+        if (!ctx) return false;
+        const refs = [];
+        for (const m of ctx.matchAll(/\{\{(?:raw|img|image)::([^}]+)\}\}/gi)) refs.push(m[1].trim());
+        for (const m of ctx.matchAll(/r2\.dev\/emo\/([^"'\s?#>]+)/gi)) refs.push(m[1].trim());
+        for (const m of ctx.matchAll(/\[\^([A-Za-z0-9_-]+\.[a-zA-Z0-9_.-]+)\^\]/g)) refs.push(m[1].trim());
+        if (!refs.length) return false;
+        const lastRef = refs[refs.length - 1];
+        if (/(?:\b|-)episode\.(?:png|webp|jpe?g)$/i.test(lastRef) || /^free[\s-]start\./i.test(lastRef)) return true;
+        const parts = lastRef.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
+        if (parts.length >= 2) {
+            const emo = parts[1].trim().toLowerCase();
+            if (VN_NSFW_ACTIONS.has(emo)) return true;
+        }
+        return false;
+    }
+
+    async function harmonizeNormalChatCustomStandings() {
+        if (replayStopped || !replayDoc) return;
+        try {
+            const rows = await replayList(await replayDoc.querySelectorAll('.risu-chat[data-chat-index]'));
+            if (!rows.length || replayStopped) return;
+            const ci = await api.getCurrentCharacterIndex(), chi = await api.getCurrentChatIndex();
+            const chat = ci >= 0 && chi >= 0 ? await api.getChatFromIndex(ci, chi) : null;
+            const msgs = Array.isArray(chat?.message) ? chat.message : [];
+            for (const row of rows) {
+                if (replayStopped) return;
+                try {
+                    const hasCandidate = await row.querySelector('.x-risu-gaku-cg-card, .gaku-cg-card, .x-risu-gaku-illust, .gaku-illust, .x-risu-gaku-illust-fold, .gaku-illust-fold');
+                    if (!hasCandidate) continue;
+                    const rowTag = (String(await row.getOuterHTML() || '').match(/^<[^>]*>/) || [''])[0];
+                    const index = Number((rowTag.match(/\bdata-chat-index\s*=\s*"(\d+)"/) || [])[1]);
+                    const id = (rowTag.match(/\bdata-chat-id\s*=\s*"([^"]*)"/) || [])[1] || '';
+                    let m = Number.isInteger(index) ? msgs[index] : null;
+                    if (id && (!m || (m.chatId && m.chatId !== id))) {
+                        const found = msgs.findIndex(x => x && x.chatId === id);
+                        if (found >= 0) m = msgs[found];
+                    }
+                    const rawData = String(m?.data || '');
+                    const boxes = await replayList(await row.querySelectorAll('.x-risu-gaku-vn-box, .gaku-vn-box'));
+                    for (const box of boxes) {
+                        if (replayStopped) return;
+                        try {
+                            if (await box.getAttribute('x-hb-standing-paired')) continue;
+                            const parent = await box.getParent();
+                            if (!parent) continue;
+                            const parentTag = (String(await parent.getOuterHTML() || '').match(/^<[^>]*>/) || [''])[0];
+                            if (/\b(?:x-risu-)?gaku-scene-pair\b/i.test(parentTag)) {
+                                await box.setAttribute('x-hb-standing-paired', '1');
+                                continue;
+                            }
+                            const token = String(++_hbPairProbeSeq);
+                            await box.setAttribute('x-hb-pair-probe', token);
+                            const siblings = await replayList(await parent.getChildren());
+                            let boxIdx = -1;
+                            for (let si = 0; si < siblings.length; si++) {
+                                if ((await siblings[si].getAttribute('x-hb-pair-probe')) === token) {
+                                    boxIdx = si;
+                                    break;
+                                }
+                            }
+                            try { await box.removeAttribute('x-hb-pair-probe'); } catch (_) { }
+                            if (boxIdx <= 0) continue;
+                            let prev = null;
+                            for (let si = boxIdx - 1; si >= 0; si--) {
+                                const cand = siblings[si];
+                                const candHtml = String(await cand.getOuterHTML() || '');
+                                const candTag = (candHtml.match(/^<[^>]*>/) || [''])[0];
+                                if (/^<br\b/i.test(candTag)) continue;
+                                if (!candHtml.replace(/<[^>]+>/g, '').trim() && !/<img\b/i.test(candHtml)) continue;
+                                prev = cand;
+                                break;
+                            }
+                            if (!prev) continue;
+                            const prevTag = (String(await prev.getOuterHTML() || '').match(/^<[^>]*>/) || [''])[0];
+                            const isFold = /\b(?:x-risu-)?gaku-illust-fold\b/i.test(prevTag);
+                            const isCgOrIllust = /\b(?:x-risu-)?gaku-(?:cg-card|illust)\b/i.test(prevTag);
+                            if (!isFold && !isCgOrIllust) continue;
+                            const boxOpenTag = (String(await box.getOuterHTML() || '').match(/^<[^>]*>/) || [''])[0];
+                            const spk = (boxOpenTag.match(/\bdata-speaker\s*=\s*"([^"]*)"/) || [])[1] || '';
+                            if (isCgOrIllust) {
+                                let snippet = '';
+                                try {
+                                    const msgBox = await box.querySelector('.x-risu-gaku-msg-box, .gaku-msg-box');
+                                    if (msgBox) snippet = String(await msgBox.getOuterHTML() || '').replace(/<button[\s\S]*?<\/button>/gi, '').replace(/<[^>]+>/g, '').trim();
+                                } catch (_) { }
+                                if (vnRawContextHasNonStandingAsset(rawData, spk, snippet)) {
+                                    await box.setAttribute('x-hb-standing-paired', 'skip');
+                                    continue;
+                                }
+                            }
+                            const pfx = /\bx-risu-gaku-vn-box\b/i.test(boxOpenTag) ? 'x-risu-' : '';
+                            let foldEl = prev;
+                            if (!isFold) {
+                                const imgEl = await prev.querySelector('img');
+                                if (!imgEl) continue;
+                                foldEl = await replayDoc.createElement('details');
+                                await foldEl.addClass(`${pfx}gaku-illust-fold`);
+                                const sumEl = await replayDoc.createElement('summary');
+                                await sumEl.addClass(`${pfx}gaku-illust-peek`);
+                                await sumEl.appendChild(imgEl);
+                                const spEl = await replayDoc.createElement('span');
+                                await spEl.addClass(`${pfx}gaku-illust-sp`);
+                                await foldEl.appendChild(sumEl);
+                                await foldEl.appendChild(spEl);
+                            }
+                            const pair = await replayDoc.createElement('div');
+                            await pair.addClass(`${pfx}gaku-scene-pair`);
+                            await pair.setAttribute('x-hb-paired', '1');
+                            await prev.replaceWith(pair);
+                            await pair.appendChild(foldEl);
+                            await pair.appendChild(box);
+                            await box.setAttribute('x-hb-standing-paired', '1');
+                        } catch (_) { }
+                    }
+                } catch (_) { }
+            }
+        } catch (_) { }
+    }
+
     async function scanDialogueLineButtons() {
         if (replayStopped || !replayDoc) return;
         try {
@@ -5661,6 +5865,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             }
             await scanReplayButtons();
             await joinAssetMaidFooters();
+            await harmonizeNormalChatCustomStandings();
             if (isTtsSystemEnabled()) await scanDialogueLineButtons();
             else await clearInjectedLineTtsButtons();
         })();
@@ -5925,18 +6130,111 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         }
         return out;
     }
+    const VN_STANDING_EMOTIONS = new Set([
+        'angry', 'confused', 'contempt', 'cozy', 'determined', 'endure', 'evil',
+        'excited', 'fear', 'happy', 'jealous', 'laugh', 'love', 'lust', 'nervous',
+        'neutral', 'pout', 'proud', 'sad', 'shy', 'smug', 'surprise', 'suspicious',
+        'thinking', 'tired',
+        // 고쿠게츠 3인 호환 감정
+        'annoyed', 'aroused', 'default', 'disgust', 'serious', 'shocked', 'smile'
+    ]);
+    const VN_NSFW_ACTIONS = new Set([
+        'cowgirl', 'doggystyle', 'fellatio', 'fingering', 'footjob',
+        'handholding cowgirl', 'handholding missionary', 'handjob',
+        'masturbation', 'mating press', 'missionary', 'paizuri',
+        'standing', 'upright straddle'
+    ]);
+    function vnIsCustomStandingSrc(rawSrc) {
+        const val = String(rawSrc || '').trim();
+        if (!val) return false;
+        if (/(?:\b|-)episode\.(?:png|webp|jpe?g)$/i.test(val) || /^free[\s-]start\./i.test(val)) return false;
+        let assetName = '';
+        const emoUrlM = val.match(/https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/([^"'\s?#>]+)/i);
+        if (emoUrlM) {
+            assetName = emoUrlM[1];
+        } else {
+            const rawMacroM = val.match(/^\{\{(?:raw|img|image)::([^}]+)\}\}$/i);
+            if (!rawMacroM) return false;
+            assetName = rawMacroM[1].trim();
+        }
+        if (/(?:\b|-)episode\.(?:png|webp|jpe?g)$/i.test(assetName) || /^free[\s-]start\./i.test(assetName)) return false;
+        if (!/\.(?:webp|png|jpe?g|gif)$/i.test(assetName)) return false;
+        const parts = assetName.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
+        if (parts.length < 2) return false;
+        const emo = parts[1].trim().toLowerCase();
+        return VN_STANDING_EMOTIONS.has(emo) && !VN_NSFW_ACTIONS.has(emo);
+    }
+    function vnFixCustomStandingDisplay(content) {
+        let out = String(content || '');
+        if (!out) return out;
+        // 0) 모듈 editdisplay 정규식이 돌기 전에 비-R2 [^Char.emo^] 스탠딩 태그를 먼저 접기 태그로 변환
+        out = out.replace(
+            /\[\^([A-Za-z0-9_-]+)\.([a-zA-Z0-9_.-]+?)(?:\.(webp|png))?\^\]/gi,
+            (full, charName, emoPart, ext) => {
+                if (VN_R2_EMO_CHAR_SET.has(String(charName || '').toLowerCase())) return full;
+                const useExt = ext ? ext.toLowerCase() : 'webp';
+                const fname = `${charName}.${emoPart}.${useExt}`;
+                if (!vnIsCustomStandingSrc(`{{raw::${fname}}}`)) return full;
+                return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek"><img src="{{raw::${fname}}}"></summary><span class="gaku-illust-sp"></span></details>`;
+            }
+        );
+        // 1) 이미 <div class="gaku-illust|gaku-cg-card">로 감싸진 커스텀 스탠딩을 접기 태그로 변환
+        out = out.replace(
+            /<div\b[^>]*class\s*=\s*["'](?:gaku-illust|gaku-cg-card)["'][^>]*>\s*(<img\b[^>]*>)\s*<\/div>/gi,
+            (full, imgTag) => {
+                const srcM = imgTag.match(/\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
+                if (!srcM || !vnIsCustomStandingSrc(srcM[2])) return full;
+                return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek">${imgTag}</summary><span class="gaku-illust-sp"></span></details>`;
+            }
+        );
+        // 2) 맨몸 <img src="{{raw::...}}"> 커스텀 스탠딩을 접기 태그로 감싸 #56 CG 카드 오분류 차단
+        out = out.replace(
+            /<img\b[^>]*>/gi,
+            (imgTag, offset) => {
+                const before = out.slice(Math.max(0, offset - 64), offset);
+                if (/gaku-illust-peek["'][^>]*>\s*$/i.test(before)) return imgTag;
+                const srcM = imgTag.match(/\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
+                if (!srcM) return imgTag;
+                const srcVal = String(srcM[2] || '').trim();
+                if (!/^\{\{(?:raw|img|image)::/i.test(srcVal) || !vnIsCustomStandingSrc(srcVal)) return imgTag;
+                return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek">${imgTag}</summary><span class="gaku-illust-sp"></span></details>`;
+            }
+        );
+        // 3) 아직 페어링되지 않은 접기 스탠딩 + 대사창을 .gaku-scene-pair로 결합
+        out = out.replace(
+            /(<details class="gaku-illust-fold">[\s\S]*?<\/details>)\s*(<div class="gaku-vn-box[^"]*"[\s\S]*?<div class="gaku-msg-box">[\s\S]*?<\/div>\s*<\/div>)/gi,
+            (full, foldHtml, boxHtml, offset) => {
+                const before = out.slice(Math.max(0, offset - 48), offset);
+                if (/<div\b[^>]*class\s*=\s*["']gaku-scene-pair["'][^>]*>\s*$/i.test(before)) return full;
+                return `<div class="gaku-scene-pair">${foldHtml}${boxHtml}</div>`;
+            }
+        );
+        return out;
+    }
     if (typeof api.addRisuScriptHandler === 'function') {
         try {
             api.addRisuScriptHandler('output', content => {
-                if (!isHatsuboshiCardCached()) return content;
-                return vnFixNonR2EmoUrls(vnRescueTagsAboveResponseHeader(content));
+                try {
+                    if (!isHatsuboshiCardCached()) return content;
+                    return vnFixNonR2EmoUrls(vnRescueTagsAboveResponseHeader(content));
+                } catch (_) {
+                    return content;
+                }
             });
         } catch (_) { }
         try {
             api.addRisuScriptHandler('display', content => {
-                if (!isHatsuboshiCardCached()) return content;
-                const rescued = vnRescueTagsAboveResponseHeader(content);
-                return vnFormatStellaTalkSyncDisplay(vnFixNonR2EmoUrls(rescued));
+                try {
+                    const str = String(content || '');
+                    const looksHatsuboshi = isHatsuboshiCardCached() ||
+                        /gaku-(?:illust|cg-card|vn-box)|\[스텔라 톡 대화 반영/i.test(str) ||
+                        (/\[\^[A-Za-z0-9_-]+\.[a-zA-Z0-9_.-]+\^\]/.test(str) && /\[[^<\r\n:\[\]]+:\s*["“]/.test(str));
+                    if (!looksHatsuboshi) return content;
+                    const rescued = vnRescueTagsAboveResponseHeader(content);
+                    return vnFormatStellaTalkSyncDisplay(vnFixCustomStandingDisplay(vnFixNonR2EmoUrls(rescued)));
+                } catch (_) {
+                    return content;
+                }
             });
         } catch (_) { }
     }
@@ -6963,7 +7261,45 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-pill{background:#1f293d!important;border-color:#334155!important;color:#e2e8f0!important}
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-pill.is-active{background:linear-gradient(135deg,#ff7a1a,#f59e0b)!important;border-color:transparent!important;color:#fff!important}
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-step{background:#1f293d!important;border-color:#334155!important;color:#e2e8f0!important}
-    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-val{color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .hb-vnset-val{background:#1f293d!important;border-color:#334155!important;color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-badge{background:rgba(255,140,56,.18)!important;border-color:rgba(255,140,56,.36)!important;color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-range{background:#2b364d!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch>.ft-card{background:#182030!important;border-color:#2a354b!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch>.ft-card:hover{border-color:#f59e0b!important;box-shadow:0 6px 18px rgba(0,0,0,.38)!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch>.ft-card[open]{border-color:#ff7a1a!important;background:#1e2433!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch>.ft-card>.ft-cbody{background:#131a27!important;border-left-color:#2a354b!important;box-shadow:-18px 0 40px rgba(0,0,0,.55)!important;color:#e8edf7!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cnm b{color:#f1f5f9!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cnm small{color:#94a3b8!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cals span{background:#232e42!important;border-color:#334155!important;color:#cbd5e1!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cvals{color:#94a3b8!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cvals b{color:#f1f5f9!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cplay{background:rgba(255,140,56,.16)!important;border-color:rgba(255,140,56,.38)!important;color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cplay:hover{background:rgba(255,140,56,.26)!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-ch .ft-cplay.is-on{background:linear-gradient(135deg,#ff7a1a,#f59e0b)!important;color:#fff!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .ft-s2-foot button,
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-btn-log{background:#1f293d!important;border-color:#334155!important;color:#e2e8f0!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .ft-s2-foot button:hover,
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 #s-btn-log:hover{background:#2a3750!important;color:#fff!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2,
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 *{scrollbar-color:#334155 #0d121d}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 ::-webkit-scrollbar{width:8px;height:8px}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 ::-webkit-scrollbar-track{background:#0d121d}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 ::-webkit-scrollbar-thumb{background:#334155;border-radius:999px;border:2px solid #0d121d}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 ::-webkit-scrollbar-thumb:hover{background:#475569}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="background:#fff"],[style*="background: #fff"],[style*="background:#faf"],[style*="background: #faf"],[style*="background:#f8f"],[style*="background: #f8f"],[style*="background:#f1f"],[style*="background: #f1f"]){background:#121826!important;border-color:#2a354b!important;color:#e2e8f0!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="background:#f0f9ff"],[style*="background:#f0fdf4"],[style*="background:#fdf2f8"],[style*="background:#eef2ff"],[style*="background:#ecfdf5"]){background:#172235!important;border-color:#2e3d57!important;color:#e2e8f0!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card [style*="background:#fef3c7"]{background:rgba(245,158,11,.20)!important;border-color:rgba(251,191,36,.42)!important;color:#fde68a!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card [style*="background:#e0f2fe"]{background:rgba(14,165,233,.20)!important;border-color:rgba(56,189,248,.42)!important;color:#7dd3fc!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card [style*="background:#dcfce7"]{background:rgba(16,185,129,.20)!important;border-color:rgba(52,211,153,.42)!important;color:#6ee7b7!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card details summary[style*="background:#fff7ed"]{background:#1b2436!important;color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="color:#1e293b"],[style*="color:#334155"],[style*="color:#475569"],[style*="color:#44403c"],[style*="color:#1c1917"],[style*="color:#0f172a"]){color:#e2e8f0!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="color:#64748b"],[style*="color:#78716c"],[style*="color:#57534e"]){color:#94a3b8!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="color:#9a3412"],[style*="color:#c2410c"],[style*="color:#92400e"]){color:#fdba74!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card [style*="color:#075985"]{color:#7dd3fc!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card :is([style*="color:#166534"],[style*="color:#065f46"],[style*="color:#047857"]){color:#86efac!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card [style*="color:#9d174d"]{color:#f9a8d4!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card span[style*="border:1px solid #e2e8f0"]{background:#1f293d!important;border-color:#334155!important;color:#e2e8f0!important}
+    :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-card div[style*="background:#e2e8f0"]{background:#2a354b!important}
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-preview{background:#111827!important;border-color:#2a354b!important;color:#e2e8f0!important}
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .hb-vnset-reset{background:#1f293d!important;border-color:#334155!important;color:#cbd5e1!important}
     :is(html.hb-dark,body.hb-dark) .ft-settings-box.ft-s2 .ft-card{background:#141b29!important;border-color:#2a354b!important}
@@ -7844,6 +8180,12 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
       <div class="hb-vnset-val" id="hb-vnset-val-sfxVol">${sfxVol}%</div>
     </div>
   </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">대화 타이핑 효과음 (방울음)<span class="hb-vnset-sub">ON 시 TTS가 꺼져 있거나 보이스가 없는 대사 출력 시 방울 효과음이 재생됩니다.</span></div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${vnCfg.typingBlipSfx !== false ? 'is-active' : ''}" id="hb-vnset-typingBlip">${vnCfg.typingBlipSfx !== false ? 'ON' : 'OFF'}</button>
+    </div>
+  </div>
   <div class="hb-vnset-note">🎙 보이스가 재생되는 동안 BGM 음량을 자동으로 <strong>40% 낮춰</strong>(60% 유지) 대사가 또렷하게 들리도록 조절해요. 효과음 슬라이더를 놓으면 확인음이 재생됩니다.</div>
 </div>`;
             } else if (tabKey === 'vn-fx') {
@@ -8443,7 +8785,20 @@ ${dbgOn ? `
   </div>
 </div>` : ''}`;
             } else {
+                const curDStyle = vnCfg.dialogStyle === 'hatsuboshi' ? 'hatsuboshi' : 'idol';
                 container.innerHTML = `
+<div class="hb-vnset-card">
+  <div class="hb-vnset-head">
+    <div class="hb-vnset-title">대사 출력 모드 <span class="hb-vnset-badge">VN</span></div>
+  </div>
+  <div class="hb-vnset-row">
+    <div class="hb-vnset-label">대사창 스타일<span class="hb-vnset-sub">아이돌 커뮤 Ver.(반투명 유리 대사창) / 하츠보시 커뮤 Ver.(테두리 없는 중앙 자막 + 하단 화자명)</span></div>
+    <div class="hb-vnset-presets">
+      <button type="button" class="hb-vnset-pill ${curDStyle === 'idol' ? 'is-active' : ''}" data-vnset-dstyle="idol">💬 아이돌 커뮤 Ver.</button>
+      <button type="button" class="hb-vnset-pill ${curDStyle === 'hatsuboshi' ? 'is-active' : ''}" data-vnset-dstyle="hatsuboshi">🎬 하츠보시 커뮤 Ver.</button>
+    </div>
+  </div>
+</div>
 <div class="hb-vnset-card">
   <div class="hb-vnset-head">
     <div class="hb-vnset-title">텍스트 출력 속도 <span class="hb-vnset-badge">VN</span></div>
@@ -8548,6 +8903,18 @@ ${dbgOn ? `
                 syncQuickMenuSliders();
                 renderVnSettingsTab(tabKey, container);
             });
+            container.querySelectorAll('[data-vnset-dstyle]').forEach(b => {
+                b.addEventListener('click', async () => {
+                    vnCfg.dialogStyle = b.getAttribute('data-vnset-dstyle') === 'hatsuboshi' ? 'hatsuboshi' : 'idol';
+                    void vnSaveCfg();
+                    renderVnSettingsTab(tabKey, container);
+                    if (vnActive && vnCurrentRawMsg) {
+                        await vnReparseCurrentScenePreservePos();
+                    } else if (vnActive) {
+                        vnRenderStage();
+                    }
+                });
+            });
             container.querySelectorAll('[data-vnset-tpreset]').forEach(b => {
                 b.addEventListener('click', () => {
                     const k = b.getAttribute('data-vnset-tpreset');
@@ -8588,6 +8955,13 @@ ${dbgOn ? `
                 syncQuickMenuSliders();
                 renderVnSettingsTab(tabKey, container);
                 runPreview();
+            });
+            container.querySelector('#hb-vnset-typingBlip')?.addEventListener('click', () => {
+                vnCfg.typingBlipSfx = (vnCfg.typingBlipSfx === false);
+                void vnSaveCfg();
+                if (vnCfg.typingBlipSfx) vnPlayUserSpeakBlip();
+                vnShowToast(vnCfg.typingBlipSfx ? '🫧 대화 타이핑 효과음 ON' : '🔇 대화 타이핑 효과음 OFF');
+                renderVnSettingsTab(tabKey, container);
             });
             ['fxBgTransition', 'fxStandingMotion', 'fxScreenImpact', 'fxStandingLighting'].forEach(fxKey => {
                 container.querySelector(`#hb-vnset-${fxKey}`)?.addEventListener('click', () => {
@@ -12950,15 +13324,6 @@ ${dbgOn ? `
     const VN_STATE_PREFIX = 'hbvn_state_v1_';
 
     // v2.b6 일반 감정 에셋 키워드 (스탠딩 레이어 대상 — 그 외 스킨십/특수 씬은 이벤트 CG로 자동 분기)
-    const VN_STANDING_EMOTIONS = new Set([
-        'angry', 'confused', 'contempt', 'cozy', 'determined', 'endure', 'evil',
-        'excited', 'fear', 'happy', 'jealous', 'laugh', 'love', 'lust', 'nervous',
-        'neutral', 'pout', 'proud', 'sad', 'shy', 'smug', 'surprise', 'suspicious',
-        'thinking', 'tired',
-        // 고쿠게츠 3인 호환 감정
-        'annoyed', 'aroused', 'default', 'disgust', 'serious', 'shocked', 'smile'
-    ]);
-
     // 화자 이름(한/영/일) -> v2.b6 영문 키 매핑
     const VN_CHAR_MAP = [
         { key: 'Saki',      label: '사키',     names: ['사키', '하나미 사키', 'saki', '咲季'] },
@@ -13581,6 +13946,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     var vnReturnAfterSettings = null; // { msgIdx, stepIdx } | null
     var vnHiddenUi = false;
     var vnMenuOpen = false;
+    var vnLeftMenuOpen = false;
     var vnTrainMode = false;
     var vnTtsOvlOpen = false;
     var vnAutoPlay = false;
@@ -13627,6 +13993,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         bgmOn: true,
         bgmVol: 70,
         sfxVol: 70,
+        typingBlipSfx: true,
         fxBgTransition: true,
         fxStandingMotion: true,
         fxScreenImpact: true,
@@ -13652,7 +14019,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         },
         debugMode: false,
         mobileFocus: true,
-        nvlMode: true
+        nvlMode: true,
+        dialogStyle: 'idol'
     };
     let vnCfg = { ...VN_CFG_DEFAULTS, customChars: [], nai: { ...VN_CFG_DEFAULTS.nai } };
     function vnIsStellaTalkEnabled() {
@@ -14236,6 +14604,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     let vnTalkRpSyncOpen = false;
     let vnTalkRpSyncText = '';
     let vnTalkRpSyncIncludeRecent = false;
+    let vnTalkInviteOpen = false;
+    let vnTalkInviteSelected = new Set();
     let vnTalkTypingInfo = null;      // { roomId, text } | null
     const vnTalkPendingRooms = new Map(); // roomId -> seq (non-blocking per-room)
     let vnTalkNewGroupMembers = new Set();
@@ -14291,7 +14661,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     function vnGetTalkState() {
         if (!vnBondState.talk || typeof vnBondState.talk !== 'object') {
-            vnBondState.talk = { theme: 'gaku', rooms: {}, customGroups: [], notifications: [], lastProactiveSig: '' };
+            vnBondState.talk = { theme: 'gaku', rooms: {}, customGroups: [], notifications: [], lastProactiveSig: '', groupExtraMembers: {}, hiddenGroups: [] };
         }
         const t = vnBondState.talk;
         if (!VN_TALK_THEMES.includes(t.theme)) t.theme = 'gaku';
@@ -14299,6 +14669,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         if (!Array.isArray(t.customGroups)) t.customGroups = [];
         if (!Array.isArray(t.notifications)) t.notifications = [];
         if (typeof t.lastProactiveSig !== 'string') t.lastProactiveSig = '';
+        if (!t.groupExtraMembers || typeof t.groupExtraMembers !== 'object') t.groupExtraMembers = {};
+        if (!Array.isArray(t.hiddenGroups)) t.hiddenGroups = [];
         return t;
     }
 
@@ -14314,8 +14686,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             lastProactiveSig: '',
             lastProactiveMsgIdx: -99,
             lastGroupChatterSig: '',
-            lastGroupRoomId: ''
+            lastGroupRoomId: '',
+            groupExtraMembers: {},
+            hiddenGroups: []
         };
+        vnTalkInviteOpen = false;
+        vnTalkInviteSelected = new Set();
         vnTalkPendingRooms.clear();
         vnTalkProactiveTurns.clear();
         vnTalkGroupTurns.clear();
@@ -14404,6 +14780,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         vnTalkMediaOpen = false;
         vnTalkRpSyncOpen = false;
         vnTalkRpSyncIncludeRecent = false;
+        vnTalkInviteOpen = false;
+        vnTalkInviteSelected = new Set();
         const rd = vnGetTalkRoomData(roomId);
         rd.unread = 0;
         vnTalkClearRoomNotifs(roomId);
@@ -14462,12 +14840,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             });
         }
         for (const g of VN_TALK_DEFAULT_GROUPS) {
+            if (Array.isArray(t.hiddenGroups) && t.hiddenGroups.includes(g.id)) continue;
+            const extras = Array.isArray(t.groupExtraMembers?.[g.id]) ? t.groupExtraMembers[g.id] : [];
+            const mergedMembers = [...new Set([...g.members, ...extras])];
             list.push({
                 id: g.id,
                 type: 'group',
                 name: g.name,
-                avatarKey: g.members[0] || 'Sena',
-                members: [...g.members],
+                avatarKey: mergedMembers[0] || 'Sena',
+                members: mergedMembers,
                 isDefaultGroup: true
             });
         }
@@ -15873,10 +16254,26 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             history: [],
             idolKey: idolKey || '',
             clock: '',
+            rpDate: '',
             lastSyncMsgIdx: -999
         };
         vnLastExamResult = null;
         return vnBondState.cal;
+    }
+
+    function vnFormatTabletDate(cal, shortMode = false) {
+        const c = cal || vnGetCalState();
+        const sl = VN_CAL_SLOTS[c.slot || 0] || VN_CAL_SLOTS[0];
+        const st = VN_CAL_SEASONS[Math.min(c.seasonIdx || 0, VN_CAL_SEASONS.length - 1)];
+        const dTxt = c.rpDate ? String(c.rpDate).trim() : `DAY ${c.day || 1}`;
+        if (shortMode) {
+            return c.active ? `${dTxt} · ${c.dDay <= 0 ? 'D-DAY' : `D-${c.dDay}`}` : dTxt;
+        }
+        if (c.active) {
+            const ddayTxt = c.dDay <= 0 ? `${st.name} D-DAY!` : `${st.name} D-${c.dDay}`;
+            return `${dTxt} · ${sl.icon} ${sl.label} · ${ddayTxt}`;
+        }
+        return `${dTxt} · ${sl.icon} ${sl.label}`;
     }
 
     function vnFormatCalBadge(cal) {
@@ -15953,7 +16350,14 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         let detectedSlot = null;
         let detectedClock = '';
 
-        // 1) 에피소드 헤더의 시계 표기 파싱 (예: 04:25PM, 08:32AM, 19:30)
+        // 1) 에피소드 헤더의 날짜/시계 표기 파싱 (예: 4월 12일 (토), 2026-04-12, 04/12, 04:25PM)
+        let detectedDate = '';
+        const dtKo = locStr.match(/(\d{1,2}월\s*\d{1,2}일(?:\s*\([^)]+\))?)/);
+        const dtIso = locStr.match(/(\d{4}[-./]\d{1,2}[-./]\d{1,2}(?:\s*\([^)]+\))?)/);
+        const dtMd = locStr.match(/(?<!\d)(\d{1,2}\/\d{1,2}(?:\s*\([^)]+\))?)(?!\d)/);
+        if (dtKo) detectedDate = dtKo[1].trim();
+        else if (dtIso) detectedDate = dtIso[1].trim();
+        else if (dtMd) detectedDate = dtMd[1].trim();
         const tmM = locStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
         if (tmM) {
             let h = parseInt(tmM[1], 10);
@@ -15973,9 +16377,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             else if (/\.(nght|dark)(\.|$)/.test(bgStr)) detectedSlot = 2;
         }
 
-        if (detectedSlot !== null) {
-            cal.slot = detectedSlot;
-            cal.clock = detectedClock;
+        if (detectedSlot !== null || detectedDate) {
+            if (detectedSlot !== null) cal.slot = detectedSlot;
+            if (detectedClock) cal.clock = detectedClock;
+            if (detectedDate) cal.rpDate = detectedDate;
             cal.lastSyncMsgIdx = msgIdx;
             void vnSaveBondState();
             void vnSyncCalToRisuChat();
@@ -18459,10 +18864,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 regex: assetsMeta.length ? [{
                     comment: `${joinedName} [^Char.emo^] 태그 호환`,
                     in: `\\[\\^(${charAlt})\\.([a-zA-Z0-9_.-]+?)(?:\\.(?:webp|png))?\\^\\]`,
-                    out: '<div class="gaku-illust"><img src="{{raw::$1.$2.webp}}"></div>',
+                    out: '<details class="gaku-illust-fold"><summary class="gaku-illust-peek"><img src="{{raw::$1.$2.webp}}"></summary><span class="gaku-illust-sp"></span></details>',
                     type: 'editdisplay',
                     ableFlag: true,
-                    flag: 'gi'
+                    flag: 'gi<order 10>'
                 }] : [],
                 trigger: [],
                 assets: assetsMeta,
@@ -18472,7 +18877,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
         };
         if (assetsMeta.length && assetsMeta.every(a => a[2] === 'png')) {
-            meta.module.regex[0].out = '<div class="gaku-illust"><img src="{{raw::$1.$2.png}}"></div>';
+            meta.module.regex[0].out = '<details class="gaku-illust-fold"><summary class="gaku-illust-peek"><img src="{{raw::$1.$2.png}}"></summary><span class="gaku-illust-sp"></span></details>';
         }
         const bytes = vnBuildRisumBytes(meta, assetBlobs);
         const filename = `[에셋 모듈] ${joinedName.replace(/[\\/:*?"<>|]+/g, '_')} 스탠딩.risum`;
@@ -19109,13 +19514,6 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             });
         });
     }
-
-    const VN_NSFW_ACTIONS = new Set([
-        'cowgirl', 'doggystyle', 'fellatio', 'fingering', 'footjob',
-        'handholding cowgirl', 'handholding missionary', 'handjob',
-        'masturbation', 'mating press', 'missionary', 'paizuri',
-        'standing', 'upright straddle'
-    ]);
 
     function vnClassifyAsset(assetName) {
         const clean = String(assetName || '').trim();
@@ -20157,9 +20555,11 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     }
 
     function vnSplitDialogueToPages(bodyRaw, isThought) {
-        const MAX_CPL = 24;
-        const MAX_LINES = 3;
-        const MAX_CHARS = 72;
+        const isHatsuboshi = vnCfg.dialogStyle === 'hatsuboshi';
+        const MAX_CPL = isHatsuboshi ? 26 : 24;
+        const MAX_LINES = isHatsuboshi ? 2 : 3;
+        const MAX_CHARS = isHatsuboshi ? 38 : 72;
+        const MAX_SENTS_PER_PAGE = isHatsuboshi ? 2 : 3;
         let unwrapped = String(bodyRaw || '').trim();
         if ((unwrapped.startsWith('"') && unwrapped.endsWith('"')) ||
             (unwrapped.startsWith('“') && unwrapped.endsWith('”')) ||
@@ -20246,7 +20646,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             if (chunk) sentences.push(chunk);
         }
 
-        const MIN_BREAK_CHARS = 14;
+        const MIN_BREAK_CHARS = isHatsuboshi ? 10 : 14;
         const mergedLines = [];
         for (const sent of sentences) {
             if (mergedLines.length > 0) {
@@ -20267,7 +20667,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         for (const sent of mergedLines) {
             const needL = estLines(sent);
             const needC = cleanLen(sent);
-            if (cur.length > 0 && (curLines + needL > MAX_LINES || curChars + needC > MAX_CHARS || cur.length >= 3)) {
+            if (cur.length > 0 && (curLines + needL > MAX_LINES || curChars + needC + (isHatsuboshi ? 1 : 0) > MAX_CHARS || cur.length >= MAX_SENTS_PER_PAGE)) {
                 pages.push(cur);
                 cur = [sent];
                 curLines = needL;
@@ -20362,6 +20762,19 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.1.2',
+                date: '2026-12-24',
+                title: '하츠보시 커뮤 자막 · 단톡방 초대/나가기 · 방울음 토글 · 스탠딩 결합 · 파서 보강',
+                items: [
+                    '하츠보시 커뮤 Ver. 시네마틱 자막 모드(dialogStyle) 추가 및 38자 초과 문장 단위 자동 분할(대사·ADV 지문), 오토/음성 동기화·실시간 재파싱 지원',
+                    '모바일(≤720px) 좌하단 ☰ 보기 햄버거 메뉴 추가 및 다크모드 미반영 영역(목소리 탭·TTS 오버레이·업데이트 로그 뱃지·프롬프트/사운드 설정) 전면 보강',
+                    '일반 채팅 페르소나/커스텀 모듈 스탠딩 자동 접기·대사창 결합(.gaku-scene-pair 라이브 DOM 하모나이저 + display 핸들러 TDZ 방지 + 스탠딩 스튜디오 gi<order 10> 출력)',
+                    'VN 설정 > 사운드 설정에 대화 타이핑 효과음(방울음) 단독 ON/OFF 토글 추가(TTS OFF에서도 유지 가능) 및 설정 저장 글로벌 토스트(#hb-global-toast) 폴백 추가',
+                    '스텔라 톡 단톡방 + 초대 / 🚪 나가기(삭제) 기능 및 태블릿 잠금화면·상단 상태바·스텔라 톡 현재 날짜(cal.rpDate / DAY) 표시 추가',
+                    'TTS 번역 JSON 파서(parseTranslationResponse) 맵 객체·숫자 ID·줄 단위·단일 평문 복구 보강 및 원격 업데이트 로그 병합 보존'
+                ]
+            },
             {
                 version: 'V1.7.1.1',
                 date: '2026-12-24',
@@ -20594,7 +21007,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
             for (const cat of ['card', 'plugin', 'remote']) {
                 if (Array.isArray(cfg.changelog[cat]) && cfg.changelog[cat].length) {
-                    VN_CHANGELOG_DATA[cat].splice(0, VN_CHANGELOG_DATA[cat].length, ...cfg.changelog[cat]);
+                    const remoteArr = cfg.changelog[cat];
+                    const remoteVers = new Set(remoteArr.map(e => String(e?.version || '').trim()).filter(Boolean));
+                    const localOnly = VN_CHANGELOG_DATA[cat].filter(e => {
+                        const v = String(e?.version || '').trim();
+                        return v && !remoteVers.has(v);
+                    });
+                    VN_CHANGELOG_DATA[cat].splice(0, VN_CHANGELOG_DATA[cat].length, ...localOnly, ...remoteArr);
                 }
             }
         }
@@ -21451,6 +21870,36 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 pendingAsset = null;
             }
             const curParaId = ++nvlParaSeq;
+            if (!vnCfg.nvlMode && vnCfg.dialogStyle === 'hatsuboshi') {
+                const fullNarPlain = resolveRubyForSpeech(workLine).replace(/<[^>]+>/g, '').trim();
+                const narPages = vnSplitDialogueToPages(workLine, false);
+                if (narPages.length > 1) {
+                    const narGroupId = `nar_${curParaId}`;
+                    for (let pi = 0; pi < narPages.length; pi++) {
+                        const pg = narPages[pi];
+                        steps.push({
+                            kind: 'narration',
+                            speaker: '',
+                            speakerKey: null,
+                            isThought: false,
+                            plain: pg.plain,
+                            fullPlain: fullNarPlain,
+                            dlgGroupId: narGroupId,
+                            dlgPageIdx: pi,
+                            dlgPageTotal: narPages.length,
+                            html: pg.html,
+                            nvlParaId: curParaId,
+                            nvlNewPara: pi === 0,
+                            bgCode,
+                            bgm: curBgm,
+                            episode: { ...episode },
+                            slots: cloneSlots(),
+                            cg: activeCg ? { ...activeCg } : null
+                        });
+                    }
+                    continue;
+                }
+            }
             const sentParts = vnCfg.nvlMode ? vnSplitNarrationSentences(workLine) : [workLine];
             for (let si = 0; si < sentParts.length; si++) {
                 const sRaw = sentParts[si];
@@ -22386,12 +22835,44 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     }
 
     function vnShowToast(message) {
-        const el = document.getElementById('hb-vn-toast');
-        if (!el) return;
+        let el = document.getElementById('hb-vn-toast');
+        if (el) {
+            el.textContent = message;
+            el.classList.add('show');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.remove('show'), 2800);
+            return;
+        }
+        el = document.getElementById('hb-global-toast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'hb-global-toast';
+            el.style.cssText = [
+                'position:fixed', 'top:22px', 'left:50%',
+                'transform:translateX(-50%) translateY(-12px)',
+                'z-index:2147483647', 'pointer-events:none',
+                'padding:10px 20px', 'border-radius:999px',
+                'font-size:13px', 'font-weight:800', 'line-height:1.3',
+                'font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif',
+                'box-shadow:0 12px 28px rgba(0,0,0,0.34)',
+                'opacity:0', 'transition:opacity .2s ease, transform .2s ease',
+                'white-space:nowrap', 'max-width:90vw', 'overflow:hidden', 'text-overflow:ellipsis'
+            ].join(';');
+            document.body.appendChild(el);
+        }
+        const isDark = document.documentElement.classList.contains('hb-dark') || document.body.classList.contains('hb-dark');
+        el.style.background = isDark ? 'linear-gradient(135deg,#1e293b,#0f172a)' : 'linear-gradient(135deg,#ff7a1a,#f59e0b)';
+        el.style.color = '#ffffff';
+        el.style.border = isDark ? '1px solid rgba(251,146,60,0.65)' : '1px solid rgba(255,255,255,0.4)';
         el.textContent = message;
-        el.classList.add('show');
+        void el.offsetWidth;
+        el.style.opacity = '1';
+        el.style.transform = 'translateX(-50%) translateY(0)';
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.remove('show'), 2800);
+        el._t = setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateX(-50%) translateY(-12px)';
+        }, 2800);
     }
 
     // VN 내장 퍼스트 메시지(프롤로그) 에피소드 적용
@@ -22876,7 +23357,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const autoMs = Math.round(Math.max(0.5, Math.min(5.0, Number(vnCfg.autoDelaySec ?? 1.5))) * 1000);
             const pageMs = Math.round(Math.max(0.5, Math.min(6.0, Number(vnCfg.autoPageDelaySec ?? 2.0))) * 1000);
             const nextSt = vnSteps[vnStepIdx + 1];
-            const isPageEnd = !nextSt || nextSt.kind !== step?.kind || (step?.kind === 'narration' && nextSt.nvlParaId !== step.nvlParaId);
+            const isPageEnd = !nextSt || nextSt.kind !== step?.kind || (step?.kind === 'narration' && nextSt.nvlParaId !== step.nvlParaId) || (step?.dlgGroupId && nextSt.dlgGroupId !== step.dlgGroupId);
             const len = (step?.plain || '').length;
             const baseWait = isPageEnd ? pageMs : autoMs;
             const ms = Math.max(baseWait, Math.min(baseWait + 3800, baseWait + Math.round(len * 28)));
@@ -23685,7 +24166,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         font-size: clamp(16px, 4.4vw, 20px);
         line-height: 1.82;
     }
-    #hb-vn-left-dock { left: 10px; gap: 4px; }
     #hb-vn-voice-dock { right: 10px; gap: 4px; }
 }
 @media (max-width: 520px) {
@@ -23839,6 +24319,113 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .gaku-thought {
     font-style: normal; font-weight: 700; color: #16181d;
     text-shadow: none;
+}
+
+/* 하츠보시 커뮤 Ver. — 테두리 없는 중앙 자막 + 하단 화자명 스타일 */
+#hb-vn-root.is-hatsuboshi-commu #hb-vn-dialog-wrap {
+    bottom: clamp(58px, 9.2vh, 102px);
+    padding: 0 2vw;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-vn-box {
+    width: 60vw;
+    max-width: 60vw;
+    min-width: min(600px, 92vw);
+    align-items: center;
+    flex-direction: column-reverse;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-msg-box {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    min-height: 0;
+    padding: 4px 4px 2px;
+    text-align: center;
+    position: static;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-msg-mist {
+    display: none !important;
+}
+#hb-vn-root.is-hatsuboshi-commu #hb-vn-msg-text {
+    color: #ffffff;
+    font-size: clamp(26px, 2.75vw, 44px);
+    font-weight: 900;
+    line-height: 1.5;
+    text-align: center;
+    letter-spacing: -0.01em;
+    -webkit-text-stroke: 7.5px rgba(14, 18, 28, 0.95);
+    paint-order: stroke fill;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.58), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-vn-box.is-thought .gaku-thought {
+    color: #ffffff !important;
+    text-shadow: inherit;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-name-tag {
+    position: static;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    margin: 8px 0 0;
+    justify-content: center;
+    background: transparent !important;
+    box-shadow: none;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-name-bg {
+    display: none !important;
+}
+#hb-vn-root.is-hatsuboshi-commu .gaku-name-txt {
+    font-family: '서라운드에어', sans-serif;
+    font-size: clamp(17px, 1.65vw, 25px);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #374151 !important;
+    -webkit-text-stroke: 5.5px #ffffff;
+    paint-order: stroke fill;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+#hb-vn-root.is-hatsuboshi-commu .hb-vn-box-footer {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    bottom: -34px;
+    transform: translateX(-50%);
+    justify-content: center;
+    gap: 8px;
+}
+#hb-vn-root.is-hatsuboshi-commu .hb-vn-step-cnt,
+#hb-vn-root.is-hatsuboshi-commu .hb-vn-tts-mini,
+#hb-vn-root.is-hatsuboshi-commu .hb-vn-next-arrow {
+    background: rgba(15, 23, 42, 0.62);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    padding: 2px 8px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    line-height: 1.25;
+}
+@media (max-width: 720px) {
+    #hb-vn-root.is-hatsuboshi-commu #hb-vn-dialog-wrap {
+        bottom: clamp(66px, 11vh, 108px);
+        padding: 0 10px;
+    }
+    #hb-vn-root.is-hatsuboshi-commu .gaku-vn-box {
+        width: 94vw;
+        max-width: 94vw;
+        min-width: 0;
+    }
+    #hb-vn-root.is-hatsuboshi-commu #hb-vn-msg-text {
+        font-size: clamp(19px, 5.2vw, 24px);
+        -webkit-text-stroke: 5.5px rgba(14, 18, 28, 0.94);
+    }
+    #hb-vn-root.is-hatsuboshi-commu .gaku-name-txt {
+        font-size: 15px;
+        -webkit-text-stroke: 4.2px #ffffff;
+    }
 }
 
 u[data-rt] { position: relative; text-decoration: none; display: inline-block; font-weight: 700; }
@@ -24740,6 +25327,29 @@ u[data-rt]::after {
     display: flex; align-items: center; gap: 6px;
     pointer-events: auto;
     transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#hb-vn-btn-left-menu { display: none; }
+.hb-vn-left-items {
+    display: flex; align-items: center; gap: 6px;
+}
+@media (max-width: 720px) {
+    #hb-vn-left-dock { left: 10px; gap: 4px; }
+    #hb-vn-btn-left-menu { display: inline-flex; align-items: center; gap: 4px; }
+    #hb-vn-left-dock .hb-vn-left-items {
+        position: fixed; left: 10px; bottom: 52px; z-index: 21;
+        display: none; flex-direction: column; align-items: stretch; gap: 6px;
+        min-width: 152px; padding: 8px; border-radius: 14px;
+        background: rgba(16, 20, 28, 0.92);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+        animation: hbVnFadeIn 0.14s ease-out;
+    }
+    #hb-vn-left-dock.is-open .hb-vn-left-items { display: flex; }
+    #hb-vn-left-dock .hb-vn-left-items .hb-vn-vbtn {
+        width: 100%; justify-content: flex-start;
+        padding: 8px 12px; font-size: 12.5px; border-radius: 10px;
+    }
 }
 
 /* 우하단 햄버거 확장 패널 (도감 · 프롤로그 · 로그 · TTS · 설정) */
@@ -25945,6 +26555,18 @@ textarea.hb-talk-input {
 :is(html.hb-dark,body.hb-dark) .hb-dex-card,
 :is(html.hb-dark,body.hb-dark) .hb-dex-pop,
 :is(html.hb-dark,body.hb-dark) .hb-cal-card { background: #182030 !important; border-color: #2a354b !important; color: #e8edf7 !important; }
+:is(html.hb-dark,body.hb-dark) #hb-vn-tts-ovl { background: rgba(17, 22, 34, 0.96) !important; color: #e8edf7 !important; border-color: #2a354b !important; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6) !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-hd { background: #151c29 !important; border-bottom-color: #2a354b !important; color: #fdba74 !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-bar { background: #121824 !important; border-bottom-color: #253046 !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-mini { background: #1f293d !important; border-color: #334155 !important; color: #e2e8f0 !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-mini:hover { background: #2a3750 !important; color: #fff !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-mini.is-on { background: linear-gradient(135deg, #ff7a1a, #f59e0b) !important; border-color: transparent !important; color: #fff !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-list { background: #111622 !important; color: #cbd5e1 !important; scrollbar-color: #334155 #111622; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-row { background: #182030 !important; border-color: #2a354b !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-row.playing,
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-row.cur { background: #241f1c !important; border-color: #ff7a1a !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-spk { color: #fdba74 !important; }
+:is(html.hb-dark,body.hb-dark) .hb-vn-ovl-txt { color: #e2e8f0 !important; }
 </style>
 <div id="hb-vn-root">
   <div id="hb-vn-bg"></div>
@@ -26001,11 +26623,15 @@ textarea.hb-talk-input {
   </div>
 
   <div id="hb-vn-left-dock">
-    <button class="hb-vn-vbtn" id="hb-vn-btn-hide" title="UI 숨김 (H)">👁 숨김</button>
-    <button class="hb-vn-vbtn" id="hb-vn-btn-auto" title="오토 진행 켜기/끄기 (A)">▶ 오토</button>
-    <button class="hb-vn-vbtn" id="hb-vn-btn-log" title="대사 백로그 보기 (L)">📜 백로그</button>
-    <button class="hb-vn-vbtn" id="hb-vn-btn-nvl" title="서술 스타일 전환: 타입문 NVL / 기본 ADV">📖 NVL</button>
-    <button class="hb-vn-vbtn" id="hb-vn-btn-cg-toggle" title="현재 삽화 CG 숨기기/보기" style="display:none;">🖼 CG 숨김</button>
+    <button class="hb-vn-vbtn" id="hb-vn-btn-left-menu" title="보기·연출 도구 열기">☰ 보기</button>
+    <div class="hb-vn-left-items">
+      <button class="hb-vn-vbtn" id="hb-vn-btn-hide" title="UI 숨김 (H)">👁 숨김</button>
+      <button class="hb-vn-vbtn" id="hb-vn-btn-auto" title="오토 진행 켜기/끄기 (A)">▶ 오토</button>
+      <button class="hb-vn-vbtn" id="hb-vn-btn-log" title="대사 백로그 보기 (L)">📜 백로그</button>
+      <button class="hb-vn-vbtn" id="hb-vn-btn-nvl" title="서술 스타일 전환: 타입문 NVL / 기본 ADV">📖 NVL</button>
+      <button class="hb-vn-vbtn" id="hb-vn-btn-commu-style" title="대사창 스타일 전환: 아이돌 커뮤 Ver. / 하츠보시 커뮤 Ver.">💬 아이돌 커뮤</button>
+      <button class="hb-vn-vbtn" id="hb-vn-btn-cg-toggle" title="현재 삽화 CG 숨기기/보기" style="display:none;">🖼 CG 숨김</button>
+    </div>
   </div>
 
   <div id="hb-vn-menu-pop">
@@ -26152,10 +26778,22 @@ textarea.hb-talk-input {
             nvlBtn.classList.toggle('is-on', !!vnCfg.nvlMode);
             nvlBtn.textContent = vnCfg.nvlMode ? '📖 NVL' : '💬 ADV';
         }
+        const isHatsuboshiCommu = vnCfg.dialogStyle === 'hatsuboshi';
+        root.classList.toggle('is-hatsuboshi-commu', isHatsuboshiCommu);
+        const commuBtn = document.getElementById('hb-vn-btn-commu-style');
+        if (commuBtn) {
+            commuBtn.classList.toggle('is-on', isHatsuboshiCommu);
+            commuBtn.textContent = isHatsuboshiCommu ? '🎬 하츠보시 커뮤' : '💬 아이돌 커뮤';
+        }
         const menuBtn = document.getElementById('hb-vn-btn-menu');
         if (menuBtn) menuBtn.classList.toggle('is-on', vnMenuOpen);
         const menuPop = document.getElementById('hb-vn-menu-pop');
         if (menuPop) menuPop.classList.toggle('open', vnMenuOpen);
+        if (vnHiddenUi && vnLeftMenuOpen) vnLeftMenuOpen = false;
+        const leftDockEl = document.getElementById('hb-vn-left-dock');
+        if (leftDockEl) leftDockEl.classList.toggle('is-open', vnLeftMenuOpen);
+        const leftMenuBtn = document.getElementById('hb-vn-btn-left-menu');
+        if (leftMenuBtn) leftMenuBtn.classList.toggle('is-on', vnLeftMenuOpen);
         const ttsOn = isTtsSystemEnabled();
         if (!ttsOn && vnTtsOvlOpen) vnTtsOvlOpen = false;
         const bgmMenuBtn = document.getElementById('hb-vn-btn-bgm');
@@ -26637,31 +27275,50 @@ textarea.hb-talk-input {
             if (repBtn) repBtn.style.display = (ttsOn && ((step.kind === 'dialogue' && spkStr) || (step.kind === 'narration' && !step.isFmsPrompt))) ? 'inline-flex' : 'none';
 
             // ★ 스텝이 실제로 변경되었을 때만 타이핑 & 보이스 실행! (어당프 스텝에서는 직전 대사 유지!)
+            const vnFormatDialogHtml = (rawHtml) => {
+                const s = String(rawHtml || '');
+                return vnCfg.dialogStyle === 'hatsuboshi'
+                    ? s.replace(/\s*<br\s*\/?>\s*/gi, ' ').trim()
+                    : s;
+            };
+            const curDStyleKey = vnCfg.dialogStyle === 'hatsuboshi' ? 'hatsuboshi' : 'idol';
             if (!isEndScreen && !vnTrainMode) {
                 if (curStepKey !== vnLastPlayedStepKey) {
                     vnLastPlayedStepKey = curStepKey;
+                    const fmtHtml = vnFormatDialogHtml(step.html || '');
+                    if (msgEl) msgEl._hbDStyle = curDStyleKey;
                     if (isEodStep) {
                         vnClearDelayedVoice();
                         clearInterval(vnTypingTimer);
                         vnTypingTimer = null;
                         vnTypingDone = true;
-                        vnTypingFullHtml = step.html || '';
-                        if (msgEl) msgEl.innerHTML = step.html || '';
+                        vnTypingFullHtml = fmtHtml;
+                        if (msgEl) msgEl.innerHTML = fmtHtml;
                     } else {
                         vnApplyStepVisualFx(step);
                         const voiceStarted = vnPlayStepVoice(step, false);
                         if (!voiceStarted) vnLastVoiceRangeKey = '';
                         const isUserOnlySpk = !!(rawSpkStr && (isUserSpk || /^(?:프로듀서|producer|プロデューサー|p)$/i.test(rawSpkStr.trim())));
-                        const playUserBlip = isUserOnlySpk && ttsOn && !vnHasCustomUserVoice(rawSpkStr) && !voiceStarted;
+                        const blipEnabled = vnCfg.typingBlipSfx !== false;
+                        const playUserBlip = blipEnabled && !voiceStarted && (
+                            !ttsOn
+                                ? (step.kind === 'dialogue' || (step.kind === 'narration' && !step.isFmsPrompt))
+                                : (isUserOnlySpk && !vnHasCustomUserVoice(rawSpkStr))
+                        );
                         if (playUserBlip) {
                             try { halt?.(); } catch (_) { }
                         }
                         const readKey = `${vnChatIdx}_${vnMsgIdx}_${vnStepIdx}`;
                         const speedMs = vnCfg.unreadInstant ? 0 : Math.max(0, Number(vnCfg.typingSpeed ?? 34));
-                        vnStartTyping(msgEl, step.html, () => {
+                        vnStartTyping(msgEl, fmtHtml, () => {
                             vnScheduleAutoNext(step, voiceStarted);
                         }, { userSpeakSfx: playUserBlip, speedMs, readKey });
                     }
+                } else if (msgEl && msgEl._hbDStyle !== curDStyleKey) {
+                    const fmtHtml = vnFormatDialogHtml(step.html || '');
+                    msgEl._hbDStyle = curDStyleKey;
+                    vnTypingFullHtml = fmtHtml;
+                    if (vnTypingDone) msgEl.innerHTML = fmtHtml;
                 }
             } else {
                 vnClearDelayedVoice();
@@ -28390,7 +29047,7 @@ textarea.hb-talk-input {
       </select>
     </div>` : ''}
     <div class="hb-tab-clock">${esc(rpClock)}</div>
-    <div class="hb-tab-date-sub">${cal.active ? `DAY ${cal.day} · ${esc(curSeason.name)} D-${cal.dDay}` : `${sl.icon} ${esc(sl.label)} · 자유 일상`}</div>
+    <div class="hb-tab-date-sub">${esc(vnFormatTabletDate(cal))}</div>
   </div>
   ${(() => {
       const notifs = vnIsStellaTalkEnabled() ? (vnGetTalkState().notifications || []).slice(0, 4) : [];
@@ -28420,7 +29077,7 @@ textarea.hb-talk-input {
   ${isProd ? '<div class="hb-tab-wp-sp" id="hb-tab-wp-sp"></div>' : ''}
   <div class="hb-tab-wp-veil"></div>
   <div class="hb-tab-statusbar">
-    <span>${esc(rpClock)}</span>
+    <span>${esc(rpClock)} · 📅 ${esc(vnFormatTabletDate(cal, true))}</span>
     <span style="display:inline-flex;align-items:center;gap:6px;">
       <button type="button" id="hb-tab-role-pill" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.45);color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">${curRole.meta.icon} ${esc(curRole.meta.label)} ▾</button>
       <span>${isProd ? `★ ${esc(idolLabel)}` : esc(vnCurrentUserName || '유저')} · 📶 🔋</span>
@@ -28546,18 +29203,22 @@ textarea.hb-talk-input {
                         void vnSaveBondState();
                     }
                     const subText = (() => {
-                        if (roomMeta.type === 'group') return `${roomMeta.members.map(m => vnGetCharLabel(m)).join('·')}`;
+                        const dateShort = vnFormatTabletDate(cal, true);
+                        if (roomMeta.type === 'group') return `${roomMeta.members.map(m => vnGetCharLabel(m)).join('·')} · ${dateShort}`;
                         const ck = roomMeta.members[0];
                         const lv = (vnBondState.chars?.[ck]?.lv) || 1;
                         const activeK = vnIsProducerRole() ? vnGetActiveIdolKey() : '';
                         const isActive = !!(activeK && activeK !== 'default' && ck === activeK);
                         const isMet = isActive || !!(vnBondState.met?.[ck] || vnBondState.chars?.[ck] || vnBondState.imps?.[ck]);
-                        if (isActive) return `★ 담당 아이돌 · 친애도 Lv.${lv}`;
-                        if (VN_TALK_STAFF.has(ck)) return '하츠보시 교직원';
-                        if (VN_TALK_GOKUGETSU.has(ck)) return isMet ? `고쿠게츠 학원 · Lv.${lv}` : '고쿠게츠 학원 · 미만남';
-                        return isMet ? `지인 · 친애도 Lv.${lv}` : '미만남 (초면)';
+                        if (isActive) return `★ 담당 아이돌 · Lv.${lv} · ${dateShort}`;
+                        if (VN_TALK_STAFF.has(ck)) return `하츠보시 교직원 · ${dateShort}`;
+                        if (VN_TALK_GOKUGETSU.has(ck)) return isMet ? `고쿠게츠 · Lv.${lv} · ${dateShort}` : `고쿠게츠 · 미만남 · ${dateShort}`;
+                        return isMet ? `지인 · Lv.${lv} · ${dateShort}` : `미만남 (초면) · ${dateShort}`;
                     })();
                     const msgsHtml = rData.messages.length ? rData.messages.map(m => {
+                        if (m && m.isSystem) {
+                            return `<div style="text-align:center;margin:8px 0;"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(100,116,139,0.16);color:var(--tk-sub,#64748b);font-size:10.5px;font-weight:700;">${esc(m.text || '')}</span></div>`;
+                        }
                         const isMe = !!m.fromUser;
                         const spkKey = isMe ? '' : (m.sender || roomMeta.members[0]);
                         const spkName = isMe ? '' : vnGetCharLabel(spkKey);
@@ -28661,7 +29322,27 @@ textarea.hb-talk-input {
       <button type="button" class="hb-talk-btn" id="hb-talk-rpsync-cancel">취소</button>
       <button type="button" class="hb-talk-send" id="hb-talk-rpsync-send">🚀 RP로 전송</button>
     </div>
-  </div>` : ''));
+  </div>` : (vnTalkInviteOpen && roomMeta.type === 'group' ? (() => {
+      const existingSet = new Set(roomMeta.members);
+      const candidates = [
+          ...VN_TALK_CONTACTS,
+          ...vnGetCustomChars().filter(c => c && c.key && !c.isUserPersona).map(c => c.key)
+      ].filter((k, idx, arr) => !existingSet.has(k) && arr.indexOf(k) === idx);
+      const invChips = candidates.length
+          ? candidates.map(k => `<button type="button" class="hb-talk-chip ${vnTalkInviteSelected.has(k) ? 'active' : ''}" data-tk-inv-key="${esc(k)}">${esc(vnGetCharLabel(k))}</button>`).join('')
+          : `<div style="font-size:11.5px;color:var(--tk-sub,#64748b);padding:4px 0;">초대할 수 있는 인원이 모두 이 단톡방에 있어요.</div>`;
+      return `
+  <div class="hb-talk-rpsync-drawer" id="hb-talk-invite-drawer">
+    <div class="hb-talk-rpsync-head">
+      <div class="hb-talk-rpsync-title"><span>👥 멤버 초대</span></div>
+    </div>
+    <div class="hb-talk-chips" style="margin:6px 0 8px;">${invChips}</div>
+    <div class="hb-talk-rpsync-actions">
+      <button type="button" class="hb-talk-btn" id="hb-talk-inv-cancel">취소</button>
+      <button type="button" class="hb-talk-send" id="hb-talk-inv-confirm">초대하기</button>
+    </div>
+  </div>`;
+  })() : '')));
 
                     screenInner = `
 <div class="hb-talk-wrap" data-theme="${esc(theme)}">
@@ -28675,6 +29356,7 @@ textarea.hb-talk-input {
       </div>
     </div>
     <div class="hb-talk-hd-right">
+      ${roomMeta.type === 'group' ? `<button type="button" class="hb-talk-btn ${vnTalkInviteOpen ? 'is-primary' : ''}" id="hb-talk-grp-invite" title="단톡방에 멤버 초대">+ 초대</button><button type="button" class="hb-talk-btn" id="hb-talk-grp-leave" title="단톡방 나가기 및 대화 삭제">🚪 나가기</button>` : ''}
       <button type="button" class="hb-talk-btn ${vnTalkRpSyncOpen ? 'is-primary' : ''}" id="hb-talk-sync-rp" title="새 톡 내역과 함께 본편 RP 인풋 작성">📤 RP 반영</button>
       <button type="button" class="hb-talk-btn" id="hb-talk-clear-room" title="대화 비우기">🗑</button>
     </div>
@@ -28729,7 +29411,10 @@ textarea.hb-talk-input {
   <div class="hb-talk-hd">
     <div class="hb-talk-hd-left">
       <button type="button" class="hb-talk-btn" id="hb-tab-back-home">◀ 홈</button>
-      <div class="hb-talk-hd-title">💬 스텔라 톡</div>
+      <div class="hb-talk-hd-info">
+        <span class="hb-talk-hd-title">💬 스텔라 톡</span>
+        <span class="hb-talk-hd-sub">📅 ${esc(vnFormatTabletDate(cal))} · ${esc(rpClock)}</span>
+      </div>
     </div>
     <div class="hb-talk-hd-right">
       <button type="button" class="hb-talk-btn" id="hb-talk-reset-all" title="스텔라 톡 전체 대화·단톡방·알림·문맥 초기화">🗑 초기화</button>
@@ -28994,6 +29679,8 @@ textarea.hb-talk-input {
                 vnTalkStampOpen = false;
                 vnTalkMediaOpen = false;
                 vnTalkRpSyncOpen = false;
+                vnTalkInviteOpen = false;
+                vnTalkInviteSelected = new Set();
                 vnRenderSubModal();
             });
             modal.querySelectorAll('[data-tk-tab]').forEach(btn => {
@@ -29240,6 +29927,81 @@ textarea.hb-talk-input {
                     if (sid) sendTalkPayload('', sid);
                 });
             });
+            document.getElementById('hb-talk-grp-invite')?.addEventListener('click', () => {
+                vnTalkInviteOpen = !vnTalkInviteOpen;
+                if (vnTalkInviteOpen) {
+                    vnTalkStampOpen = false;
+                    vnTalkMediaOpen = false;
+                    vnTalkRpSyncOpen = false;
+                    vnTalkInviteSelected = new Set();
+                }
+                vnRenderSubModal();
+            });
+            document.getElementById('hb-talk-inv-cancel')?.addEventListener('click', () => {
+                vnTalkInviteOpen = false;
+                vnTalkInviteSelected = new Set();
+                vnRenderSubModal();
+            });
+            modal.querySelectorAll('[data-tk-inv-key]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const k = btn.getAttribute('data-tk-inv-key');
+                    if (!k) return;
+                    if (vnTalkInviteSelected.has(k)) vnTalkInviteSelected.delete(k);
+                    else vnTalkInviteSelected.add(k);
+                    btn.classList.toggle('active', vnTalkInviteSelected.has(k));
+                });
+            });
+            document.getElementById('hb-talk-inv-confirm')?.addEventListener('click', () => {
+                const picked = [...vnTalkInviteSelected];
+                if (!picked.length) { vnShowToast('초대할 멤버를 선택해 주세요.'); return; }
+                const rMeta = vnFindTalkRoomMeta(vnTalkActiveRoomId);
+                if (!rMeta || rMeta.type !== 'group') return;
+                const ts = vnGetTalkState();
+                if (rMeta.isCustom) {
+                    const cg = ts.customGroups.find(g => g && g.id === rMeta.id);
+                    if (cg) {
+                        cg.members = [...new Set([...(cg.members || []), ...picked])];
+                    }
+                } else {
+                    const curExtra = Array.isArray(ts.groupExtraMembers[rMeta.id]) ? ts.groupExtraMembers[rMeta.id] : [];
+                    ts.groupExtraMembers[rMeta.id] = [...new Set([...curExtra, ...picked])];
+                }
+                const rd = vnGetTalkRoomData(rMeta.id);
+                const joinedNames = picked.map(k => vnGetCharLabel(k)).join(', ');
+                rd.messages.push({
+                    id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    isSystem: true,
+                    text: `${joinedNames}님이 초대되었습니다.`,
+                    time: vnTalkFormatTime()
+                });
+                rd.lastAt = Date.now();
+                vnTalkInviteOpen = false;
+                vnTalkInviteSelected = new Set();
+                void vnSaveBondState();
+                vnShowToast(`👥 ${joinedNames}님을 단톡방에 초대했어요.`);
+                vnRenderSubModal();
+            });
+            document.getElementById('hb-talk-grp-leave')?.addEventListener('click', () => {
+                const rMeta = vnFindTalkRoomMeta(vnTalkActiveRoomId);
+                if (!rMeta || rMeta.type !== 'group') return;
+                if (!confirm('이 단톡방에서 나가고 대화 내역을 삭제할까요?')) return;
+                const ts = vnGetTalkState();
+                if (rMeta.isCustom) {
+                    ts.customGroups = ts.customGroups.filter(g => g && g.id !== rMeta.id);
+                } else {
+                    if (!ts.hiddenGroups.includes(rMeta.id)) ts.hiddenGroups.push(rMeta.id);
+                    delete ts.groupExtraMembers[rMeta.id];
+                }
+                delete ts.rooms[rMeta.id];
+                vnTalkClearRoomNotifs(rMeta.id);
+                vnTalkInviteOpen = false;
+                vnTalkInviteSelected = new Set();
+                vnTalkActiveRoomId = null;
+                vnTalkView = 'list';
+                void vnSaveBondState();
+                vnShowToast(`🚪 '${rMeta.name}' 단톡방에서 나갔어요.`);
+                vnRenderSubModal();
+            });
             document.getElementById('hb-talk-clear-room')?.addEventListener('click', () => {
                 const rMeta = vnFindTalkRoomMeta(vnTalkActiveRoomId);
                 if (!rMeta) return;
@@ -29318,6 +30080,8 @@ textarea.hb-talk-input {
             });
             document.getElementById('hb-talk-rpsync-cancel')?.addEventListener('click', () => {
                 vnTalkRpSyncOpen = false;
+                vnTalkInviteOpen = false;
+                vnTalkInviteSelected = new Set();
                 vnRenderSubModal();
             });
             document.getElementById('hb-talk-rpsync-send')?.addEventListener('click', submitTalkRpSync);
@@ -29512,6 +30276,51 @@ textarea.hb-talk-input {
         });
     }
 
+    async function vnReparseCurrentScenePreservePos() {
+        clearTimeout(vnAutoTimer);
+        clearInterval(vnTypingTimer);
+        vnTypingTimer = null;
+        vnTypingDone = true;
+        if (vnCurrentRawMsg && vnSteps.length && !vnSteps[0]?.isFmsPrompt) {
+            const prevStep = vnSteps[Math.min(vnStepIdx, vnSteps.length - 1)];
+            const prevWasEnd = vnStepIdx >= vnSteps.length;
+            const prevRatio = vnSteps.length > 1 ? (vnStepIdx / (vnSteps.length - 1)) : 0;
+            const parsed = vnParseMessageToScene(vnCurrentRawMsg, []);
+            await vnResolveAllSceneMedia(parsed);
+            vnSteps = parsed.steps;
+            if (prevWasEnd) {
+                vnStepIdx = vnSteps.length;
+            } else if (prevStep) {
+                let mapped = -1;
+                if (prevStep.kind === 'narration' && prevStep.nvlParaId != null) {
+                    mapped = vnSteps.findIndex(st => st.kind === 'narration' && st.nvlParaId === prevStep.nvlParaId);
+                } else if (prevStep.kind === 'dialogue') {
+                    mapped = vnSteps.findIndex(st => st.kind === 'dialogue' && st.speaker === prevStep.speaker && st.plain === prevStep.plain);
+                    if (mapped < 0) {
+                        const prevPlain = String(prevStep.plain || '');
+                        const prevFull = String(prevStep.fullPlain || '');
+                        mapped = vnSteps.findIndex(st => {
+                            if (st.kind !== 'dialogue' || st.speaker !== prevStep.speaker) return false;
+                            const curPlain = String(st.plain || '');
+                            const curFull = String(st.fullPlain || '');
+                            if (prevFull && curFull && prevFull === curFull) {
+                                if (!prevPlain || !curPlain) return true;
+                                return curPlain.includes(prevPlain) || prevPlain.includes(curPlain);
+                            }
+                            return !!(prevPlain && curPlain && (curPlain.includes(prevPlain) || prevPlain.includes(curPlain)));
+                        });
+                    }
+                    if (mapped < 0 && prevStep.fullPlain) {
+                        mapped = vnSteps.findIndex(st => st.kind === 'dialogue' && st.speaker === prevStep.speaker && st.fullPlain === prevStep.fullPlain);
+                    }
+                }
+                vnStepIdx = mapped >= 0 ? mapped : Math.max(0, Math.min(vnSteps.length - 1, Math.round(prevRatio * (vnSteps.length - 1))));
+            }
+        }
+        vnLastPlayedStepKey = '';
+        vnRenderStage();
+    }
+
     function vnBindShellEvents() {
         const root = document.getElementById('hb-vn-root');
         if (!root) return;
@@ -29520,8 +30329,9 @@ textarea.hb-talk-input {
         root.addEventListener('click', (e) => {
             if (vnTrainMode || vnIsTtsGateOpen()) return;
             if (e.target.closest('button, #hb-vn-hud, #hb-vn-voice-dock, #hb-vn-left-dock, #hb-vn-menu-pop, #hb-vn-tts-ovl, #hb-vn-tts-gate, #hb-vn-end, #hb-vn-train-screen, #hb-vn-modal')) return;
-            if (vnMenuOpen) {
+            if (vnMenuOpen || vnLeftMenuOpen) {
                 vnMenuOpen = false;
+                vnLeftMenuOpen = false;
                 vnRenderStage();
                 return;
             }
@@ -29547,9 +30357,16 @@ textarea.hb-talk-input {
             }
         }, { passive: true });
 
+        document.getElementById('hb-vn-btn-left-menu')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            vnLeftMenuOpen = !vnLeftMenuOpen;
+            if (vnLeftMenuOpen) vnMenuOpen = false;
+            vnRenderStage();
+        });
         document.getElementById('hb-vn-btn-menu')?.addEventListener('click', (e) => {
             e.stopPropagation();
             vnMenuOpen = !vnMenuOpen;
+            if (vnMenuOpen) vnLeftMenuOpen = false;
             vnRenderStage();
         });
         document.getElementById('hb-vn-wait-peek')?.addEventListener('click', (e) => {
@@ -29591,6 +30408,7 @@ textarea.hb-talk-input {
         document.getElementById('hb-vn-btn-log')?.addEventListener('click', (e) => {
             e.stopPropagation();
             vnMenuOpen = false;
+            vnLeftMenuOpen = false;
             vnSubModal = (vnSubModal === 'log') ? null : 'log';
             vnLogViewMsgIdx = null;
             vnRenderStage();
@@ -29720,6 +30538,7 @@ textarea.hb-talk-input {
         document.getElementById('hb-vn-btn-hide')?.addEventListener('click', (e) => {
             e.stopPropagation();
             vnMenuOpen = false;
+            vnLeftMenuOpen = false;
             vnHiddenUi = !vnHiddenUi;
             vnRenderStage();
         });
@@ -29727,6 +30546,13 @@ textarea.hb-talk-input {
             e.stopPropagation();
             vnManualHideCg = !vnManualHideCg;
             vnRenderStage();
+        });
+        document.getElementById('hb-vn-btn-commu-style')?.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            vnCfg.dialogStyle = vnCfg.dialogStyle === 'hatsuboshi' ? 'idol' : 'hatsuboshi';
+            void vnSaveCfg();
+            vnShowToast(vnCfg.dialogStyle === 'hatsuboshi' ? '🎬 하츠보시 커뮤 Ver. (자막 스타일)' : '💬 아이돌 커뮤 Ver. (대사창 스타일)');
+            await vnReparseCurrentScenePreservePos();
         });
         document.getElementById('hb-vn-btn-nvl')?.addEventListener('click', async (e) => {
             e.stopPropagation();
@@ -29834,7 +30660,7 @@ textarea.hb-talk-input {
             stageRoot.addEventListener('touchstart', (e) => {
                 if (!vnActive || vnSubModal || vnTrainMode || vnTtsOvlOpen || vnMenuOpen || vnIsTtsGateOpen()) { activeTouch = false; return; }
                 const tg = e.target;
-                if (tg && tg.closest && tg.closest('input,textarea,select,button,a,.hb-vn-modal-bd,#hb-vn-menu-pop,#hb-vn-tts-ovl')) { activeTouch = false; return; }
+                if (tg && tg.closest && tg.closest('input,textarea,select,button,a,.hb-vn-modal-bd,#hb-vn-menu-pop,.hb-vn-left-items,#hb-vn-tts-ovl')) { activeTouch = false; return; }
                 const t = e.touches && e.touches[0];
                 if (!t) { activeTouch = false; return; }
                 sx = t.clientX; sy = t.clientY; activeTouch = true;
@@ -30151,6 +30977,7 @@ textarea.hb-talk-input {
         vnActive = true;
         vnHiddenUi = false;
         vnMenuOpen = false;
+        vnLeftMenuOpen = false;
         vnTrainMode = false;
         vnSubModal = initialModal || null;
         if (initialModal === 'fms') {
@@ -30185,6 +31012,7 @@ textarea.hb-talk-input {
         vnAutoPlay = false;
         vnHiddenUi = false;
         vnMenuOpen = false;
+        vnLeftMenuOpen = false;
         vnTrainMode = false;
         vnTtsOvlOpen = false;
         vnSubModal = null;
