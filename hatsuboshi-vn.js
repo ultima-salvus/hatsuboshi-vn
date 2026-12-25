@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.2.0
+//@version 1.7.2.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.2.0). 하츠보시 커뮤 자막·자동 분할, 모바일 좌하단 메뉴, 다크모드 보강, 일반 채팅 커스텀 스탠딩 결합, 방울음 토글, 스텔라 톡 단톡방 초대·나가기·날짜 표시, 번역 파서 보강.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.2.1). 커스텀 캐릭터 JSON 내보내기/불러오기·Risu 동기화, CoT 대화창 누출 차단, 유저 전용 타이핑 블립, 번역 파서 진단 보강, 하츠보시 커뮤 자막·자동 분할.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.2.0";
+    const VERSION = "1.7.2.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.2.0";
+    const APP_LABEL = "하츠보시 VN 1.7.2.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -1100,7 +1100,7 @@
      * ══════════════════════════════════════════════════ */
     const RX = {
         code: /```[\s\S]*?```/g, icode: /`([^`\n]+)`/g,
-        think: /<(thinking|thought)[\s\S]*?<\/\1>/gi,
+        think: /<(thoughts?|thinking|think|cot|reasoning|analysis|scratchpad)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
         comment: /<!--[\s\S]*?-->/g,
         commentOpen: /<!--[\s\S]*$/,
         html: /<\/?[a-zA-Z][^>]*>/g,
@@ -3208,8 +3208,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     }
     function parseTranslationResponse(raw, items, options) {
         const stripReasoning = (src) => String(src || '')
-            .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
-            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/<(thought|thinking|think|analysis)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+            .replace(/<(?:thought|thinking|think|analysis)\b[^>]*>[\s\S]*$/gi, '')
             .trim();
         const stripTrailingCommas = (src) => String(src || '').replace(/,\s*([}\]])/g, '$1');
         const unwrapArray = (val) => {
@@ -3292,7 +3292,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             const out = [];
             const lines = String(src || '').split(/\r?\n/);
             for (const ln of lines) {
-                const lm = ln.trim().match(/^(?:[-*•]\s*)?\[?(u\d+|\d+)\]?\s*[:：\-]\s*(.+)$/i);
+                const lm = ln.trim().match(/^(?:[-*•]\s*)?\[?(u\d+|\d+)\]?\s*[:：\-.)]\s*(.+)$/i);
                 if (!lm) continue;
                 const nid = normalizeId(lm[1], wantedSet);
                 const txt = lm[2].trim().replace(/^["“]|["”]$/g, '');
@@ -3334,7 +3334,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             parsed = [{ id: items[0].id, text: cleaned.replace(/^["“]|["”]$/g, '').trim() }];
         }
         if (!Array.isArray(parsed)) {
-            console.warn('[HB-VN TTS] 번역 응답 JSON 파싱 실패 미리보기:', String(cleaned || '').slice(0, 120));
+            const rawStr = String(raw || '').trim();
+            if (!rawStr) {
+                logError('[번역 원문 비어있음]', 'LLM이 빈 응답을 반환했습니다 (토큰 한도·추론 소진·API 응답 없음).');
+                throw new Error('번역 응답이 비어 있습니다 (토큰 부족 또는 모델 응답 없음).');
+            }
+            if (!cleaned) {
+                logError('[번역 추론만 반환됨]', `원문 ${rawStr.length}자 중 추론 태그 외 본문 없음 | ${rawStr.slice(0, 160)}`);
+                throw new Error('번역 응답에 추론 내용만 있고 본문이 없습니다 (max_tokens 부족 가능성).');
+            }
+            const preview = cleaned.replace(/\s+/g, ' ').slice(0, 160);
+            console.warn('[HB-VN TTS] 번역 응답 JSON 파싱 실패 미리보기:', preview);
+            logError('[번역 응답 미리보기]', `len=${cleaned.length} | ${preview}`);
             throw new Error('번역 응답이 JSON 배열이 아닙니다.');
         }
         const cleanText = value => {
@@ -3403,7 +3414,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 return parseTranslationResponse(raw, expected, options);
             } catch (parseErr) {
                 const msg = String(parseErr?.message || parseErr);
-                if (!/번역 응답이 JSON|JSON|Unexpected/i.test(msg)) throw parseErr;
+                if (!/번역 응답이 JSON|비어 있습니다|추론 내용만|JSON|Unexpected/i.test(msg)) throw parseErr;
                 const retryMessages = [
                     ...messages,
                     { role: 'user', content: 'Return ONLY a valid raw JSON array [{"id":"...","text":"..."}] with no prose or markdown.' }
@@ -8181,7 +8192,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     </div>
   </div>
   <div class="hb-vnset-row">
-    <div class="hb-vnset-label">대화 타이핑 효과음 (방울음)<span class="hb-vnset-sub">ON 시 TTS가 꺼져 있거나 보이스가 없는 대사 출력 시 방울 효과음이 재생됩니다.</span></div>
+    <div class="hb-vnset-label">대화 타이핑 효과음 (방울음)<span class="hb-vnset-sub">ON 시 TTS가 꺼져 있어도 유저(프로듀서) 대사 출력 시 방울 효과음이 재생됩니다. (NPC·지문 미적용)</span></div>
     <div class="hb-vnset-presets">
       <button type="button" class="hb-vnset-pill ${vnCfg.typingBlipSfx !== false ? 'is-active' : ''}" id="hb-vnset-typingBlip">${vnCfg.typingBlipSfx !== false ? 'ON' : 'OFF'}</button>
     </div>
@@ -8551,7 +8562,10 @@ ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시�
       <span>${esc(c.label || c.key)} (${esc(c.key)})</span>
       ${c.isUserPersona ? '<span class="hb-vnset-badge">페르소나</span>' : '<span class="hb-vnset-badge">NPC</span>'}
     </div>
-    <button type="button" class="hb-vnset-pill" data-cc-del="${idx}" style="color:#b91c1c;">삭제</button>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" class="hb-vnset-pill" data-cc-export="${idx}" title="이 캐릭터를 JSON 파일로 저장">📤 JSON</button>
+      <button type="button" class="hb-vnset-pill" data-cc-del="${idx}" style="color:#b91c1c;">삭제</button>
+    </div>
   </div>
   <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
     ${avPreview}
@@ -8613,8 +8627,11 @@ ${sectionsHtml || '<div class="hb-vnset-card"><div class="hb-vnset-note">표시�
 <div class="hb-vnset-card">
   <div class="hb-vnset-head">
     <div class="hb-vnset-title">✨ 커스텀 캐릭터 풀 통합 <span class="hb-vnset-badge">VN · SNS · 톡 · 도감</span></div>
-    <div style="display:flex;gap:6px;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
       <button type="button" class="hb-vnset-pill is-active" id="hb-cc-add">+ 캐릭터 추가</button>
+      <button type="button" class="hb-vnset-pill" id="hb-cc-export">📤 JSON 내보내기</button>
+      <button type="button" class="hb-vnset-pill" id="hb-cc-import">📥 JSON 불러오기</button>
+      <input type="file" id="hb-cc-import-file" accept=".json,application/json" style="display:none;">
       <button type="button" class="hb-vnset-pill" id="hb-cc-save">💾 저장</button>
     </div>
   </div>
@@ -9034,14 +9051,16 @@ ${dbgOn ? `
                         showInMap: true,
                         mapZone: 'all'
                     });
-                    void vnSaveCfg();
+                    vnCfg.customCharsUpdatedAt = Date.now();
+                    void vnSaveCfg({ syncCustomChars: true });
                     renderVnSettingsTab(tabKey, container);
                 });
                 container.querySelectorAll('[data-cc-del]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const i = Number(btn.getAttribute('data-cc-del'));
                         if (Array.isArray(vnCfg.customChars)) vnCfg.customChars.splice(i, 1);
-                        void vnSaveCfg();
+                        vnCfg.customCharsUpdatedAt = Date.now();
+                        void vnSaveCfg({ syncCustomChars: true });
                         renderVnSettingsTab(tabKey, container);
                         if (vnActive) vnRenderStage();
                     });
@@ -9083,7 +9102,8 @@ ${dbgOn ? `
                             if (!vnCfg.customChars[i]) return;
                             const dataUrl = await vnFileToAvatarDataUrl(file, 256);
                             vnCfg.customChars[i].avatar = dataUrl;
-                            await vnSaveCfg();
+                            vnCfg.customCharsUpdatedAt = Date.now();
+                            await vnSaveCfg({ syncCustomChars: true });
                             vnShowToast('📷 프로필 이미지를 등록했어요.');
                             if (vnActive && vnSubModal === 'notebook') vnRenderSubModal();
                             renderVnSettingsTab(tabKey, container);
@@ -9099,7 +9119,8 @@ ${dbgOn ? `
                         const i = Number(btn.getAttribute('data-cc-av-clear'));
                         readCustomForm();
                         if (vnCfg.customChars[i]) vnCfg.customChars[i].avatar = '';
-                        await vnSaveCfg();
+                        vnCfg.customCharsUpdatedAt = Date.now();
+                        await vnSaveCfg({ syncCustomChars: true });
                         vnShowToast('프로필 이미지를 제거했어요.');
                         if (vnActive && vnSubModal === 'notebook') vnRenderSubModal();
                         renderVnSettingsTab(tabKey, container);
@@ -9108,15 +9129,137 @@ ${dbgOn ? `
                 container.querySelectorAll('[data-cc-chk="isUserPersona"]').forEach(el => {
                     el.addEventListener('change', async () => {
                         readCustomForm();
-                        await vnSaveCfg();
+                        vnCfg.customCharsUpdatedAt = Date.now();
+                        await vnSaveCfg({ syncCustomChars: true });
                         renderVnSettingsTab(tabKey, container);
                         if (vnActive && (vnSubModal === 'map' || vnSubModal === 'notebook')) vnRenderSubModal();
                     });
                 });
+                const normalizeCustomChar = (raw) => {
+                    if (!raw || typeof raw !== 'object') return null;
+                    const key = String(raw.key || '').trim();
+                    if (!key) return null;
+                    const allowedZones = new Set(['all', 'campus', 'lesson', 'city', 'gokugetsu']);
+                    const rawZone = String(raw.mapZone || 'all').trim();
+                    const rawColor = String(raw.color || '').trim();
+                    const isUserPersona = !!raw.isUserPersona;
+                    return {
+                        key,
+                        label: String(raw.label || key).trim(),
+                        aliases: String(raw.aliases || '').trim(),
+                        color: /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#ec4899',
+                        tone: String(raw.tone || '').trim(),
+                        naiTags: String(raw.naiTags || '').trim(),
+                        avatar: String(raw.avatar || '').trim(),
+                        isUserPersona,
+                        showInDex: raw.showInDex !== false,
+                        showInMap: isUserPersona ? false : raw.showInMap !== false,
+                        mapZone: allowedZones.has(rawZone) ? rawZone : 'all'
+                    };
+                };
+                const downloadCustomJson = (payload, filename) => {
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                };
+                container.querySelector('#hb-cc-export')?.addEventListener('click', () => {
+                    readCustomForm();
+                    const list = (Array.isArray(vnCfg.customChars) ? vnCfg.customChars : [])
+                        .map(normalizeCustomChar)
+                        .filter(Boolean);
+                    if (!list.length) {
+                        vnShowToast('내보낼 커스텀 캐릭터가 없어요.');
+                        return;
+                    }
+                    const d = new Date();
+                    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+                    downloadCustomJson({
+                        type: 'hatsuboshi-vn-custom-chars',
+                        version: 1,
+                        exportedAt: d.toISOString(),
+                        customChars: list
+                    }, `hatsuboshi_custom_chars_${ymd}.json`);
+                    vnShowToast(`📤 커스텀 캐릭터 ${list.length}명을 JSON으로 저장했어요.`);
+                });
+                container.querySelectorAll('[data-cc-export]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        readCustomForm();
+                        const i = Number(btn.getAttribute('data-cc-export'));
+                        const c = normalizeCustomChar(Array.isArray(vnCfg.customChars) ? vnCfg.customChars[i] : null);
+                        if (!c) {
+                            vnShowToast('내보낼 캐릭터의 영문 ID가 비어 있어요.');
+                            return;
+                        }
+                        const safeKey = c.key.replace(/[^a-zA-Z0-9가-힣_-]+/g, '_') || 'char';
+                        downloadCustomJson({
+                            type: 'hatsuboshi-vn-custom-chars',
+                            version: 1,
+                            exportedAt: new Date().toISOString(),
+                            customChars: [c]
+                        }, `hatsuboshi_custom_${safeKey}.json`);
+                        vnShowToast(`📤 '${c.label || c.key}' JSON을 저장했어요.`);
+                    });
+                });
+                container.querySelector('#hb-cc-import')?.addEventListener('click', () => {
+                    container.querySelector('#hb-cc-import-file')?.click();
+                });
+                container.querySelector('#hb-cc-import-file')?.addEventListener('change', async (e) => {
+                    const inp = e.currentTarget;
+                    const file = inp?.files?.[0];
+                    if (!file) return;
+                    try {
+                        const text = await file.text();
+                        const parsed = JSON.parse(text);
+                        const rawList = Array.isArray(parsed)
+                            ? parsed
+                            : (Array.isArray(parsed?.customChars)
+                                ? parsed.customChars
+                                : (parsed && typeof parsed === 'object' && parsed.key ? [parsed] : []));
+                        const incoming = rawList.map(normalizeCustomChar).filter(Boolean);
+                        if (!incoming.length) {
+                            vnShowToast('유효한 커스텀 캐릭터 JSON 형식이 아니에요.');
+                            return;
+                        }
+                        readCustomForm();
+                        if (!Array.isArray(vnCfg.customChars)) vnCfg.customChars = [];
+                        let added = 0;
+                        let updated = 0;
+                        for (const item of incoming) {
+                            const lowerKey = item.key.toLowerCase();
+                            const idx = vnCfg.customChars.findIndex(c => c && String(c.key || '').trim().toLowerCase() === lowerKey);
+                            if (idx >= 0) {
+                                vnCfg.customChars[idx] = { ...vnCfg.customChars[idx], ...item };
+                                updated++;
+                            } else {
+                                vnCfg.customChars.push(item);
+                                added++;
+                            }
+                        }
+                        vnCfg.customCharsUpdatedAt = Date.now();
+                        await vnSaveCfg({ syncCustomChars: true });
+                        vnShowToast(`📥 커스텀 캐릭터 불러오기 완료 (추가 ${added} · 갱신 ${updated})`);
+                        if (vnActive) {
+                            vnRenderStage();
+                            if (vnSubModal === 'map' || vnSubModal === 'notebook') vnRenderSubModal();
+                        }
+                        renderVnSettingsTab(tabKey, container);
+                    } catch (err) {
+                        vnShowToast(`JSON 불러오기 실패: ${String(err?.message || err).slice(0, 60)}`);
+                    } finally {
+                        if (inp) inp.value = '';
+                    }
+                });
                 container.querySelector('#hb-cc-save')?.addEventListener('click', () => {
                     readCustomForm();
                     vnCfg.customChars = vnCfg.customChars.filter(c => c && c.key);
-                    void vnSaveCfg();
+                    vnCfg.customCharsUpdatedAt = Date.now();
+                    void vnSaveCfg({ syncCustomChars: true });
                     vnShowToast('✨ 커스텀 캐릭터 설정을 저장했어요.');
                     if (vnActive) {
                         vnRenderStage();
@@ -14081,6 +14224,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     let vnAssetBlobPromises = new Map(); // risuAssetPath -> Promise<blobUrl>
     let vnBondState = { chars: {}, clearedCommus: {}, autoVoices: {}, playerRole: { role: 'producer', customNote: '' }, _auxSynced: {}, _auxStanding: {} }; // 채팅방별 친애도/커뮤/자동보이스/역할 상태
 
+    const VN_CUSTOM_CHARS_SYNC_KEY = 'hbvn_custom_chars_v1';
+    let _vnLastSyncedCustomAt = 0;
+
     async function vnGetStorageItem(key) {
         try {
             if (typeof api.getLocalPluginStorage === 'function') {
@@ -14097,6 +14243,32 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (st && typeof st.setItem === 'function') { await st.setItem(key, val); return; }
             }
             await api._setPluginStorage?.(key, typeof val === 'string' ? val : JSON.stringify(val));
+        } catch (_) { }
+    }
+    async function vnGetSyncedCustomChars() {
+        try {
+            if (typeof api.pluginStorage?.getItem !== 'function') return null;
+            const raw = await api.pluginStorage.getItem(VN_CUSTOM_CHARS_SYNC_KEY);
+            if (!raw) return null;
+            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            const arr = Array.isArray(parsed)
+                ? parsed
+                : (parsed && typeof parsed === 'object' && Array.isArray(parsed.customChars) ? parsed.customChars : null);
+            if (!arr) return null;
+            return {
+                customChars: arr.filter(x => x && typeof x === 'object' && x.key),
+                updatedAt: Number(parsed?.updatedAt || 0)
+            };
+        } catch (_) { return null; }
+    }
+    async function vnSaveSyncedCustomChars(list, updatedAt) {
+        try {
+            if (typeof api.pluginStorage?.setItem !== 'function') return;
+            const clean = (Array.isArray(list) ? list : []).filter(x => x && typeof x === 'object' && x.key);
+            const ts = Number(updatedAt || Date.now());
+            const payload = { version: 1, updatedAt: ts, customChars: clean };
+            await api.pluginStorage.setItem(VN_CUSTOM_CHARS_SYNC_KEY, payload);
+            _vnLastSyncedCustomAt = ts;
         } catch (_) { }
     }
 
@@ -14127,10 +14299,62 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         } catch (_) { }
         if (!vnCfg.nai || typeof vnCfg.nai !== 'object') vnCfg.nai = { ...VN_CFG_DEFAULTS.nai };
         if (!Array.isArray(vnCfg.customChars)) vnCfg.customChars = [];
+        try {
+            const localChars = vnCfg.customChars;
+            const localAt = Number(vnCfg.customCharsUpdatedAt || 0);
+            const synced = await vnGetSyncedCustomChars();
+            if (synced) {
+                if (localChars.length === 0 && synced.customChars.length > 0) {
+                    vnCfg.customChars = synced.customChars;
+                    vnCfg.customCharsUpdatedAt = synced.updatedAt || Date.now();
+                    _vnLastSyncedCustomAt = vnCfg.customCharsUpdatedAt;
+                    await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+                } else if (synced.customChars.length === 0 && localChars.length > 0 && synced.updatedAt <= localAt) {
+                    vnCfg.customCharsUpdatedAt = localAt || Date.now();
+                    await vnSaveSyncedCustomChars(localChars, vnCfg.customCharsUpdatedAt);
+                    await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+                } else if (synced.updatedAt > localAt) {
+                    vnCfg.customChars = synced.customChars;
+                    vnCfg.customCharsUpdatedAt = synced.updatedAt;
+                    _vnLastSyncedCustomAt = synced.updatedAt;
+                    await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+                } else if (localAt > synced.updatedAt) {
+                    await vnSaveSyncedCustomChars(localChars, localAt);
+                } else {
+                    const seen = new Set(localChars.map(c => String(c.key).trim().toLowerCase()));
+                    let merged = false;
+                    for (const sc of synced.customChars) {
+                        const lk = String(sc.key).trim().toLowerCase();
+                        if (lk && !seen.has(lk)) {
+                            localChars.push(sc);
+                            seen.add(lk);
+                            merged = true;
+                        }
+                    }
+                    _vnLastSyncedCustomAt = Math.max(localAt, synced.updatedAt);
+                    if (merged) {
+                        vnCfg.customCharsUpdatedAt = _vnLastSyncedCustomAt || Date.now();
+                        await vnSaveSyncedCustomChars(localChars, vnCfg.customCharsUpdatedAt);
+                        await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+                    }
+                }
+            } else if (localChars.length > 0) {
+                vnCfg.customCharsUpdatedAt = localAt || Date.now();
+                await vnSaveSyncedCustomChars(localChars, vnCfg.customCharsUpdatedAt);
+                await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+            }
+        } catch (_) { }
         vnApplyDarkMode(!!vnCfg.darkMode);
     }
-    async function vnSaveCfg() {
+    async function vnSaveCfg(opts) {
+        if (opts && opts.syncCustomChars) {
+            vnCfg.customCharsUpdatedAt = Number(vnCfg.customCharsUpdatedAt || Date.now());
+        }
         await vnSetStorageItem(VN_CFG_KEY, vnCfg);
+        if ((opts && opts.syncCustomChars) || Number(vnCfg.customCharsUpdatedAt || 0) > _vnLastSyncedCustomAt) {
+            vnCfg.customCharsUpdatedAt = Number(vnCfg.customCharsUpdatedAt || Date.now());
+            await vnSaveSyncedCustomChars(Array.isArray(vnCfg.customChars) ? vnCfg.customChars : [], vnCfg.customCharsUpdatedAt);
+        }
     }
 
     let vnCurrentChatId = '';
@@ -19294,7 +19518,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 const ex = vnCfg.customChars.find(c => String(c.key).toLowerCase() === p.charId.toLowerCase());
                 if (ex) { ex.label = p.displayName; ex.naiTags = p.charPrompt; }
                 else vnCfg.customChars.push({ key: p.charId, label: p.displayName, aliases: '', color: '#ec4899', tone: '', naiTags: p.charPrompt, avatar: '', isUserPersona: false, showInDex: true, showInMap: true, mapZone: 'all' });
-                await vnSaveCfg();
+                vnCfg.customCharsUpdatedAt = Date.now();
+                await vnSaveCfg({ syncCustomChars: true });
                 vnShowToast(`✨ '${p.displayName}'을(를) 커스텀 캐릭터 탭에 등록했어요!`);
             } catch (e) { vnShowToast(e.message); }
         });
@@ -20763,6 +20988,18 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         ],
         plugin: [
             {
+                version: 'V1.7.2.1',
+                date: '2026-12-25',
+                title: '커스텀 캐릭터 JSON 입출력·기기 동기화 · CoT 누출 차단 · 번역 진단 보강',
+                items: [
+                    '커스텀 캐릭터 JSON 내보내기/불러오기(전체 일괄 및 개별 카드) 추가 — 대소문자 무시 키 병합 지원',
+                    '커스텀 캐릭터 목록 Risu pluginStorage 기기 간 동기화 추가 (PC ↔ 모바일 RisuBard 연동, NAI API 토큰은 로컬 전용 유지)',
+                    '생각의 사슬(CoT) 태그(<thought>/<thinking>/<think>/<cot>/<reasoning> 등) 및 CoT 접기(<details>) 블록이 VN 대화창에 누출되지 않도록 차단 (일러스트 접기는 보존)',
+                    'TTS 번역 응답 파서 보강(미종결 reasoning 태그 제거, 번호 목록 복구, 빈/reasoning-only 응답 1회 자동 재시도) 및 실패 상세 진단 로그 추가',
+                    '대화 타이핑 효과음(방울음)이 유저 대사 출력 시에만 재생되도록 수정'
+                ]
+            },
+            {
                 version: 'V1.7.2.0',
                 date: '2026-12-24',
                 title: '하츠보시 커뮤 자막 · 단톡방 초대/나가기 · 방울음 토글 · 스탠딩 결합 · 파서 보강',
@@ -21481,8 +21718,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return 'short';
     }
 
+    function vnStripCotBlocks(src) {
+        return String(src || '')
+            .replace(/<(thoughts?|thinking|think|cot|reasoning|analysis|scratchpad)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+            .replace(/<(?:thoughts?|thinking|think|cot|reasoning|analysis|scratchpad)\b[^>]*>[\s\S]*$/gi, '')
+            .replace(/<details\b(?![^>]*gaku-illust-fold)[^>]*>\s*<summary\b[^>]*>[^<]*(?:thoughts?|thinking|cot|reason(?:ing)?|생각|추론|사고)[^<]*<\/summary>[\s\S]*?<\/details>/gi, '');
+    }
+
     function vnParseMessageToScene(rawText, harvestedImgUrls, initialCg = null, initialBgm = '') {
-        const text = vnReplaceUserMacro(String(rawText || '')).replace(/\r\n/g, '\n');
+        const text = vnStripCotBlocks(vnReplaceUserMacro(String(rawText || ''))).replace(/\r\n/g, '\n');
         let nvlParaSeq = 0;
         const lines = text.split('\n');
         const turnHasNsfw = vnHasNsfwInRange(lines, 0, lines.length);
@@ -27300,11 +27544,7 @@ textarea.hb-talk-input {
                         if (!voiceStarted) vnLastVoiceRangeKey = '';
                         const isUserOnlySpk = !!(rawSpkStr && (isUserSpk || /^(?:프로듀서|producer|プロデューサー|p)$/i.test(rawSpkStr.trim())));
                         const blipEnabled = vnCfg.typingBlipSfx !== false;
-                        const playUserBlip = blipEnabled && !voiceStarted && (
-                            !ttsOn
-                                ? (step.kind === 'dialogue' || (step.kind === 'narration' && !step.isFmsPrompt))
-                                : (isUserOnlySpk && !vnHasCustomUserVoice(rawSpkStr))
-                        );
+                        const playUserBlip = blipEnabled && isUserOnlySpk && !vnHasCustomUserVoice(rawSpkStr) && !voiceStarted;
                         if (playUserBlip) {
                             try { halt?.(); } catch (_) { }
                         }
@@ -28797,7 +29037,8 @@ textarea.hb-talk-input {
                     if (!entry) return;
                     const dataUrl = await vnFileToAvatarDataUrl(file, 256);
                     entry.avatar = dataUrl;
-                    await vnSaveCfg();
+                    vnCfg.customCharsUpdatedAt = Date.now();
+                    await vnSaveCfg({ syncCustomChars: true });
                     vnShowToast(`📷 '${selChar.name}' 프로필 이미지를 등록했어요.`);
                     vnRenderSubModal();
                 } catch (err) {
@@ -28814,7 +29055,8 @@ textarea.hb-talk-input {
                     : null;
                 if (!entry) return;
                 entry.avatar = '';
-                await vnSaveCfg();
+                vnCfg.customCharsUpdatedAt = Date.now();
+                await vnSaveCfg({ syncCustomChars: true });
                 vnShowToast(`'${selChar.name}' 프로필 이미지를 제거했어요.`);
                 vnRenderSubModal();
             });

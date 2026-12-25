@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-24.3",
-  "updatedAt": "2026-12-24",
+  "version": "2026-12-25.1",
+  "updatedAt": "2026-12-25",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2109,6 +2109,18 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.2.1",
+        "date": "2026-12-25",
+        "title": "커스텀 캐릭터 JSON 입출력·기기 동기화 · CoT 누출 차단 · 번역 진단 보강",
+        "items": [
+          "커스텀 캐릭터 JSON 내보내기/불러오기(전체 일괄 및 개별 카드) 추가 — 대소문자 무시 키 병합 지원",
+          "커스텀 캐릭터 목록 Risu pluginStorage 기기 간 동기화 추가 (PC ↔ 모바일 RisuBard 연동, NAI API 토큰은 로컬 전용 유지)",
+          "생각의 사슬(CoT) 태그(<thought>/<thinking>/<think>/<cot>/<reasoning> 등) 및 CoT 접기(<details>) 블록이 VN 대화창에 누출되지 않도록 차단 (일러스트 접기는 보존)",
+          "TTS 번역 응답 파서 보강(미종결 reasoning 태그 제거, 번호 목록 복구, 빈/reasoning-only 응답 1회 자동 재시도) 및 실패 상세 진단 로그 추가",
+          "대화 타이핑 효과음(방울음)이 유저 대사 출력 시에만 재생되도록 수정"
+        ]
+      },
       {
         "version": "V1.7.2.0",
         "date": "2026-12-24",

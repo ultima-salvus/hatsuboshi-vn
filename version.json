@@ -1,14 +1,13 @@
 {
-  "plugin": "1.7.2.0",
+  "plugin": "1.7.2.1",
   "card": "1.0.3",
-  "note": "하츠보시 커뮤 자막·자동 분할, 단톡방 초대/나가기·날짜 표시, 방울음 단독 토글, 일반 채팅 커스텀 스탠딩 결합, 다크모드 및 번역 파서 보강",
+  "note": "커스텀 캐릭터 JSON 내보내기/불러오기·Risu 기기 동기화, 생각의 사슬(CoT) 대화창 누출 차단, 유저 전용 타이핑 블립, 번역 파서 진단 보강",
   "changes": [
-    "하츠보시 커뮤 Ver. 시네마틱 자막 모드(dialogStyle) 및 38자 초과 문장 단위 자동 분할(대사·ADV 지문)·오토 동기화·실시간 재파싱 지원",
-    "모바일(≤720px) 좌하단 ☰ 보기 햄버거 메뉴 및 다크모드 미반영 영역(목소리·TTS 오버레이·업데이트 로그 뱃지·프롬프트/사운드 설정) 전면 보강",
-    "일반 채팅 페르소나/커스텀 모듈 스탠딩 자동 접기·대사창 결합(.gaku-scene-pair 라이브 DOM 하모나이저 + display 핸들러 + 스탠딩 스튜디오 gi<order 10>)",
-    "VN 설정 > 사운드 설정에 대화 타이핑 효과음(방울음) 단독 ON/OFF 토글 추가 및 설정 저장 글로벌 토스트(#hb-global-toast) 폴백 추가",
-    "스텔라 톡 단톡방 + 초대 / 🚪 나가기(삭제) 및 태블릿 잠금화면·상태바·스텔라 톡 현재 날짜(cal.rpDate / DAY) 표시 추가",
-    "TTS 번역 JSON 파서(parseTranslationResponse) 맵 객체·숫자 ID·줄 단위·단일 평문 복구 보강 및 원격 업데이트 로그 병합 보존"
+    "커스텀 캐릭터 JSON 내보내기/불러오기(전체 일괄 및 개별 카드) 추가 — 대소문자 무시 키 병합 지원",
+    "커스텀 캐릭터 목록 Risu pluginStorage 기기 간 동기화 추가 (PC ↔ 모바일 RisuBard 연동, NAI API 토큰은 로컬 전용 유지)",
+    "생각의 사슬(CoT) 태그(<thought>/<thinking>/<think>/<cot>/<reasoning> 등) 및 CoT 접기(<details>) 블록이 VN 대화창에 누출되지 않도록 차단 (일러스트 접기는 보존)",
+    "TTS 번역 응답 파서 보강(미종결 reasoning 태그 제거, 번호 목록 복구, 빈/reasoning-only 응답 1회 자동 재시도) 및 실패 상세 진단 로그 추가",
+    "대화 타이핑 효과음(방울음)이 유저 대사 출력 시에만 재생되도록 수정"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/192215520"
