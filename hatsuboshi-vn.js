@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.3.0
+//@version 1.7.3.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.0). 태블릿 신규 달력 앱(기념일·아이돌 생일 프로필·프로듀스 D-Day 자동 연동·커스텀 일정 RP 반영), 시가지 배경 66곳 확장, 커스텀 캐릭터 JSON 입출력·기기 동기화, CoT 누출 차단, 하츠보시 커뮤 자막.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.1). .nd(누드) R2 에셋 19인 연동 및 폴백, VN 타이핑 프리징·중첩 SVG 필터 스톨·중복 로드 수정, 태블릿 달력 앱, 시가지 배경 66곳 확장.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.3.0";
+    const VERSION = "1.7.3.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.3.0";
+    const APP_LABEL = "하츠보시 VN 1.7.3.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -6134,6 +6134,17 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     function vnFixNonR2EmoUrls(content) {
         let out = String(content || '');
         if (!out) return out;
+        try {
+            if (typeof vnResolveR2Url === 'function') {
+                out = out.replace(
+                    /src=(["'])\{\{raw::([A-Za-z]+\.nd\.(?:neutral|(?:happy|laugh|shy|angry|sad|surprise|fear|nervous|contempt|smug|lust|love|pout|evil|tired|confused|thinking|endure|excited|proud|suspicious|determined|jealous|cozy)\.(?:subtle|clear|overflowing))\.webp)\}\}\1/gi,
+                    (full, quote, assetName) => {
+                        const resolved = vnResolveR2Url(assetName);
+                        return resolved ? `src=${quote}${resolved}${quote}` : full;
+                    }
+                );
+            }
+        } catch (_) { }
         out = out.replace(
             /src=(["'])https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/([A-Za-z0-9_-]+)\.([^"']+)\1/gi,
             (full, quote, charName, rest) => {
@@ -17923,7 +17934,7 @@ ${prodBannerHtml}
                 'Choose the most fitting emotion, intensity, and outfit for each numbered line from the context and dialogue.',
                 `Allowed emotions (e): ${emoList}`,
                 'Allowed levels (l): subtle, clear, overflowing (ignored when e is "neutral").',
-                'Optional outfit (o): omit for default/everyday/uniform clothes; "tr" for training wear during lessons/practice/workout (17 idols only, NOT Yu/Asari/Gekka/Vocal/Dance/Visual); "uw" ONLY when explicitly in underwear/changing/bath/bedtime/intimate scenes (NOT Gekka/Vocal/Dance/Visual). Keep a character\'s previous active outfit until they change clothes.',
+                'Optional outfit (o): omit for default/everyday/uniform clothes; "tr" for training wear during lessons/practice/workout (17 idols only, NOT Yu/Asari/Gekka/Vocal/Dance/Visual); "uw" ONLY when explicitly in underwear/changing/bedtime/light intimate scenes (NOT Gekka/Vocal/Dance/Visual); "nd" ONLY when explicitly completely nude/undressed/bath/deep intimate scenes (NOT Gekka/Vocal/Dance/Visual). Keep a character\'s previous active outfit until they change clothes.',
                 'Return ONLY a valid JSON array with no prose or markdown fences: [{"i":0,"e":"happy","l":"clear"},{"i":1,"e":"shy","l":"subtle","o":"tr"}]',
                 'You may omit a line only if the character should definitely stay on their previous sprite.'
             ].join('\n');
@@ -20932,10 +20943,11 @@ ${prodBannerHtml}
         'jealous', 'cozy'
     ]);
     const VN_R2_EMO_LEVELS = new Set(['subtle', 'clear', 'overflowing']);
-    const VN_R2_OUTFIT_CODES = new Set(['tr', 'uw']);
+    const VN_R2_OUTFIT_CODES = new Set(['tr', 'uw', 'nd']);
     const VN_R2_OUTFIT_WHITELIST = {
         tr: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'rinami', 'mao', 'sena', 'tsubame', 'rinha', 'nadeshiko', 'shion']),
-        uw: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion'])
+        uw: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion']),
+        nd: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion'])
     };
     const VN_R2_BG_LOCS = new Set(["beach-sand", "boutique", "city-resistreet", "city-street", "cityscape", "club-entrance", "club-room", "cntry-resistreet", "cntry-street", "coastline", "conveni", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "mt-top", "mt-trail", "nia-stg", "park", "restroom", "rstrn-street", "shopping-dist", "shoppingmall", "shower", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "supermarket", "toilet"]);
     const VN_R2_BG_TIMES = new Set(['mrng', 'noon', 'even', 'nght', 'dark']);
@@ -20952,7 +20964,7 @@ ${prodBannerHtml}
         const parts = clean.split('.');
         if (parts.length >= 2) {
             const p0 = parts[0].toLowerCase();
-            // 1) 23인 V3 감정(+의상 tr/uw) 에셋 -> R2 /emo/ (미보유 캐릭터는 기본 의상으로 자동 폴백)
+            // 1) 23인 V3 감정(+의상 tr/uw/nd) 에셋 -> R2 /emo/ (미보유 캐릭터는 기본 의상으로 자동 폴백)
             if (VN_R2_CHAR_CASING[p0]) {
                 const ck = VN_R2_CHAR_CASING[p0];
                 let idx = 1;
@@ -21759,8 +21771,17 @@ ${prodBannerHtml}
     };
 
     const VN_CHANGELOG_DATA = {
-        cardVersion: '1.1.0',
+        cardVersion: '1.1.1',
         card: [
+            {
+                version: 'V1.1.1',
+                date: '2026-12-26',
+                title: '.nd(누드) 감정 에셋 R2 CDN 치환 및 미보유 캐릭터 폴백 정규식 반영',
+                items: [
+                    '내장 module.risum 출력/표시 R2 감정 에셋 치환 정규식에 .nd(누드) 19인 경로 추가',
+                    '미보유 캐릭터(겟카·보컬/댄스/비주얼 트레이너)의 .nd 태그를 기본 의상으로 자동 폴백 처리'
+                ]
+            },
             {
                 version: 'V1.1.0',
                 date: '2026-12-25',
@@ -21800,6 +21821,17 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.3.1',
+                date: '2026-12-26',
+                title: '.nd(누드) 에셋 19인 연동 · VN 타이핑 프리징/중복 로드 핫픽스',
+                items: [
+                    'VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트에 .nd(누드) 19인 연동 및 구버전 카드용 일반 채팅 .nd 자동 복구 폴백 추가',
+                    'VN 타이핑 루프를 setTimeout 체인 + 순수 텍스트 단일 Text 노드 갱신으로 경량화해 느린 프레임 누적·프리징 차단',
+                    '배경 연동 스탠딩 조명(feColorMatrix)과 drop-shadow를 단일 필터 패스로 통합하고 레이어 격리(contain/isolation)로 GPU 컴포지터 스톨 해소',
+                    'AI 출력 직후 350ms 뒤 중복 vnLoadChatMessage 재호출 차단 및 openVnStage/vnLoadChatMessage 진입 시 와이프 잠금(vnWipePendingCommit) 초기화'
+                ]
+            },
             {
                 version: 'V1.7.3.0',
                 date: '2026-12-25',
@@ -24061,6 +24093,7 @@ ${prodBannerHtml}
     // 현재 채팅방에서 지정 AI 메시지(기본: 최신 AI 메시지) 로드
     async function vnLoadChatMessage(targetMsgIdx = null, restoreStepIdx = 0) {
         try {
+            vnWipePendingCommit = false;
             await vnLoadCfg();
             const ci = await api.getCurrentCharacterIndex();
             const chi = await api.getCurrentChatIndex();
@@ -24331,7 +24364,7 @@ ${prodBannerHtml}
             try { vnAutoAudioCleanup(); } catch (_) { }
             vnAutoAudioCleanup = null;
         }
-        clearInterval(vnTypingTimer);
+        clearTimeout(vnTypingTimer);
         vnTypingTimer = null;
     }
 
@@ -24548,7 +24581,8 @@ ${prodBannerHtml}
     }
 
     function vnStartTyping(msgEl, fullHtml, onDone, opts = null) {
-        clearInterval(vnTypingTimer);
+        clearTimeout(vnTypingTimer);
+        vnTypingTimer = null;
         vnTypingTargetEl = msgEl || null;
         vnTypingFullHtml = fullHtml;
         vnTypingReadKey = (opts && opts.readKey) ? String(opts.readKey) : '';
@@ -24563,15 +24597,50 @@ ${prodBannerHtml}
             onDone?.();
             return;
         }
-        // HTML 태그 단위로 안전하게 타이핑
+        const useUserBlip = !!(opts && opts.userSpeakSfx);
+        if (useUserBlip) void vnEnsureUserSpeakBuf();
+        const delayMs = Math.max(5, speedMs);
+        const isPlainText = !/[<&]/.test(fullHtml);
+        vnTypingDone = false;
+
+        if (isPlainText) {
+            // 순수 텍스트는 단일 Text 노드의 .data만 갱신해 매 틱 HTML 재파싱·DOM 재생성 방지
+            const chars = Array.from(fullHtml);
+            let pos = 0;
+            let buf = '';
+            const textNode = document.createTextNode('');
+            msgEl.textContent = '';
+            msgEl.appendChild(textNode);
+            const stepTick = () => {
+                if (vnTypingDone || vnTypingTargetEl !== msgEl) return;
+                if (pos < chars.length) {
+                    const ch = chars[pos++];
+                    buf += ch;
+                    if (useUserBlip && !/^\s+$/.test(ch)) {
+                        vnPlayUserSpeakBlip();
+                    }
+                    textNode.data = buf;
+                }
+                if (pos >= chars.length) {
+                    vnTypingTimer = null;
+                    vnTypingDone = true;
+                    if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
+                    onDone?.();
+                    return;
+                }
+                vnTypingTimer = setTimeout(stepTick, delayMs);
+            };
+            vnTypingTimer = setTimeout(stepTick, delayMs);
+            return;
+        }
+
+        // HTML 태그 단위로 안전하게 타이핑 (setTimeout 체인으로 느린 프레임 누적·프리징 방지)
         const tokens = fullHtml.match(/(<[^>]+>|&[a-zA-Z0-9#]+;|[\s\S])/g) || [];
         let pos = 0;
         let buf = '';
-        vnTypingDone = false;
         msgEl.innerHTML = '';
-        const useUserBlip = !!(opts && opts.userSpeakSfx);
-        if (useUserBlip) void vnEnsureUserSpeakBuf();
-        vnTypingTimer = setInterval(() => {
+        const stepTick = () => {
+            if (vnTypingDone || vnTypingTargetEl !== msgEl) return;
             // 한 틱에 태그들은 즉시 소비하고 일반 글자 1개 추가
             while (pos < tokens.length && tokens[pos].startsWith('<')) {
                 buf += tokens[pos++];
@@ -24585,18 +24654,20 @@ ${prodBannerHtml}
             }
             msgEl.innerHTML = buf;
             if (pos >= tokens.length) {
-                clearInterval(vnTypingTimer);
                 vnTypingTimer = null;
                 vnTypingDone = true;
                 if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
                 onDone?.();
+                return;
             }
-        }, Math.max(5, speedMs));
+            vnTypingTimer = setTimeout(stepTick, delayMs);
+        };
+        vnTypingTimer = setTimeout(stepTick, delayMs);
     }
 
     function vnFinishTypingImmediate() {
         if (vnTypingDone) return false;
-        clearInterval(vnTypingTimer);
+        clearTimeout(vnTypingTimer);
         vnTypingTimer = null;
         vnTypingDone = true;
         if (vnTypingReadKey) vnMarkStepRead(vnTypingReadKey);
@@ -24843,6 +24914,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #hb-vn-chars {
     position: absolute; inset: 0;
     z-index: 2; pointer-events: none; overflow: hidden;
+    contain: layout paint; isolation: isolate;
 }
 .hb-vn-slot {
     position: absolute; bottom: 0;
@@ -24851,7 +24923,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     transform-origin: center bottom !important;
     transform: translateX(-50%) scale(1);
     transition: left 0.38s cubic-bezier(.22,1,.36,1), transform 0.32s ease, opacity 0.32s ease, filter 0.32s ease;
-    will-change: left, transform, opacity, filter;
+    will-change: transform, opacity;
 }
 .hb-vn-slot img {
     height: 100%; width: auto; max-width: 92vw;
@@ -24861,7 +24933,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     display: block;
 }
 #hb-vn-root.has-char-lighting .hb-vn-char-stack {
-    filter: url(#hb-vn-lit-filter);
+    filter: url(#hb-vn-lit-filter) drop-shadow(0 8px 22px var(--hb-lit-shadow, rgba(0,0,0,0.38)));
+}
+#hb-vn-root.has-char-lighting .hb-vn-slot img {
+    filter: none;
 }
 .hb-vn-char-stack {
     position: relative;
@@ -28536,7 +28611,7 @@ textarea.hb-talk-input {
                     if (msgEl) msgEl._hbDStyle = curDStyleKey;
                     if (isEodStep) {
                         vnClearDelayedVoice();
-                        clearInterval(vnTypingTimer);
+                        clearTimeout(vnTypingTimer);
                         vnTypingTimer = null;
                         vnTypingDone = true;
                         vnTypingFullHtml = fmtHtml;
@@ -29174,11 +29249,13 @@ textarea.hb-talk-input {
             try { onCovered?.(); } catch (_) { }
         }, 420);
         vnWipeTimer2 = setTimeout(() => {
+            vnWipePendingCommit = false;
             wipe.classList.add('is-reveal');
             wipe.classList.remove('is-hold');
             vnPlayTransitionSfx('out');
         }, 1020);
         vnWipeTimer3 = setTimeout(() => {
+            vnWipePendingCommit = false;
             wipe.classList.remove('is-active', 'is-cover', 'is-hold', 'is-reveal');
         }, 1480);
     }
@@ -31565,7 +31642,7 @@ textarea.hb-talk-input {
 
     async function vnReparseCurrentScenePreservePos() {
         clearTimeout(vnAutoTimer);
-        clearInterval(vnTypingTimer);
+        clearTimeout(vnTypingTimer);
         vnTypingTimer = null;
         vnTypingDone = true;
         if (vnCurrentRawMsg && vnSteps.length && !vnSteps[0]?.isFmsPrompt) {
@@ -31846,7 +31923,7 @@ textarea.hb-talk-input {
             vnCfg.nvlMode = !vnCfg.nvlMode;
             void vnSaveCfg();
             clearTimeout(vnAutoTimer);
-            clearInterval(vnTypingTimer);
+            clearTimeout(vnTypingTimer);
             vnTypingTimer = null;
             vnTypingDone = true;
 
@@ -32261,6 +32338,7 @@ textarea.hb-talk-input {
             return;
         }
         vnClearTimers();
+        try { vnClearVisualFxTimers(); } catch (_) { }
         vnActive = true;
         vnHiddenUi = false;
         vnMenuOpen = false;
@@ -32322,9 +32400,15 @@ textarea.hb-talk-input {
             return;
         }
         if (!vnActive) return;
+        const snapIdx = snapshot?.messageIndex ?? null;
+        const snapData = typeof snapshot?.latest?.data === 'string' ? snapshot.latest.data : '';
+        if (snapIdx !== null && snapIdx === vnMsgIdx && snapData && snapData === vnCurrentRawMsg) {
+            return;
+        }
         setTimeout(() => {
             if (!vnActive) return;
-            void vnLoadChatMessage(snapshot?.messageIndex ?? null);
+            if (snapIdx !== null && snapIdx === vnMsgIdx && snapData && snapData === vnCurrentRawMsg) return;
+            void vnLoadChatMessage(snapIdx);
         }, 350);
     };
 

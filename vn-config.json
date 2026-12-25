@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-25.3",
-  "updatedAt": "2026-12-25",
+  "version": "2026-12-26.1",
+  "updatedAt": "2026-12-26",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2077,8 +2077,17 @@
   },
   "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
-    "cardVersion": "1.1.0",
+    "cardVersion": "1.1.1",
     "card": [
+      {
+        "version": "V1.1.1",
+        "date": "2026-12-26",
+        "title": ".nd(누드) 감정 에셋 R2 CDN 치환 및 미보유 캐릭터 폴백 정규식 반영",
+        "items": [
+          "내장 module.risum 출력/표시 R2 감정 에셋 치환 정규식에 .nd(누드) 19인 경로 추가",
+          "미보유 캐릭터(겟카·보컬/댄스/비주얼 트레이너)의 .nd 태그를 기본 의상으로 자동 폴백 처리"
+        ]
+      },
       {
         "version": "V1.1.0",
         "date": "2026-12-25",
@@ -2118,6 +2127,17 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.3.1",
+        "date": "2026-12-26",
+        "title": ".nd(누드) 에셋 19인 연동 · VN 타이핑 프리징/중복 로드 핫픽스",
+        "items": [
+          "VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트에 .nd(누드) 19인 연동 및 구버전 카드용 일반 채팅 .nd 자동 복구 폴백 추가",
+          "VN 타이핑 루프를 setTimeout 체인 + 순수 텍스트 단일 Text 노드 갱신으로 경량화해 느린 프레임 누적·프리징 차단",
+          "배경 연동 스탠딩 조명(feColorMatrix)과 drop-shadow를 단일 필터 패스로 통합하고 레이어 격리(contain/isolation)로 GPU 컴포지터 스톨 해소",
+          "AI 출력 직후 350ms 뒤 중복 vnLoadChatMessage 재호출 차단 및 openVnStage/vnLoadChatMessage 진입 시 와이프 잠금(vnWipePendingCommit) 초기화"
+        ]
+      },
       {
         "version": "V1.7.3.0",
         "date": "2026-12-25",

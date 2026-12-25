@@ -10,13 +10,23 @@
 ---
 
 ## 📦 다운로드 구성 (Releases)
-- **캐릭터 카드**: `하츠보시 학원 V1.1.0.jpeg`
+- **캐릭터 카드**: `하츠보시 학원 V1.1.1.jpeg`
 - **상호작용·NSFW 모듈**: `[v3.b3 상호작용·NSFW 모듈] 하츠보시 학원.charx`
 - **통합 VN+TTS 플러그인**: `hatsuboshi-vn.js` (RisuAI 자동 업데이트 지원)
 
 ---
 
 ## 📋 업데이트 로그
+
+### 플러그인 V1.7.3.1 (2026-12-26)
+- **👗 `.nd`(누드) R2 감정 에셋 19인 연동 & 폴백**:
+  - `VN_R2_OUTFIT_CODES` · 화이트리스트(19인) · 보조 모델 스탠딩 프롬프트에 `.nd` 추가 (미보유 캐릭터는 기본 의상 자동 폴백)
+  - 구버전 카드에서도 일반 채팅 `.nd` 태그가 정상 치환되도록 `vnFixNonR2EmoUrls` 자동 복구 추가
+- **⚡ VN 모드 타이핑 프리징 · GPU 스톨 · 중복 로드 핫픽스**:
+  - `vnStartTyping`을 `setTimeout` 체인 + 순수 텍스트 단일 `Text` 노드 갱신으로 경량화해 프레임 누적·프리징 차단
+  - 스탠딩 조명(`feColorMatrix`)과 `drop-shadow`를 단일 필터 패스로 통합하고 `#hb-vn-chars` 레이어 격리(`contain: layout paint; isolation: isolate`) 적용
+  - AI 출력 직후 `350ms` 뒤 중복 `vnLoadChatMessage` 재호출 차단 및 `openVnStage`/`vnLoadChatMessage` 진입 시 `vnWipePendingCommit` 초기화
+- **📦 캐릭터 카드 `V1.1.1` 메타데이터 동기화**
 
 ### 플러그인 V1.7.3.0 (2026-12-25)
 - **📅 태블릿 신규 `달력` 앱 추가**:

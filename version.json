@@ -1,12 +1,12 @@
 {
-  "plugin": "1.7.3.0",
-  "card": "1.1.0",
-  "note": "태블릿 신규 달력 앱(기념일·아이돌 생일 프로필·프로듀스 D-Day 자동 연동·커스텀 일정 RP 반영), 시가지 배경 66곳 확장, 카드 V1.1.0 동기화",
+  "plugin": "1.7.3.1",
+  "card": "1.1.1",
+  "note": ".nd(누드) R2 에셋 19인 연동 및 폴백, VN 타이핑 프리징·중첩 SVG 필터 스톨·출력 직후 중복 로드 핫픽스, 카드 V1.1.1 동기화",
   "changes": [
-    "태블릿 신규 [달력] 앱 추가 — 월간 달력, 기념일 관리 및 학원마스 아이돌 13인 공식 생일 프로필 사진 표시",
-    "프로듀스 D-Day 실시간 자동 연동(유저가 심사 일수를 변경해도 달력에 즉시 반영) 및 기존 캘린더 앱 명칭을 [프로듀스 일정]으로 정리",
-    "커스텀 일정 추가 및 RP 자동 반영(중복 방지 주입 · 접기 배지 출력 · 원클릭 전송) 지원",
-    "월드맵·R2 배경 인식 목록(VN_R2_BG_LOCS) 7곳 추가 확장(59 → 66: boutique·cityscape·conveni·park·rstrn-street·shoppingmall·supermarket) 및 카드 V1.1.0 메타데이터 동기화"
+    ".nd(누드) R2 에셋 19인 연동(VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트) 및 구버전 카드용 일반 채팅 .nd 자동 복구 폴백 추가",
+    "VN 타이핑 루프를 setTimeout 체인 + 순수 텍스트 단일 Text 노드 갱신으로 경량화해 프리징 차단",
+    "배경 연동 스탠딩 조명(feColorMatrix)과 drop-shadow를 단일 필터 패스로 통합하고 레이어 격리(contain/isolation)로 GPU 스톨 해소",
+    "출력 직후 350ms 뒤 중복 vnLoadChatMessage 재호출 차단 및 스테이지 오픈/로드 시 와이프 잠금(vnWipePendingCommit) 초기화"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193332952"
