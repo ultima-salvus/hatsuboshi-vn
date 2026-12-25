@@ -1,10 +1,12 @@
 {
-  "plugin": "1.7.3.2",
+  "plugin": "1.7.3.3",
   "card": "1.1.1",
-  "note": "일반 채팅 .tr/.uw/.nd 의상 스탠딩이 대사창과 분리되던 문제 수정",
+  "note": ".nd 일반 채팅 결합·TDZ 수정, 아르곤 삽화 공식 지원(라이트보드 분리·고속 inlay 재검증), 스텔라 톡 로어북 오매칭/Speech Rules 보존, 모바일 태블릿 HUD 겹침 수정, 성능 완화",
   "changes": [
-    "vnIsCustomStandingSrc 및 vnRawContextHasNonStandingAsset에서 의상 코드(.tr/.uw/.nd)를 건너뛰고 감정명을 판별하도록 수정해 일반 채팅에서 .nd 스탠딩이 대사창(.gaku-scene-pair)과 정상 결합되도록 수정",
-    "스탠딩 접기와 대사창 사이 <br> 태그가 있어도 .gaku-scene-pair로 깔끔하게 결합되도록 보강"
+    ".nd 레거시 치환을 display 전용으로 분리해 output 단계 카드 래핑 충돌·TDZ 제거 및 이미 저장된 맨몸 r2.dev/emo <img> 자동 대사창 결합 복구",
+    "아르곤 삽화 모듈 공식 지원(미전시 방지·고속 샘플링 inlay 해시 재검증) 및 라이트보드 <lb-xnai>와 출처 완전 분리",
+    "스텔라 톡 로어북 오매칭(사키↔히메사키) 차단, Speech Rules 스마트 분할 보존(23인 전원), 본편 맥락 균형 확대(6메시지/3600자)",
+    "모바일(≤767px) 태블릿 상단 HUD 겹침 일괄 수정(달력 앱 포함 7개 화면) 및 삽화 감시기 폴링 완화(4초)·미디어 해석 이벤트 루프 양보"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193332952"

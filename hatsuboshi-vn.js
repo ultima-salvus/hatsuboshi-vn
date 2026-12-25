@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.3.2
+//@version 1.7.3.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.2). 일반 채팅 .tr/.uw/.nd 의상 스탠딩 대사창 자동 결합 수정, .nd(누드) R2 에셋 19인 연동, VN 타이핑 프리징 핫픽스, 태블릿 달력 앱.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.3). .nd 일반 채팅 결합·TDZ 수정, 아르곤 삽화 공식 지원(라이트보드 분리·고속 inlay 해시·미전시 방지), 스텔라 톡 로어북 오매칭/Speech Rules 스마트 보존, 모바일 태블릿 HUD 겹침 해결, 성능 완화.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.3.2";
+    const VERSION = "1.7.3.3";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.3.2";
+    const APP_LABEL = "하츠보시 VN 1.7.3.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -4985,7 +4985,9 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             while (depth && (t = tag.exec(s))) { depth += t[0][1] === '/' ? -1 : 1; end = tag.lastIndex; }
             out += s.slice(cursor, m.index); cursor = end; AM_BLOCK_OPEN.lastIndex = end;
         }
-        return (out + s.slice(cursor)).replace(/<!--s2d-vn:touch\s+[\s\S]*?-->/g, '').replace(/\s+/g, '');
+        let rest = (out + s.slice(cursor)).replace(/<!--s2d-vn:touch\s+[\s\S]*?-->/g, '');
+        if (vnHasArgonMarkup(rest)) rest = vnStripArgonMarkup(rest);
+        return rest.replace(/\s+/g, '');
     }
 
     function makeChatSnapshot(ci, chi, chat, messageIndex = -1) {
@@ -6127,25 +6129,38 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const pillHtml = `<details class="hb-cal-rpsync-pill" style="margin:4px 0 6px;border:1px solid #f2cfb0;border-radius:10px;background:#fffaf2;padding:5px 10px;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;"><summary style="list-style:none;cursor:pointer;font-size:11.5px;font-weight:800;color:#c2410c;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>📅 달력 일정 자동 반영 (${lines.length}건)</span><span style="font-size:10px;opacity:0.75;">▾</span></summary><div style="margin-top:4px;padding-top:4px;border-top:1px dashed #ebd5bc;">${rowsHtml}</div></details>`;
         return rest ? `${pillHtml}\n\n${rest}` : pillHtml;
     }
-    const VN_R2_EMO_CHAR_SET = new Set([
+    const VN_R2_EMO_ORIGIN = 'https://pub-e6a7b820ee3f42fea327714cc6e484cf.r2.dev';
+    const VN_R2_EMO_CASING_EARLY = {
+        saki: 'Saki', temari: 'Temari', kotone: 'Kotone', sumika: 'Sumika', lilja: 'Lilja',
+        hiro: 'Hiro', china: 'China', kanae: 'Kanae', ume: 'Ume', misuzu: 'Misuzu',
+        yu: 'Yu', rinami: 'Rinami', mao: 'Mao', sena: 'Sena', tsubame: 'Tsubame',
+        asari: 'Asari', rinha: 'Rinha', nadeshiko: 'Nadeshiko', shion: 'Shion',
+        gekka: 'Gekka', vocal: 'Vocal', dance: 'Dance', visual: 'Visual'
+    };
+    const VN_R2_ND_CHARS_EARLY = new Set([
         'saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae',
         'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari',
-        'rinha', 'nadeshiko', 'shion', 'gekka', 'vocal', 'dance', 'visual'
+        'rinha', 'nadeshiko', 'shion'
     ]);
+    const VN_R2_EMO_CHAR_SET = new Set(Object.keys(VN_R2_EMO_CASING_EARLY));
+    function vnRescueLegacyNdRawUrls(content) {
+        const out = String(content || '');
+        if (!out) return out;
+        return out.replace(
+            /src=(["'])\{\{raw::([A-Za-z]+)\.nd\.(neutral(?:\.neutral)?|(?:happy|laugh|shy|angry|sad|surprise|fear|nervous|contempt|smug|lust|love|pout|evil|tired|confused|thinking|endure|excited|proud|suspicious|determined|jealous|cozy)\.(?:subtle|clear|overflowing))\.webp\}\}\1/gi,
+            (full, quote, charName, emoRest) => {
+                const low = String(charName || '').toLowerCase();
+                const ck = VN_R2_EMO_CASING_EARLY[low];
+                if (!ck) return full;
+                const normRest = /^neutral(?:\.neutral)?$/i.test(emoRest) ? 'neutral' : String(emoRest).toLowerCase();
+                const prefix = VN_R2_ND_CHARS_EARLY.has(low) ? `${ck}.nd` : ck;
+                return `src=${quote}${VN_R2_EMO_ORIGIN}/emo/${prefix}.${normRest}.webp${quote}`;
+            }
+        );
+    }
     function vnFixNonR2EmoUrls(content) {
         let out = String(content || '');
         if (!out) return out;
-        try {
-            if (typeof vnResolveR2Url === 'function') {
-                out = out.replace(
-                    /src=(["'])\{\{raw::([A-Za-z]+\.nd\.(?:neutral|(?:happy|laugh|shy|angry|sad|surprise|fear|nervous|contempt|smug|lust|love|pout|evil|tired|confused|thinking|endure|excited|proud|suspicious|determined|jealous|cozy)\.(?:subtle|clear|overflowing))\.webp)\}\}\1/gi,
-                    (full, quote, assetName) => {
-                        const resolved = vnResolveR2Url(assetName);
-                        return resolved ? `src=${quote}${resolved}${quote}` : full;
-                    }
-                );
-            }
-        } catch (_) { }
         out = out.replace(
             /src=(["'])https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/([A-Za-z0-9_-]+)\.([^"']+)\1/gi,
             (full, quote, charName, rest) => {
@@ -6223,16 +6238,17 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek">${imgTag}</summary><span class="gaku-illust-sp"></span></details>`;
             }
         );
-        // 2) 맨몸 <img src="{{raw::...}}"> 커스텀 스탠딩을 접기 태그로 감싸 #56 CG 카드 오분류 차단
+        // 2) 맨몸 <img src="{{raw::...}}"> 또는 <img src="...r2.dev/emo/..."> 스탠딩을 접기 태그로 감싸 대사창 결합 보장
         out = out.replace(
             /<img\b[^>]*>/gi,
             (imgTag, offset) => {
-                const before = out.slice(Math.max(0, offset - 64), offset);
-                if (/gaku-illust-peek["'][^>]*>\s*$/i.test(before)) return imgTag;
+                const before = out.slice(Math.max(0, offset - 96), offset);
+                if (/(?:gaku-illust-peek|gaku-illust|gaku-cg-card|gaku-standing-box)["'][^>]*>\s*$/i.test(before)) return imgTag;
                 const srcM = imgTag.match(/\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
                 if (!srcM) return imgTag;
                 const srcVal = String(srcM[2] || '').trim();
-                if (!/^\{\{(?:raw|img|image)::/i.test(srcVal) || !vnIsCustomStandingSrc(srcVal)) return imgTag;
+                const isRawOrR2Emo = /^\{\{(?:raw|img|image)::/i.test(srcVal) || /^https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\//i.test(srcVal);
+                if (!isRawOrR2Emo || !vnIsCustomStandingSrc(srcVal)) return imgTag;
                 return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek">${imgTag}</summary><span class="gaku-illust-sp"></span></details>`;
             }
         );
@@ -6267,7 +6283,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                         (/\[\^[A-Za-z0-9_-]+\.[a-zA-Z0-9_.-]+\^\]/.test(str) && /\[[^<\r\n:\[\]]+:\s*["“]/.test(str));
                     if (!looksHatsuboshi) return content;
                     const rescued = vnRescueTagsAboveResponseHeader(content);
-                    return vnFormatCalendarSyncDisplay(vnFormatStellaTalkSyncDisplay(vnFixCustomStandingDisplay(vnFixNonR2EmoUrls(rescued))));
+                    return vnFormatCalendarSyncDisplay(vnFormatStellaTalkSyncDisplay(vnFixCustomStandingDisplay(vnRescueLegacyNdRawUrls(vnFixNonR2EmoUrls(rescued)))));
                 } catch (_) {
                     return content;
                 }
@@ -11805,6 +11821,9 @@ ${dbgOn ? `
         { type: 'block', start: '|[', end: ']|', enabled: true, lineStart: false },
         { type: 'block', start: '[#', end: '#]', enabled: true, lineStart: false },
         { type: 'line', start: '{{inlay', end: '', enabled: true, lineStart: true },
+        { type: 'line', start: '<!--argon', end: '', enabled: true, lineStart: true },
+        { type: 'line', start: '⟬argon_nai_ui_v1', end: '', enabled: true, lineStart: true },
+        { type: 'line', start: '<삽화확인>', end: '', enabled: true, lineStart: true },
         { type: 'line', start: '<lb-xnai', end: '', enabled: true, lineStart: true },
         { type: 'line', start: ':stopwatch:', end: '', enabled: true, lineStart: true },
         { type: 'text', start: '[', end: '', enabled: true, lineStart: false },
@@ -15385,6 +15404,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return /거절합니다|지원하지 않습니다|생성할 수 없습니다|응답할 수 없습니다|성적.*역할극|성적으로\s*노골적|미성년자.*성적|I cannot fulfill|I can't assist with|cannot generate sexually explicit/i.test(String(s || ''));
     }
 
+    const VN_TALK_RP_RECENT_MSGS = 6;
+    const VN_TALK_RP_RECENT_CHARS = 650;
+    const VN_TALK_RP_RECENT_TOTAL = 3600;
+
     async function vnTalkGetRecentRpContext() {
         const clean = (s) => String(s || '')
             .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -15397,17 +15420,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 const chat = await api.getChatFromIndex(vnCharIdx, vnChatIdx);
                 const msgs = Array.isArray(chat?.message) ? chat.message : [];
                 const recent = [];
-                for (let i = msgs.length - 1; i >= 0 && recent.length < 3; i--) {
+                for (let i = msgs.length - 1; i >= 0 && recent.length < VN_TALK_RP_RECENT_MSGS; i--) {
                     const m = msgs[i];
                     const txt = clean(m?.data);
                     if (!txt) continue;
                     const who = m?.role === 'user' ? (vnCurrentUserName || '유저') : '본편';
-                    recent.unshift(`[${who}] ${txt.slice(-700)}`);
+                    recent.unshift(`[${who}] ${txt.slice(-VN_TALK_RP_RECENT_CHARS)}`);
                 }
-                if (recent.length) return recent.join('\n').slice(-1800);
+                if (recent.length) return recent.join('\n').slice(-VN_TALK_RP_RECENT_TOTAL);
             }
         } catch (_) { }
-        return clean(vnCurrentRawMsg).slice(-1400);
+        return clean(vnCurrentRawMsg).slice(-1800);
     }
 
     let vnTalkLoreCache = { at: 0, entries: [] };
@@ -15456,7 +15479,9 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     const keyList = rawKeys.map(k => String(k || '').trim().toLowerCase()).filter(Boolean);
                     const hay = `${title.toLowerCase()} ${keyList.join(' ')}`;
                     if (!hay.trim() || skipRe.test(title)) continue;
-                    const hit = tokens.some(tok => title.toLowerCase().includes(tok) || keyList.includes(tok));
+                    const titleLow = title.toLowerCase();
+                    const titleParts = titleLow.split(/\s+/);
+                    const hit = tokens.some(tok => keyList.includes(tok) || titleLow === tok || titleParts.includes(tok));
                     if (!hit) continue;
                     const body = cleanLore(e.content || '');
                     if (!body) continue;
@@ -15466,7 +15491,23 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 if (!matchedTexts.length) continue;
 
                 const merged = matchedTexts.join('\n\n');
-                const snippet = merged.length > maxCharsPerChar ? merged.slice(0, maxCharsPerChar) + '…' : merged;
+                let snippet = merged;
+                if (merged.length > maxCharsPerChar) {
+                    // 항목 끝부분의 Speech Rules(1인칭·말끝·상대별 호칭)가 잘리지 않도록 앞(프로필/관계) + 뒤(Speech Rules) 스마트 분할 보존
+                    const spM = /^#{2,4}[^\n]*Speech Rules[^\n]*$/im.exec(merged);
+                    if (spM) {
+                        const headPart = merged.slice(0, spM.index).trim();
+                        const speechPart = merged.slice(spM.index).trim();
+                        const minHead = Math.min(headPart.length, Math.max(260, Math.floor(maxCharsPerChar * 0.2)));
+                        const speechBudget = Math.max(0, maxCharsPerChar - minHead - 6);
+                        const keptSpeech = speechPart.length > speechBudget ? speechPart.slice(0, speechBudget) + '…' : speechPart;
+                        const headBudget = Math.max(0, maxCharsPerChar - keptSpeech.length - 6);
+                        const keptHead = headBudget > 40 ? (headPart.length > headBudget ? headPart.slice(0, headBudget) + '…' : headPart) : '';
+                        snippet = keptHead ? `${keptHead}\n…\n${keptSpeech}` : keptSpeech;
+                    } else {
+                        snippet = merged.slice(0, maxCharsPerChar) + '…';
+                    }
+                }
                 if (snippet) result.set(charKey, snippet);
             }
         } catch (_) { }
@@ -15644,7 +15685,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const activeIdolKey = vnIsProducerRole() ? vnGetActiveIdolKey() : '';
             const safeMeta = vnTalkBuildSafeSceneMeta();
             const recentRp = await vnTalkGetRecentRpContext();
-            const loreMap = await vnTalkGetLoreSnippets(roomMeta.members, roomMeta.type === 'group' ? 900 : 1500);
+            const loreMap = await vnTalkGetLoreSnippets(roomMeta.members, roomMeta.type === 'group' ? 1350 : 2100);
             const presentChars = new Set();
             for (const st of (Array.isArray(vnSteps) ? vnSteps : [])) {
                 if (st?.speakerKey) presentChars.add(st.speakerKey);
@@ -15684,7 +15725,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 `User / Protagonist: ${userName} (${vnIsProducerRole() ? "university-division Produce Department—older than all idol-course 1st- to 3rd-year students. Never have 3rd-year idols call the user their junior or portray themselves as the user's senpai" : `${vnGetPlayerRole().meta.en} — NOT a Producer. Follow the player persona override below`}).`,
                 vnGetPlayerPromptContext(),
                 'Rule 1 (Relationship & Scene Knowledge): Strictly obey each character\'s [관계] tag. Only a character tagged as the official assigned idol treats the user as her assigned producer; others must NEVER mistake themselves as the user\'s assigned idol. Characters NOT present in the current RP scene do not telepathically know private 1-on-1 events—reference only shared campus context, schedules, or what the user mentions in Stella Talk.',
-                'Rule 2 (Korean Register Fidelity — 반말/존댓말): Strictly follow each character\'s [Personality / Speech Style] and [Lorebook Reference] for per-target speech levels. When 1st-year classmates talk to each other (e.g., 스미카, 우메, 사키, 코토네, 테마리), they MUST use casual Korean 반말—never awkward polite 존댓말.',
+                'Rule 2 (Korean Register Fidelity — 반말/존댓말): Strictly follow each character\'s [Lorebook Reference] (especially its "Speech Rules" section for 1st-person pronouns, sentence endings, and per-listener forms of address—highest priority over one-line summaries). When 1st-year classmates talk to each other (e.g., 스미카, 우메, 사키, 코토네, 테마리), they MUST use casual Korean 반말—never awkward polite 존댓말.',
                 'Rule 3 (Bond-Level Attitude Progression): Actively reflect each character\'s [호감도 태도] tier in warmth, emotional distance, vulnerability, teasing, and affection—low levels stay guarded or casual, while Lv.6+ and Lv.9-10 show unmistakably deeper fondness, trust, closeness and devotion in that character\'s own voice.',
                 roomMeta.type === 'group'
                     ? 'Rule 4 (Group Chat Awareness): Multiple members are reading this shared group chat, so react naturally knowing the other listed participants can see every message.'
@@ -16021,7 +16062,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const relDesc = vnTalkBuildRelationDesc(targetKey, activeKey, userName);
             const safeMeta = vnTalkBuildSafeSceneMeta();
             const recentRp = await vnTalkGetRecentRpContext();
-            const loreMap = await vnTalkGetLoreSnippets([targetKey], 1500);
+            const loreMap = await vnTalkGetLoreSnippets([targetKey], 2100);
             const loreSnippet = loreMap.get(targetKey) || '';
             const stamps = vnTalkBuildFullStampHint([targetKey]);
             const sys = [
@@ -16039,7 +16080,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 relDesc,
                 loreSnippet ? `Bot-Card Lorebook (PRIORITY — strictly follow grade, relationships, honorifics, speech style):\n${loreSnippet}` : `Personality / Speech Style: ${VN_TALK_PERSONAS[targetKey] || 'Natural academy idol voice'}`,
                 `Campus Metadata: ${safeMeta}`,
-                (withRp && recentRp) ? `Recent Main RP Flow (reference only—sender is NOT present beside user):\n${recentRp.slice(-900)}` : '',
+                (withRp && recentRp) ? `Recent Main RP Flow (reference only—sender is NOT present beside user):\n${recentRp.slice(-1800)}` : '',
                 stamps ? `Available Picture Sticker IDs (use for "stamp" instead of Unicode emojis): ${stamps}` : '',
                 'Return ONLY one line of valid JSON: {"text":"1-2 natural Korean sentences","stamp":""}'
             ].filter(Boolean).join('\n');
@@ -16148,7 +16189,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 return `- ${who}: ${body}`;
             }).join('\n');
             const recentRp = await vnTalkGetRecentRpContext();
-            const loreMap = await vnTalkGetLoreSnippets(participants, 900);
+            const loreMap = await vnTalkGetLoreSnippets(participants, 1350);
             const groupStampHint = vnTalkBuildFullStampHint(participants);
             const personaLines = participants.map(k => {
                 const lore = loreMap.get(k);
@@ -16172,7 +16213,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             const buildGroupUsr = (withRp) => [
                 `Group Chat: ${roomMeta.name}`,
                 `Campus Metadata: ${safeMeta}`,
-                (withRp && recentRp) ? `Current Campus / Public Atmosphere (reference only):\n${recentRp.slice(-700)}` : '',
+                (withRp && recentRp) ? `Current Campus / Public Atmosphere (reference only):\n${recentRp.slice(-1400)}` : '',
                 `Participants (sender must be the exact English key):\n${personaLines}`,
                 `Available Picture Sticker IDs (use for "stamp" instead of Unicode emojis; any fitting sticker allowed): ${groupStampHint}`,
                 recentHist ? `Recent Chat Context:\n${recentHist}` : '',
@@ -21003,6 +21044,75 @@ ${prodBannerHtml}
 
     const vnInlayUrlCache = Object.create(null);
     const vnInlayPending = new Map();
+    const vnInlayHashCache = Object.create(null);
+    const vnArgonAnchorSeen = Object.create(null);
+
+    function vnSyncArgonAnchorCache(rawText) {
+        const text = String(rawText || '');
+        if (!text || text.indexOf('argon') < 0) return;
+        const re = /<!--\s*argon\s*:\s*([^\s>]+)\s*-->\s*\{\{\s*inlay(?:ed(?:data)?)?\s*::\s*([^}\s]+)\s*\}\}/gi;
+        let m;
+        while ((m = re.exec(text))) {
+            const anchor = m[1].trim().toLowerCase();
+            const id = m[2].trim().toLowerCase();
+            if (!id) continue;
+            const prev = vnArgonAnchorSeen[id];
+            if (prev !== undefined && prev !== anchor) {
+                delete vnInlayUrlCache[id];
+                vnInlayPending.delete(id);
+            }
+            vnArgonAnchorSeen[id] = anchor;
+        }
+    }
+
+    // 고속 O(1) 샘플링 서명(길이 + 앞/뒤 1024B + 전체 256점 스트라이드)으로 대용량 PNG/WebP도 <0.05ms에 변경 감지
+    function vnHashInlayPayload(res) {
+        let h = 2166136261 >>> 0;
+        const feed = (v) => { h ^= v; h = Math.imul(h, 16777619) >>> 0; };
+        const hashSeq = (len, at, prefix) => {
+            feed(len & 0xff); feed((len >>> 8) & 0xff); feed((len >>> 16) & 0xff); feed((len >>> 24) & 0xff);
+            const headEnd = Math.min(len, 1024);
+            for (let i = 0; i < headEnd; i++) feed(at(i));
+            const tailStart = Math.max(headEnd, len - 1024);
+            for (let i = tailStart; i < len; i++) feed(at(i));
+            if (tailStart > headEnd) {
+                const span = tailStart - headEnd;
+                const step = Math.max(1, Math.floor(span / 256));
+                for (let i = headEnd; i < tailStart; i += step) feed(at(i));
+            }
+            return prefix + len + ':' + h;
+        };
+        if (typeof res === 'string') return hashSeq(res.length, i => res.charCodeAt(i) & 0xff, 's');
+        const d = (res && typeof res === 'object' && !(res instanceof Uint8Array) && !(res instanceof ArrayBuffer) && !Array.isArray(res)) ? res.data : res;
+        if (typeof d === 'string') return hashSeq(d.length, i => d.charCodeAt(i) & 0xff, 's');
+        const u8 = d instanceof Uint8Array ? d : (d instanceof ArrayBuffer ? new Uint8Array(d) : (Array.isArray(d) ? new Uint8Array(d) : null));
+        if (!u8) return '';
+        return hashSeq(u8.length, i => u8[i], 'b');
+    }
+
+    async function vnRevalidateInlaysInText(rawText) {
+        const text = String(rawText || '');
+        if (!text || text.indexOf('inlay') < 0) return false;
+        const re = /\{\{\s*inlay(?:ed(?:data)?)?\s*::\s*([^}\s]+)\s*\}\}/gi;
+        const ids = new Set();
+        let m;
+        while ((m = re.exec(text))) {
+            const id = m[1].trim();
+            if (id) ids.add(id);
+        }
+        let changed = false;
+        for (const id of ids) {
+            const low = id.toLowerCase();
+            const prevSig = vnInlayHashCache[low] || '';
+            const prevUrl = vnInlayUrlCache[low] || '';
+            const nextUrl = await vnResolveInlayUrl(id, true);
+            const nextSig = vnInlayHashCache[low] || '';
+            if ((nextSig && nextSig !== prevSig) || (nextUrl && nextUrl !== prevUrl)) {
+                changed = true;
+            }
+        }
+        return changed;
+    }
 
     function vnEvictBlobLruEntry(old) {
         if (!old) return;
@@ -21020,17 +21130,21 @@ ${prodBannerHtml}
         try { URL.revokeObjectURL(old.url); } catch (_) { }
     }
 
-    async function vnResolveInlayUrl(inlayId) {
+    async function vnResolveInlayUrl(inlayId, revalidate = false) {
         const id = String(inlayId || '').trim();
         if (!id) return '';
         const low = id.toLowerCase();
-        if (vnInlayUrlCache[low]) return vnInlayUrlCache[low];
-        if (typeof api.readInlay !== 'function') return '';
+        const cachedUrl = vnInlayUrlCache[low];
+        if (cachedUrl && !revalidate) return cachedUrl;
+        if (typeof api.readInlay !== 'function') return cachedUrl || '';
         if (!vnInlayPending.has(low)) {
             vnInlayPending.set(low, (async () => {
                 try {
                     const res = await api.readInlay(id);
-                    if (!res) return '';
+                    if (!res) return cachedUrl || '';
+                    const sig = vnHashInlayPayload(res);
+                    if (revalidate && sig && vnInlayHashCache[low] === sig && cachedUrl) return cachedUrl;
+                    if (sig) vnInlayHashCache[low] = sig;
                     const toBlobFromBytes = (bytes, mime = 'image/png') => {
                         const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
                         if (!u8.length) return '';
@@ -21074,14 +21188,14 @@ ${prodBannerHtml}
         return vnInlayPending.get(low);
     }
 
-    async function vnResolveAssetUrl(assetName) {
+    async function vnResolveAssetUrl(assetName, revalidate = false) {
         let raw = String(assetName || '').trim();
         if (!raw) return '';
         if (/%[0-9a-f]{2}/i.test(raw)) {
             try { raw = decodeURIComponent(raw).trim(); } catch (_) { }
         }
         if (/^inlay::/i.test(raw)) {
-            return vnResolveInlayUrl(raw.slice(7));
+            return vnResolveInlayUrl(raw.slice(7), revalidate);
         }
         const low = raw.toLowerCase();
         if (vnAssetUrlCache[low]) return vnAssetUrlCache[low];
@@ -21186,8 +21300,10 @@ ${prodBannerHtml}
             }
         }
         const resolved = new Map();
+        let __mediaYieldN = 0;
         await Promise.all([...names].map(async (name) => {
-            let u = await vnResolveAssetUrl(name);
+            if ((__mediaYieldN++ & 1) === 0) await new Promise((res) => setTimeout(res, 0));
+            let u = await vnResolveAssetUrl(name, /^inlay::/i.test(name));
             // CG 에셋이 미캐시/모듈 뒤늦은 활성화 등으로 실패한 경우 missing 캐시를 비우고 인덱스 강제 갱신 후 1회 재시도
             if (!u && cgNames.has(name) && !/^inlay::/i.test(name) && !/\.__am__\./i.test(name)) {
                 vnMissingAssetSet.delete(name.toLowerCase());
@@ -21824,6 +21940,18 @@ ${prodBannerHtml}
         ],
         plugin: [
             {
+                version: 'V1.7.3.3',
+                date: '2026-12-26',
+                title: '.nd 일반 채팅 결합 수정 · 아르곤 삽화 지원 · 스텔라 톡 로어북/모바일 HUD/성능 개선',
+                items: [
+                    '.nd 레거시 R2 치환을 display 전용(vnRescueLegacyNdRawUrls)으로 분리해 output 단계 카드 래핑 충돌 및 초기 로드 TDZ 제거, 이미 저장된 맨몸 r2.dev/emo <img>도 자동 접기·대사창 결합 복구',
+                    '아르곤 삽화 모듈 공식 지원(<!--argon:..-->{{inlay::UUID}} CG 표시, 미전시 유실 방지 argonCgCarried, 고속 O(1) 샘플링 inlay 해시 재검증) — 라이트보드 <lb-xnai>와 출처 완전 분리',
+                    '스텔라 톡 로어북 정확/단어 일치로 오매칭(사키↔히메사키) 차단, Speech Rules 스마트 분할 보존(23인 전원 말투 보존·토큰 절감), 본편 맥락 균형 확대(6메시지/3600자)',
+                    '모바일(≤767px) 태블릿 상단 HUD(✕ 태블릿 끄기) 겹침 일괄 수정(잠금·홈·프로듀스 일정·달력·노트·스텔라 톡·스텔라그램 7개 화면 헤더 보정)',
+                    '성능 완화: 삽화 감시기 폴링 1.5초→4초(실제 inlay 해시 변경 시만 리렌더) 및 vnResolveAllSceneMedia 이벤트 루프 양보 추가'
+                ]
+            },
+            {
                 version: 'V1.7.3.2',
                 date: '2026-12-26',
                 title: '일반 채팅 .tr/.uw/.nd 의상 스탠딩 대사창 결합 수정',
@@ -22419,8 +22547,8 @@ ${prodBannerHtml}
                 if (ck && endCg.charKey === ck) endCg = null;
                 continue;
             }
-            // 에셋 메이드 / 라이트보드 후처리 삽화는 다음 턴으로 이월하지 않고 깔끔하게 기본 배경으로 리셋!
-            if (/\bam-(?:illustration-projection|generated-image|image)\b|data-am-asset\s*=|<lb-xnai\b/i.test(line)) {
+            // 에셋 메이드 / 라이트보드 / 아르곤 후처리 삽화는 다음 턴으로 이월하지 않고 깔끔하게 기본 배경으로 리셋!
+            if (/\bam-(?:illustration-projection|generated-image|image)\b|data-am-asset\s*=|<lb-xnai\b/i.test(line) || vnHasArgonMarkup(line)) {
                 continue;
             }
             const rawImgM = line.match(/<img\b[^>]*\bsrc\s*=\s*["']\s*(?:\{\{(?:raw|img|image)::([^}]+)\}\}|https?:\/\/[^"'\s]+\/(?:emo|card-ui)\/([^"'\s]+?))\s*["'][^>]*>/i)
@@ -22525,13 +22653,67 @@ ${prodBannerHtml}
             .trim();
     }
 
+    // 아르곤 삽화 모듈(v5.1.4+) 호환 헬퍼
+    function vnHasArgonMarkup(text) {
+        return !!text && /⟬\s*argon_nai_ui_v1\s*:|<!--\s*argon\s*:|argon-nai-|argon-info-bar|<삽화확인>|\{\{\s*inlay/i.test(String(text));
+    }
+
+    function vnExtractArgonAsset(line) {
+        const str = String(line || '');
+        if (!str) return '';
+        if (!/<lb-xnai\b/i.test(str)) {
+            const inl = str.match(/\{\{\s*inlay(?:ed(?:data)?)?\s*::\s*([^}\s]+)\s*\}\}/i);
+            if (inl && inl[1]) return `inlay::${inl[1].trim()}`;
+        }
+        const tok = str.match(/⟬\s*argon_nai_ui_v1\s*:\s*[IRPGH]\s*:\s*-?\d+\s*:\s*\d+\s*:\s*([A-Za-z0-9_-]+)/);
+        if (tok && tok[1]) return `inlay::${tok[1].trim()}`;
+        const img = str.match(/\{\{\s*(?:img|image|raw)\s*::\s*(argon[\w.-]+)\s*\}\}/i);
+        if (img && img[1]) return img[1].trim();
+        return '';
+    }
+
+    function vnStripArgonMarkup(line) {
+        if (!line) return line;
+        const str0 = String(line);
+        if (!vnHasArgonMarkup(str0)) return line;
+        let str = str0;
+        str = str.replace(/<!--\s*argon\s*:[^>]*-->/gi, '');
+        str = str.replace(/⟬\s*argon_nai_ui_v1\s*:[^⟭]*⟭/g, '');
+        str = str.replace(/<삽화확인>[\s\S]*?<\/삽화확인>/gi, '');
+        str = str.replace(/<details\b[^>]*\bclass\s*=\s*["'][^"']*\bargon-info-bar\b[^>]*>[\s\S]*?<\/details>/gi, '');
+        const boxOpen = /<div\b[^>]*\bclass\s*=\s*["'][^"']*\bargon-nai-(?:inlay-box|set-wrap|batch-wrap|editor-overlay)\b[^>]*>/gi;
+        let cut = '', cursor = 0, m;
+        while ((m = boxOpen.exec(str))) {
+            const tag = /<\/?div\b[^>]*>/gi;
+            let depth = 1, end = str.length, t;
+            tag.lastIndex = m.index + m[0].length;
+            while (depth && (t = tag.exec(str))) { depth += t[0][1] === '/' ? -1 : 1; end = tag.lastIndex; }
+            cut += str.slice(cursor, m.index);
+            cursor = end;
+            boxOpen.lastIndex = end;
+        }
+        str = cut + str.slice(cursor);
+        if (/\{\{\s*inlay/i.test(str)) {
+            const kept = [];
+            str = str.replace(/<lb-xnai\b[\s\S]*?<\/lb-xnai>/gi, (mm) => { kept.push(mm); return `\u0000LB${kept.length - 1}\u0000`; });
+            str = str.replace(/\{\{\s*inlay(?:ed(?:data)?)?\s*::\s*[^}\s]+\s*\}\}/gi, '');
+            str = str.replace(/\u0000LB(\d+)\u0000/g, (_, n) => kept[Number(n)] || '');
+        }
+        str = str.replace(/«\s*nai_set\s*»[\s\S]*?«\s*\/\s*nai_set\s*»/gi, '');
+        return str.trim();
+    }
+
     function vnExtractAmSignature(rawText) {
         const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
         const found = [];
         for (const l of lines) {
             const t = l.trim();
-            const a = vnExtractAssetMaidAsset(t) || vnExtractLightboardAsset(t);
+            const a = vnExtractAssetMaidAsset(t) || vnExtractLightboardAsset(t) || vnExtractArgonAsset(t);
             if (a) found.push(a);
+            if (/^inlay::/i.test(a || '')) {
+                const an = t.match(/<!--\s*argon\s*:\s*([^\s>]+)\s*-->/i);
+                if (an) found.push('@' + an[1]);
+            }
         }
         return found.join('|');
     }
@@ -22594,6 +22776,7 @@ ${prodBannerHtml}
 
     function vnParseMessageToScene(rawText, harvestedImgUrls, initialCg = null, initialBgm = '') {
         const text = vnStripCotBlocks(vnReplaceUserMacro(String(rawText || ''))).replace(/\r\n/g, '\n');
+        vnSyncArgonAnchorCache(text);
         let nvlParaSeq = 0;
         const lines = text.split('\n');
         const turnHasNsfw = vnHasNsfwInRange(lines, 0, lines.length);
@@ -22623,6 +22806,12 @@ ${prodBannerHtml}
             return vnAssetUrlCache[key] || '';
         }
 
+        // 아르곤 한 컷 CG 보호: 아직 어떤 스텝에도 실리지 않아 화면에 한 번도 나가지 않은 CG는 즉시 해제하지 않음
+        const argonCgCarried = (cg) => {
+            if (!cg || !cg.isArgon || cg.sinceStepIdx == null) return true;
+            return steps.length > cg.sinceStepIdx;
+        };
+
         function applyStanding(assetInfo, url, stepIdx, contextText = '', lineIdx = 0) {
             if (!assetInfo || !assetInfo.charKey) return;
             if (assetInfo.kind === 'cg') {
@@ -22638,7 +22827,10 @@ ${prodBannerHtml}
             if (activeCg && (activeCg.isAm || activeCg.isNsfwCg)) {
                 const { emo, level } = vnParseEmoFromAssetName(assetInfo.name);
                 activeCg.amEmoSeen = (activeCg.amEmoSeen || 0) + 1;
-                if (activeCg.isAm && activeCg.amMode === 'short') {
+                if (activeCg.isArgon) {
+                    // 아르곤 삽화는 본문 사이 한 컷 취급 — 화면에 1회 이상 표시된 뒤 다음 스탠딩에서 해제 (라이트보드 <lb-xnai>와 완전 분리)
+                    if (activeCg.amEmoSeen >= 1 && argonCgCarried(activeCg)) activeCg = null;
+                } else if (activeCg.isAm && activeCg.amMode === 'short') {
                     // 일상 상호작용 CG: 직후 1번째 감정(해당 컷 반응 1세트)은 유지하고, 2번째 감정부터 기본 배경+스탠딩 복귀!
                     if (activeCg.amEmoSeen >= 2) activeCg = null;
                 } else {
@@ -22714,7 +22906,7 @@ ${prodBannerHtml}
                 const nextTitle = epM[2].trim();
                 if (steps.length > 0 && (nextLoc !== episode.loc || nextTitle !== episode.title)) {
                     slots = [];
-                    activeCg = null;
+                    if (argonCgCarried(activeCg)) activeCg = null;
                     pendingAsset = null;
                 }
                 episode = { loc: nextLoc, title: nextTitle };
@@ -22728,10 +22920,10 @@ ${prodBannerHtml}
                 const nextLoc = nextBg.split('.')[0];
                 if (steps.length > 0 && bgCode && nextLoc !== bgCode.split('.')[0]) {
                     slots = [];
-                    activeCg = null;
+                    if (argonCgCarried(activeCg)) activeCg = null;
                     pendingAsset = null;
                 } else if (activeCg && activeCg.bgLoc && nextLoc !== activeCg.bgLoc) {
-                    activeCg = null;
+                    if (argonCgCarried(activeCg)) activeCg = null;
                 }
                 bgCode = nextBg;
                 continue;
@@ -22740,7 +22932,9 @@ ${prodBannerHtml}
             // 3-b) BGM 전환 태그 [bgm: track_id] (한 턴 안에서도 여러 번 전환 가능! 단 produce1/produce2/usual-day는 커뮤 재생 금지)
             const handleBgmForAmCg = (resolvedBgm) => {
                 if (!activeCg || !activeCg.isAm || !resolvedBgm || resolvedBgm === 'stop') return;
-                if (activeCg.amMode === 'short') {
+                if (activeCg.isArgon) {
+                    if (argonCgCarried(activeCg)) activeCg = null;
+                } else if (activeCg.amMode === 'short') {
                     activeCg = null;
                 } else if (VN_AM_CALM_BGMS.has(resolvedBgm) && !vnHasNsfwInRange(lines, i + 1, lines.length)) {
                     activeCg = null;
@@ -22769,8 +22963,12 @@ ${prodBannerHtml}
                 if (!workLine) continue;
             }
 
-            // 3-c) Asset Maid (에셋 메이드) / Lightboard (<lb-xnai>) 후처리 삽화 감지 -> 전체화면 CG(#hb-vn-cg) 전환!
-            const amAsset = vnExtractAssetMaidAsset(workLine) || vnExtractLightboardAsset(workLine);
+            // 3-c) Asset Maid (에셋 메이드) / Lightboard (<lb-xnai>) / 아르곤 삽화 모듈 후처리 삽화 감지 -> 전체화면 CG(#hb-vn-cg) 전환!
+            // 출처를 명확히 분리해 라이트보드 <lb-xnai> inlay가 아르곤 1컷 규칙으로 오인되지 않도록 보장
+            const amMaidAsset = vnExtractAssetMaidAsset(workLine);
+            const lbAsset = amMaidAsset ? '' : vnExtractLightboardAsset(workLine);
+            const argonAsset = (amMaidAsset || lbAsset) ? '' : vnExtractArgonAsset(workLine);
+            const amAsset = amMaidAsset || lbAsset || argonAsset;
             if (amAsset) {
                 const amMode = vnClassifyAssetMaidMode(lines, i, turnHasNsfw);
                 const cachedUrl = /^inlay::/i.test(amAsset)
@@ -22782,14 +22980,19 @@ ${prodBannerHtml}
                     charKey: null,
                     bgLoc: bgCode ? bgCode.split('.')[0] : '',
                     isAm: true,
+                    isArgon: !!argonAsset,
                     amMode,
-                    amEmoSeen: 0
+                    amEmoSeen: 0,
+                    sinceStepIdx: steps.length
                 };
-                workLine = vnStripLightboardMarkup(vnStripAssetMaidMarkup(workLine));
+                workLine = vnStripArgonMarkup(vnStripLightboardMarkup(vnStripAssetMaidMarkup(workLine)));
                 if (!workLine) continue;
             } else if (/<lb-(?:xnai|lazy|command|process|update|interaction)/i.test(workLine)) {
                 // 빈 <lb-xnai id="keyvis" kv ... /> 또는 <lb-lazy ... /> 제거
                 workLine = vnStripLightboardMarkup(workLine);
+                if (!workLine) continue;
+            } else if (vnHasArgonMarkup(workLine)) {
+                workLine = vnStripArgonMarkup(workLine);
                 if (!workLine) continue;
             }
 
@@ -23045,6 +23248,11 @@ ${prodBannerHtml}
                 lastStep.slots = cloneSlots();
                 if (activeCg) lastStep.cg = { ...activeCg };
             }
+        }
+
+        // 아르곤 한 컷이 메시지 끝까지 아무 스텝에도 실리지 못했으면 마지막 스텝에 부착해 최소 1회 표시 보장
+        if (activeCg && activeCg.isArgon && activeCg.sinceStepIdx != null && steps.length > 0 && steps.length === activeCg.sinceStepIdx) {
+            steps[steps.length - 1].cg = { ...activeCg };
         }
 
         // 빈 씬 보호
@@ -24329,7 +24537,7 @@ ${prodBannerHtml}
         let ticks = 0;
         vnAmWatchTimer = setInterval(() => {
             ticks++;
-            if (!vnActive || vnMsgIdx !== watchMsgIdx || vnWaitingResponse || ticks > 160) {
+            if (!vnActive || vnMsgIdx !== watchMsgIdx || vnWaitingResponse || ticks > 60) {
                 vnStopAmWatcher();
                 return;
             }
@@ -24344,8 +24552,14 @@ ${prodBannerHtml}
                     const curRaw = String(msgs[watchMsgIdx]?.data || '');
                     if (!curRaw || curRaw === vnCurrentRawMsg) return;
                     const curSig = vnExtractAmSignature(curRaw);
-                    if (!curSig || curSig === lastSig) return;
-                    lastSig = curSig;
+                    if (!curSig || curSig === lastSig) {
+                        // 같은 inlay UUID에 이미지 바이트만 덮어쓴 경우 실제 바이트 서명 변경이 확인될 때만 리렌더
+                        if (!/\{\{\s*inlay/i.test(curRaw)) return;
+                        const inlayChanged = await vnRevalidateInlaysInText(curRaw);
+                        if (!inlayChanged) return;
+                    } else {
+                        lastSig = curSig;
+                    }
                     await vnRefreshCharAssetsOnly();
                     const parsed = vnParseMessageToScene(curRaw, [], vnLastInitialCg, vnLastInitialBgm);
                     await vnResolveAllSceneMedia(parsed);
@@ -24362,7 +24576,7 @@ ${prodBannerHtml}
                     vnAmWatchBusy = false;
                 }
             })();
-        }, 1500);
+        }, 4000);
     }
 
     let vnAutoAudioCleanup = null;
@@ -27900,6 +28114,26 @@ textarea.hb-talk-input {
 :is(html.hb-dark,body.hb-dark) .hb-vn-ovl-row.cur { background: #241f1c !important; border-color: #ff7a1a !important; }
 :is(html.hb-dark,body.hb-dark) .hb-vn-ovl-spk { color: #fdba74 !important; }
 :is(html.hb-dark,body.hb-dark) .hb-vn-ovl-txt { color: #e2e8f0 !important; }
+/* 모바일 태블릿 상단 HUD(✕ 태블릿 끄기) 겹침 방지 — 기본 규칙보다 뒤에서 안전하게 일괄 보정(달력 .hb-scal-hd 포함) */
+@media (max-width: 767px) {
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-tab-lock,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-tab-home,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-tab-cal-hd,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-scal-hd,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-pnote-nav,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-talk-hd,
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-sns-hd {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
+        box-sizing: border-box !important;
+    }
+    #hb-vn-root.is-tablet-open #hb-vn-modal.is-tablet .hb-talk-hd {
+        height: auto !important;
+        min-height: 48px;
+    }
+    .hb-talk-hd-title.is-room { flex-shrink: 1; font-size: 15px; min-width: 0; }
+    .hb-talk-hd-right { flex-shrink: 0; }
+    .hb-talk-comp { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
 </style>
 <div id="hb-vn-root">
   <div id="hb-vn-bg"></div>
