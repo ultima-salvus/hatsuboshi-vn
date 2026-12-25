@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.1",
+  "version": "2026-12-26.2",
   "updatedAt": "2026-12-26",
   "balance": {
     "trainOutingBond": 25,
@@ -2127,6 +2127,15 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.3.2",
+        "date": "2026-12-26",
+        "title": "일반 채팅 .tr/.uw/.nd 의상 스탠딩 대사창 결합 수정",
+        "items": [
+          "vnIsCustomStandingSrc 및 vnRawContextHasNonStandingAsset에서 의상 코드(.tr/.uw/.nd)를 건너뛰고 감정명을 판별하도록 수정해 일반 채팅에서 .nd 스탠딩이 대사창(.gaku-scene-pair)과 분리되던 문제 해결",
+          "vnFixCustomStandingDisplay 페어링 정규식이 스탠딩 접기와 대사창 사이 <br> 태그를 포함해도 정상 결합하도록 보강"
+        ]
+      },
       {
         "version": "V1.7.3.1",
         "date": "2026-12-26",

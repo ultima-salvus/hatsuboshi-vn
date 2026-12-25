@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.3.1
+//@version 1.7.3.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.1). .nd(누드) R2 에셋 19인 연동 및 폴백, VN 타이핑 프리징·중첩 SVG 필터 스톨·중복 로드 수정, 태블릿 달력 앱, 시가지 배경 66곳 확장.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.2). 일반 채팅 .tr/.uw/.nd 의상 스탠딩 대사창 자동 결합 수정, .nd(누드) R2 에셋 19인 연동, VN 타이핑 프리징 핫픽스, 태블릿 달력 앱.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.3.1";
+    const VERSION = "1.7.3.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.3.1";
+    const APP_LABEL = "하츠보시 VN 1.7.3.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -5489,7 +5489,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (/(?:\b|-)episode\.(?:png|webp|jpe?g)$/i.test(lastRef) || /^free[\s-]start\./i.test(lastRef)) return true;
         const parts = lastRef.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
         if (parts.length >= 2) {
-            const emo = parts[1].trim().toLowerCase();
+            const p1 = parts[1].trim().toLowerCase();
+            const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd')) ? parts[2].trim().toLowerCase() : p1;
             if (VN_NSFW_ACTIONS.has(emo)) return true;
         }
         return false;
@@ -6195,7 +6196,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (!/\.(?:webp|png|jpe?g|gif)$/i.test(assetName)) return false;
         const parts = assetName.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
         if (parts.length < 2) return false;
-        const emo = parts[1].trim().toLowerCase();
+        const p1 = parts[1].trim().toLowerCase();
+        const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd')) ? parts[2].trim().toLowerCase() : p1;
         return VN_STANDING_EMOTIONS.has(emo) && !VN_NSFW_ACTIONS.has(emo);
     }
     function vnFixCustomStandingDisplay(content) {
@@ -6236,7 +6238,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         );
         // 3) 아직 페어링되지 않은 접기 스탠딩 + 대사창을 .gaku-scene-pair로 결합
         out = out.replace(
-            /(<details class="gaku-illust-fold">[\s\S]*?<\/details>)\s*(<div class="gaku-vn-box[^"]*"[\s\S]*?<div class="gaku-msg-box">[\s\S]*?<\/div>\s*<\/div>)/gi,
+            /(<details class="gaku-illust-fold">[\s\S]*?<\/details>)(?:\s|<br\s*\/?>)*(<div class="gaku-vn-box[^"]*"[\s\S]*?<div class="gaku-msg-box">[\s\S]*?<\/div>\s*<\/div>)/gi,
             (full, foldHtml, boxHtml, offset) => {
                 const before = out.slice(Math.max(0, offset - 48), offset);
                 if (/<div\b[^>]*class\s*=\s*["']gaku-scene-pair["'][^>]*>\s*$/i.test(before)) return full;
@@ -21821,6 +21823,15 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.3.2',
+                date: '2026-12-26',
+                title: '일반 채팅 .tr/.uw/.nd 의상 스탠딩 대사창 결합 수정',
+                items: [
+                    'vnIsCustomStandingSrc 및 vnRawContextHasNonStandingAsset에서 의상 코드(.tr/.uw/.nd)를 건너뛰고 감정명을 판별하도록 수정해 일반 채팅에서 .nd 스탠딩이 대사창(.gaku-scene-pair)과 분리되던 문제 해결',
+                    'vnFixCustomStandingDisplay 페어링 정규식이 스탠딩 접기와 대사창 사이 <br> 태그를 포함해도 정상 결합하도록 보강'
+                ]
+            },
             {
                 version: 'V1.7.3.1',
                 date: '2026-12-26',

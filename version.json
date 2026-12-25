@@ -1,12 +1,10 @@
 {
-  "plugin": "1.7.3.1",
+  "plugin": "1.7.3.2",
   "card": "1.1.1",
-  "note": ".nd(누드) R2 에셋 19인 연동 및 폴백, VN 타이핑 프리징·중첩 SVG 필터 스톨·출력 직후 중복 로드 핫픽스, 카드 V1.1.1 동기화",
+  "note": "일반 채팅 .tr/.uw/.nd 의상 스탠딩이 대사창과 분리되던 문제 수정",
   "changes": [
-    ".nd(누드) R2 에셋 19인 연동(VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트) 및 구버전 카드용 일반 채팅 .nd 자동 복구 폴백 추가",
-    "VN 타이핑 루프를 setTimeout 체인 + 순수 텍스트 단일 Text 노드 갱신으로 경량화해 프리징 차단",
-    "배경 연동 스탠딩 조명(feColorMatrix)과 drop-shadow를 단일 필터 패스로 통합하고 레이어 격리(contain/isolation)로 GPU 스톨 해소",
-    "출력 직후 350ms 뒤 중복 vnLoadChatMessage 재호출 차단 및 스테이지 오픈/로드 시 와이프 잠금(vnWipePendingCommit) 초기화"
+    "vnIsCustomStandingSrc 및 vnRawContextHasNonStandingAsset에서 의상 코드(.tr/.uw/.nd)를 건너뛰고 감정명을 판별하도록 수정해 일반 채팅에서 .nd 스탠딩이 대사창(.gaku-scene-pair)과 정상 결합되도록 수정",
+    "스탠딩 접기와 대사창 사이 <br> 태그가 있어도 .gaku-scene-pair로 깔끔하게 결합되도록 보강"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193332952"
