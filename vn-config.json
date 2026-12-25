@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25.1",
+  "version": "2026-12-25.3",
   "updatedAt": "2026-12-25",
   "balance": {
     "trainOutingBond": 25,
@@ -2077,8 +2077,17 @@
   },
   "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
-    "cardVersion": "1.0.3",
+    "cardVersion": "1.1.0",
     "card": [
+      {
+        "version": "V1.1.0",
+        "date": "2026-12-25",
+        "title": "R2 에셋 확장 (트레이닝복 17인 · 시가지 배경 164장) 및 카드 버전 V1.1.0 갱신",
+        "items": [
+          "카드 버전(character_version) 및 제작자 코멘트 표기를 V1.1.0으로 통일",
+          "R2 감정 의상(.tr/.uw/.nd) 규칙 및 시가지 신규 배경(cityscape·park·rstrn-street·boutique·supermarket·conveni·shoppingmall) 확장 반영"
+        ]
+      },
       {
         "version": "V1.0.3",
         "date": "2026-12-23",
@@ -2109,6 +2118,17 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.3.0",
+        "date": "2026-12-25",
+        "title": "태블릿 신규 달력 앱(기념일·D-Day·RP 연동) · 시가지 배경 66곳 확장",
+        "items": [
+          "태블릿 신규 [달력] 앱 추가 — 월간 달력, 기념일 관리 및 학원마스 아이돌 13인 공식 생일 프로필 사진 표시",
+          "프로듀스 D-Day 실시간 자동 연동(유저가 심사 일수를 변경해도 달력에 즉시 반영) 및 기존 캘린더 앱 명칭을 [프로듀스 일정]으로 정리",
+          "커스텀 일정 추가 및 RP 자동 반영(중복 방지 주입 · 접기 배지 출력 · 원클릭 전송) 지원",
+          "월드맵·R2 배경 인식 목록(VN_R2_BG_LOCS) 7곳 추가 확장(59 → 66: boutique·cityscape·conveni·park·rstrn-street·shoppingmall·supermarket) 및 카드 V1.1.0 메타데이터 동기화"
+        ]
+      },
       {
         "version": "V1.7.2.1",
         "date": "2026-12-25",

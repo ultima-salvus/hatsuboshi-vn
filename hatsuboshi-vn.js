@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.2.1
+//@version 1.7.3.0
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.2.1). 커스텀 캐릭터 JSON 내보내기/불러오기·Risu 동기화, CoT 대화창 누출 차단, 유저 전용 타이핑 블립, 번역 파서 진단 보강, 하츠보시 커뮤 자막·자동 분할.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.3.0). 태블릿 신규 달력 앱(기념일·아이돌 생일 프로필·프로듀스 D-Day 자동 연동·커스텀 일정 RP 반영), 시가지 배경 66곳 확장, 커스텀 캐릭터 JSON 입출력·기기 동기화, CoT 누출 차단, 하츠보시 커뮤 자막.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.2.1";
+    const VERSION = "1.7.3.0";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.2.1";
+    const APP_LABEL = "하츠보시 VN 1.7.3.0";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -6114,6 +6114,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
 
         return cardHtml + actionHtml;
     }
+    function vnFormatCalendarSyncDisplay(content) {
+        if (typeof content !== 'string' || !content.includes('[📅 달력 일정 참고]')) return content;
+        const m = content.match(/^(\s*)\[📅 달력 일정 참고\]\r?\n([\s\S]*?)(?:\r?\n\r?\n([\s\S]*)|$)/);
+        if (!m) return content;
+        const block = (m[2] || '').trim();
+        const rest = (m[3] || '').trim();
+        if (!block) return rest || content;
+        const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const rowsHtml = lines.map(l => `<div style="font-size:11.5px;line-height:1.5;color:#475569;padding:2px 0;">${esc(l)}</div>`).join('');
+        const pillHtml = `<details class="hb-cal-rpsync-pill" style="margin:4px 0 6px;border:1px solid #f2cfb0;border-radius:10px;background:#fffaf2;padding:5px 10px;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;"><summary style="list-style:none;cursor:pointer;font-size:11.5px;font-weight:800;color:#c2410c;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>📅 달력 일정 자동 반영 (${lines.length}건)</span><span style="font-size:10px;opacity:0.75;">▾</span></summary><div style="margin-top:4px;padding-top:4px;border-top:1px dashed #ebd5bc;">${rowsHtml}</div></details>`;
+        return rest ? `${pillHtml}\n\n${rest}` : pillHtml;
+    }
     const VN_R2_EMO_CHAR_SET = new Set([
         'saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae',
         'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari',
@@ -6238,11 +6250,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 try {
                     const str = String(content || '');
                     const looksHatsuboshi = isHatsuboshiCardCached() ||
-                        /gaku-(?:illust|cg-card|vn-box)|\[스텔라 톡 대화 반영/i.test(str) ||
+                        /gaku-(?:illust|cg-card|vn-box)|\[스텔라 톡 대화 반영|\[📅 달력 일정 참고\]/i.test(str) ||
                         (/\[\^[A-Za-z0-9_-]+\.[a-zA-Z0-9_.-]+\^\]/.test(str) && /\[[^<\r\n:\[\]]+:\s*["“]/.test(str));
                     if (!looksHatsuboshi) return content;
                     const rescued = vnRescueTagsAboveResponseHeader(content);
-                    return vnFormatStellaTalkSyncDisplay(vnFixCustomStandingDisplay(vnFixNonR2EmoUrls(rescued)));
+                    return vnFormatCalendarSyncDisplay(vnFormatStellaTalkSyncDisplay(vnFixCustomStandingDisplay(vnFixNonR2EmoUrls(rescued))));
                 } catch (_) {
                     return content;
                 }
@@ -14739,8 +14751,15 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         mao: 'Mao', rinami: 'Rinami', sena: 'Sena', tsubame: 'Tsubame'
     };
 
-    let vnTabScreen = 'lock'; // 'lock' | 'home' | 'note' | 'cal' | 'talk'
+    let vnTabScreen = 'lock'; // 'lock' | 'home' | 'note' | 'cal' | 'schedule' | 'talk' | 'sns'
     let vnTabStagePopupIdx = null;
+    let vnScalViewTab = 'month'; // 'month' | 'anniv' | 'dday'
+    let vnScalViewYear = 0;
+    let vnScalViewMonth = 0;
+    let vnScalSelectedYmd = '';
+    let vnScalAddOpen = false;
+    let vnScalAnnivAddOpen = false;
+    let vnScalDateEditOpen = false;
     let vnTrainSpeakSeq = 0;
     let vnTrainAudio = null;
     let vnLastTrainTurnKey = '';
@@ -16237,6 +16256,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     const VN_TABLET_ASSETS = {"icon_note": "data:image/webp;base64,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", "icon_cal": "data:image/webp;base64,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", "icon_sns": "data:image/webp;base64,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", "icon_lock": "data:image/webp;base64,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", "note_logo": "data:image/webp;base64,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"};
     VN_TABLET_ASSETS.icon_stellagram = "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="sgBg" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="32%" stop-color="#f97316"/><stop offset="68%" stop-color="#ec4899"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient><radialGradient id="sgGlow" cx="22%" cy="18%" r="72%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.48"/><stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></radialGradient><linearGradient id="sgCam" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff1f5"/></linearGradient><linearGradient id="sgLens" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fb7185"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient><linearGradient id="sgStar" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><filter id="sgSh" x="-15%" y="-15%" width="130%" height="135%"><feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#7c2d12" flood-opacity="0.28"/></filter></defs><rect x="4" y="4" width="120" height="120" rx="26" fill="url(#sgBg)"/><rect x="4" y="4" width="120" height="120" rx="26" fill="url(#sgGlow)"/><path d="M10 34 C10 18 20 8 36 8 L92 8 C108 8 118 18 118 34 L118 46 C96 58 64 62 10 48 Z" fill="#ffffff" opacity="0.16"/><g filter="url(#sgSh)"><rect x="21" y="34" width="86" height="62" rx="18" fill="none" stroke="url(#sgCam)" stroke-width="7.5"/><rect x="33" y="25" width="22" height="9" rx="4.5" fill="url(#sgCam)"/><circle cx="64" cy="65" r="20" fill="none" stroke="url(#sgCam)" stroke-width="7"/><circle cx="64" cy="65" r="13" fill="url(#sgLens)" opacity="0.92"/><circle cx="64" cy="65" r="7.5" fill="#1e1b4b" opacity="0.55"/><path d="M64 56 L66.3 62.7 L73 65 L66.3 67.3 L64 74 L61.7 67.3 L55 65 L61.7 62.7 Z" fill="#fef9c3"/><circle cx="89" cy="48" r="5" fill="#fffbeb"/></g><path d="M97 16 L100 24.5 L108.5 27.5 L100 30.5 L97 39 L94 30.5 L85.5 27.5 L94 24.5 Z" fill="url(#sgStar)" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/><path d="M24 94 L25.6 98.4 L30 100 L25.6 101.6 L24 106 L22.4 101.6 L18 100 L22.4 98.4 Z" fill="#fef9c3" opacity="0.9"/></svg>`);
+    VN_TABLET_ASSETS.icon_calendar = "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="clTop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><linearGradient id="clBg" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#fff7ed"/></linearGradient><filter id="clSh" x="-12%" y="-12%" width="124%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#7c2d12" flood-opacity="0.22"/></filter></defs><rect x="4" y="4" width="120" height="120" rx="26" fill="url(#clBg)" filter="url(#clSh)"/><path d="M4 30 C4 15.6 15.6 4 30 4 L98 4 C112.4 4 124 15.6 124 30 L124 44 L4 44 Z" fill="url(#clTop)"/><rect x="30" y="13" width="12" height="22" rx="6" fill="#ffffff" opacity="0.95"/><rect x="86" y="13" width="12" height="22" rx="6" fill="#ffffff" opacity="0.95"/><circle cx="36" cy="24" r="3" fill="#ea580c" opacity="0.5"/><circle cx="92" cy="24" r="3" fill="#ea580c" opacity="0.5"/><g fill="#e2e8f0"><rect x="20" y="56" width="16" height="12" rx="4"/><rect x="44" y="56" width="16" height="12" rx="4"/><rect x="68" y="56" width="16" height="12" rx="4"/><rect x="92" y="56" width="16" height="12" rx="4"/><rect x="20" y="76" width="16" height="12" rx="4"/><rect x="44" y="76" width="16" height="12" rx="4"/><rect x="92" y="76" width="16" height="12" rx="4"/><rect x="20" y="96" width="16" height="12" rx="4"/><rect x="44" y="96" width="16" height="12" rx="4"/><rect x="68" y="96" width="16" height="12" rx="4"/></g><rect x="66" y="74" width="20" height="16" rx="5" fill="#fb923c"/><path d="M76 77 L77.6 80.7 L81.5 81 L78.6 83.6 L79.5 87.5 L76 85.4 L72.5 87.5 L73.4 83.6 L70.5 81 L74.4 80.7 Z" fill="#fef9c3"/><circle cx="98" cy="102" r="6" fill="#ec4899" opacity="0.88"/></svg>`);
 
     const VN_PRODUCE_NOTES = {
         Saki: {
@@ -16445,6 +16465,22 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return 'Saki';
     }
 
+    const VN_DEFAULT_BIRTHDAYS = [
+        { id: 'bday_mao', charKey: 'Mao', title: '아리무라 마오 생일', mmdd: '01-18', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_misuzu', charKey: 'Misuzu', title: '하타야 미스즈 생일', mmdd: '02-06', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_rinami', charKey: 'Rinami', title: '히메사키 리나미 생일', mmdd: '03-05', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_ume', charKey: 'Ume', title: '하나미 우메 생일', mmdd: '04-01', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_saki', charKey: 'Saki', title: '하나미 사키 생일', mmdd: '04-02', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_kotone', charKey: 'Kotone', title: '후지타 코토네 생일', mmdd: '04-29', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_tsubame', charKey: 'Tsubame', title: '아마야 츠바메 생일', mmdd: '05-20', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_temari', charKey: 'Temari', title: '츠키무라 테마리 생일', mmdd: '06-03', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_lilja', charKey: 'Lilja', title: '카츠라기 릴리야 생일', mmdd: '07-24', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_china', charKey: 'China', title: '쿠라모토 치나 생일', mmdd: '08-01', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_sumika', charKey: 'Sumika', title: '시운 스미카 생일', mmdd: '11-11', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_sena', charKey: 'Sena', title: '주오 세나 생일', mmdd: '12-07', icon: '🎂', repeatYearly: true, memo: '' },
+        { id: 'bday_hiro', charKey: 'Hiro', title: '시노사와 히로 생일', mmdd: '12-21', icon: '🎂', repeatYearly: true, memo: '' }
+    ];
+
     function vnGetCalState() {
         if (!vnBondState.cal || typeof vnBondState.cal !== 'object') {
             vnBondState.cal = {
@@ -16455,7 +16491,14 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 dDay: VN_CAL_SEASONS[0].defaultDays,
                 customDays: VN_CAL_SEASONS.map(s => s.defaultDays),
                 freeMove: false,
-                history: []
+                history: [],
+                calStartDate: '2026-04-06',
+                calYear: 2026,
+                events: [],
+                anniversaries: [],
+                showBirthdays: true,
+                rpDirty: false,
+                rpLastInjectedSig: ''
             };
         }
         const cal = vnBondState.cal;
@@ -16463,6 +16506,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             cal.customDays = VN_CAL_SEASONS.map(s => s.defaultDays);
         }
         if (!Array.isArray(cal.history)) cal.history = [];
+        if (typeof cal.calStartDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(cal.calStartDate)) cal.calStartDate = '2026-04-06';
+        if (!Number.isFinite(Number(cal.calYear)) || Number(cal.calYear) < 1900) cal.calYear = 2026;
+        if (!Array.isArray(cal.events)) cal.events = [];
+        if (!Array.isArray(cal.anniversaries)) cal.anniversaries = [];
+        if (typeof cal.showBirthdays !== 'boolean') cal.showBirthdays = true;
+        if (typeof cal.rpDirty !== 'boolean') cal.rpDirty = false;
+        if (typeof cal.rpLastInjectedSig !== 'string') cal.rpLastInjectedSig = '';
         return cal;
     }
 
@@ -16479,7 +16529,14 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             idolKey: idolKey || '',
             clock: '',
             rpDate: '',
-            lastSyncMsgIdx: -999
+            lastSyncMsgIdx: -999,
+            calStartDate: '2026-04-06',
+            calYear: 2026,
+            events: [],
+            anniversaries: [],
+            showBirthdays: true,
+            rpDirty: false,
+            rpLastInjectedSig: ''
         };
         vnLastExamResult = null;
         return vnBondState.cal;
@@ -16513,6 +16570,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         try {
             const cal = vnGetCalState();
             const badge = vnFormatCalBadge(cal);
+            const rpCtx = vnBuildCalendarRpContext(cal);
+            const todayYmd = vnScalGetTodayYmd(cal);
             const charObj = await api.getCharacter();
             if (charObj && Array.isArray(charObj.chats) && charObj.chats[vnChatIdx]) {
                 const ch = charObj.chats[vnChatIdx];
@@ -16520,9 +16579,700 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 ch.scriptstate['$hb_cal_badge'] = badge;
                 ch.scriptstate['$hb_cal_active'] = cal.active ? '1' : '0';
                 ch.scriptstate['$hb_cal_dday'] = String(cal.dDay ?? 0);
+                ch.scriptstate['$hb_cal_today'] = todayYmd;
+                ch.scriptstate['$hb_cal_schedule'] = rpCtx.text || '';
                 await api.setCharacter(charObj);
             }
         } catch (_) { }
+    }
+
+    /* ══ 태블릿 달력 앱 (기념일 · 프로듀스 D-Day 자동 연동 · 커스텀 일정 RP 반영) ══ */
+    const VN_SCAL_DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
+    const VN_SCAL_ANNIV_ICONS = ['💖', '🎂', '🎉', '⭐', '🌸', '🎵', '🏆', '💌'];
+
+    function vnScalPad2(n) {
+        return String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, '0');
+    }
+    function vnScalFmtYmd(y, m, d) {
+        return `${y}-${vnScalPad2(m)}-${vnScalPad2(d)}`;
+    }
+    function vnScalParseYmd(str) {
+        const m = String(str || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (!m) return null;
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        const d = parseInt(m[3], 10);
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return dt;
+    }
+    function vnScalAddDays(ymd, delta) {
+        const dt = vnScalParseYmd(ymd) || new Date(2026, 3, 6);
+        const next = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + (Math.trunc(Number(delta) || 0)));
+        return vnScalFmtYmd(next.getFullYear(), next.getMonth() + 1, next.getDate());
+    }
+    function vnScalDiffDays(fromYmd, toYmd) {
+        const a = vnScalParseYmd(fromYmd);
+        const b = vnScalParseYmd(toYmd);
+        if (!a || !b) return 0;
+        const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+        const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+        return Math.round((utcB - utcA) / 86400000);
+    }
+    function vnScalWeekdayKo(ymd) {
+        const dt = vnScalParseYmd(ymd);
+        return dt ? VN_SCAL_DOW_KO[dt.getDay()] : '';
+    }
+    function vnScalFormatKoDate(ymd) {
+        const dt = vnScalParseYmd(ymd);
+        if (!dt) return String(ymd || '');
+        return `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${VN_SCAL_DOW_KO[dt.getDay()]})`;
+    }
+    function vnScalGetTodayYmd(cal) {
+        const c = cal || vnGetCalState();
+        const defYear = Number(c.calYear) || 2026;
+        const raw = String(c.rpDate || '').trim();
+        if (raw) {
+            const iso = raw.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+            if (iso) {
+                const cand = vnScalFmtYmd(parseInt(iso[1], 10), parseInt(iso[2], 10), parseInt(iso[3], 10));
+                if (vnScalParseYmd(cand)) return cand;
+            }
+            const ko = raw.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+            if (ko) {
+                const cand = vnScalFmtYmd(defYear, parseInt(ko[1], 10), parseInt(ko[2], 10));
+                if (vnScalParseYmd(cand)) return cand;
+            }
+            const md = raw.match(/(?<!\d)(\d{1,2})\/(\d{1,2})(?!\d)/);
+            if (md) {
+                const cand = vnScalFmtYmd(defYear, parseInt(md[1], 10), parseInt(md[2], 10));
+                if (vnScalParseYmd(cand)) return cand;
+            }
+        }
+        return vnScalAddDays(c.calStartDate || '2026-04-06', Math.max(0, (Number(c.day) || 1) - 1));
+    }
+    function vnScalGetProduceMilestones(cal) {
+        const c = cal || vnGetCalState();
+        if (!c.active) return [];
+        const today = vnScalGetTodayYmd(c);
+        const sIdx = Math.max(0, Math.min(Number(c.seasonIdx) || 0, VN_CAL_SEASONS.length - 1));
+        const curDDay = Math.max(0, Number(c.dDay) || 0);
+        const out = [];
+        let accDate = vnScalAddDays(today, curDDay);
+        for (let i = sIdx; i < VN_CAL_SEASONS.length; i++) {
+            const st = VN_CAL_SEASONS[i];
+            if (i > sIdx) {
+                const span = Math.max(1, Number(c.customDays?.[i]) || st.defaultDays || 7);
+                accDate = vnScalAddDays(accDate, span);
+            }
+            out.push({
+                seasonIdx: i,
+                name: st.name,
+                venue: st.venue,
+                date: accDate,
+                dDay: vnScalDiffDays(today, accDate),
+                isCurrent: i === sIdx
+            });
+        }
+        return out;
+    }
+    function vnScalGetAllAnniversaries(cal) {
+        const c = cal || vnGetCalState();
+        const list = [];
+        if (c.showBirthdays !== false) {
+            for (const b of VN_DEFAULT_BIRTHDAYS) {
+                list.push({ ...b, isBuiltin: true, rpAuto: b.rpAuto !== false });
+            }
+        }
+        for (const a of (Array.isArray(c.anniversaries) ? c.anniversaries : [])) {
+            if (!a || !a.title) continue;
+            list.push({ ...a, isBuiltin: false, rpAuto: a.rpAuto !== false });
+        }
+        return list;
+    }
+    function vnScalAnnivMatchesYmd(item, ymd) {
+        if (!item || !ymd) return false;
+        if (item.repeatYearly !== false) {
+            const mmdd = item.mmdd || (typeof item.date === 'string' && item.date.length >= 10 ? item.date.slice(5, 10) : '');
+            return !!(mmdd && ymd.slice(5, 10) === mmdd);
+        }
+        return item.date === ymd;
+    }
+    function vnScalNextOccurrenceYmd(item, todayYmd) {
+        const base = vnScalParseYmd(todayYmd) || new Date(2026, 3, 6);
+        if (item.repeatYearly === false) {
+            const target = vnScalParseYmd(item.date) ? item.date : todayYmd;
+            return { ymd: target, dDay: vnScalDiffDays(todayYmd, target) };
+        }
+        const mmdd = item.mmdd || (typeof item.date === 'string' && item.date.length >= 10 ? item.date.slice(5, 10) : '01-01');
+        const parts = mmdd.split('-');
+        const mo = parseInt(parts[0], 10) || 1;
+        const da = parseInt(parts[1], 10) || 1;
+        const yr = base.getFullYear();
+        let cand = vnScalFmtYmd(yr, mo, da);
+        if (!vnScalParseYmd(cand)) cand = vnScalFmtYmd(yr, mo, Math.min(da, 28));
+        let diff = vnScalDiffDays(todayYmd, cand);
+        if (diff < 0) {
+            let nextCand = vnScalFmtYmd(yr + 1, mo, da);
+            if (!vnScalParseYmd(nextCand)) nextCand = vnScalFmtYmd(yr + 1, mo, Math.min(da, 28));
+            cand = nextCand;
+            diff = vnScalDiffDays(todayYmd, cand);
+        }
+        return { ymd: cand, dDay: diff };
+    }
+    function vnScalItemsForDate(cal, ymd) {
+        const c = cal || vnGetCalState();
+        const milestones = vnScalGetProduceMilestones(c).filter(m => m.date === ymd);
+        const anniversaries = vnScalGetAllAnniversaries(c).filter(a => vnScalAnnivMatchesYmd(a, ymd));
+        const events = (Array.isArray(c.events) ? c.events : []).filter(e => e && e.date === ymd);
+        return { milestones, anniversaries, events };
+    }
+    function vnScalGetTodayBadgeCount(cal) {
+        const c = cal || vnGetCalState();
+        const today = vnScalGetTodayYmd(c);
+        const { milestones, anniversaries, events } = vnScalItemsForDate(c, today);
+        const openEv = events.filter(e => !e.done).length;
+        const ddayHit = milestones.length > 0 ? 1 : 0;
+        return openEv + anniversaries.length + ddayHit;
+    }
+    function vnBuildCalendarRpContext(cal) {
+        const c = cal || vnGetCalState();
+        const today = vnScalGetTodayYmd(c);
+        const lines = [];
+        const sigParts = [`today:${today}`];
+
+        // 1) 프로듀스 D-Day (활성화 && D-3 이내)
+        if (c.active) {
+            const ms = vnScalGetProduceMilestones(c);
+            const cur = ms[0];
+            if (cur && cur.dDay >= 0 && cur.dDay <= 3) {
+                const tag = cur.dDay === 0 ? '오늘 D-DAY!' : `D-${cur.dDay}`;
+                lines.push(`- [프로듀스 ${tag}] ${cur.name} (장소: ${cur.venue})`);
+                sigParts.push(`prod:${cur.seasonIdx}:${cur.dDay}:${cur.date}`);
+            }
+        }
+        // 2) 기념일 / 공식 생일 (오늘 ~ 내일)
+        for (const a of vnScalGetAllAnniversaries(c)) {
+            if (a.rpAuto === false) continue;
+            const occ = vnScalNextOccurrenceYmd(a, today);
+            if (occ.dDay === 0 || occ.dDay === 1) {
+                const when = occ.dDay === 0 ? '오늘' : '내일';
+                const memo = a.memo ? ` — ${a.memo}` : '';
+                lines.push(`- [${when} 기념일] ${a.icon || '💖'} ${a.title}${memo}`);
+                sigParts.push(`anniv:${a.id || a.title}:${occ.dDay}`);
+            }
+        }
+        // 3) 커스텀 일정 (오늘 ~ 3일 이내, 미완료 & RP 자동 반영 ON)
+        const evs = (Array.isArray(c.events) ? c.events : [])
+            .filter(e => e && e.title && !e.done && e.rpAuto !== false)
+            .map(e => ({ e, diff: vnScalDiffDays(today, e.date) }))
+            .filter(x => x.diff >= 0 && x.diff <= 3)
+            .sort((a, b) => a.diff - b.diff || String(a.e.timeSlot || '').localeCompare(String(b.e.timeSlot || '')));
+        for (const { e, diff } of evs) {
+            const when = diff === 0 ? '오늘' : (diff === 1 ? '내일' : `D-${diff}`);
+            const slotTxt = e.timeSlot && e.timeSlot !== '종일' ? `/${e.timeSlot}` : '';
+            const locTxt = e.loc ? ` (장소: ${e.loc})` : '';
+            const memoTxt = e.memo ? ` — ${e.memo}` : '';
+            lines.push(`- [${when}${slotTxt}] ${e.title}${locTxt}${memoTxt}`);
+            sigParts.push(`ev:${e.id || e.title}:${e.date}:${e.timeSlot || ''}:${e.title}:${e.loc || ''}:${e.memo || ''}`);
+        }
+        return { text: lines.join('\n'), sig: lines.length ? sigParts.join('|') : '' };
+    }
+    function vnScalFormatDDayLabel(d) {
+        if (d === 0) return 'D-DAY!';
+        return d > 0 ? `D-${d}` : `D+${Math.abs(d)}`;
+    }
+    function vnScalEnsureViewInit(cal) {
+        const today = vnScalGetTodayYmd(cal);
+        if (!vnScalSelectedYmd || !vnScalParseYmd(vnScalSelectedYmd)) vnScalSelectedYmd = today;
+        const dt = vnScalParseYmd(vnScalSelectedYmd) || vnScalParseYmd(today) || new Date(2026, 3, 6);
+        if (!vnScalViewYear || !vnScalViewMonth) {
+            vnScalViewYear = dt.getFullYear();
+            vnScalViewMonth = dt.getMonth() + 1;
+        }
+        return today;
+    }
+    function vnScalRenderScreen(cal) {
+        const c = cal || vnGetCalState();
+        const today = vnScalEnsureViewInit(c);
+        const milestones = vnScalGetProduceMilestones(c);
+        const curMs = milestones[0] || null;
+        const avMap = typeof vnGetCharAvatarMap === 'function' ? vnGetCharAvatarMap() : {};
+        const renderAnnivLead = (a) => {
+            const av = a?.charKey ? avMap[a.charKey] : '';
+            return av
+                ? `<img class="hb-scal-av" src="${esc(av)}" alt="${esc(a.title)}">`
+                : esc(a?.icon || '💖');
+        };
+
+        let bodyHtml = '';
+        if (vnScalViewTab === 'month') {
+            const firstDt = new Date(vnScalViewYear, vnScalViewMonth - 1, 1);
+            const firstDow = firstDt.getDay();
+            const daysInMonth = new Date(vnScalViewYear, vnScalViewMonth, 0).getDate();
+            const prevDays = new Date(vnScalViewYear, vnScalViewMonth - 1, 0).getDate();
+            const cells = [];
+            for (let i = 0; i < firstDow; i++) {
+                const d = prevDays - firstDow + 1 + i;
+                const pm = vnScalViewMonth === 1 ? 12 : vnScalViewMonth - 1;
+                const py = vnScalViewMonth === 1 ? vnScalViewYear - 1 : vnScalViewYear;
+                const ymd = vnScalFmtYmd(py, pm, d);
+                cells.push({ ymd, day: d, isOther: true, dow: i % 7 });
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const ymd = vnScalFmtYmd(vnScalViewYear, vnScalViewMonth, d);
+                cells.push({ ymd, day: d, isOther: false, dow: (firstDow + d - 1) % 7 });
+            }
+            const rem = (7 - (cells.length % 7)) % 7;
+            for (let i = 1; i <= rem; i++) {
+                const nm = vnScalViewMonth === 12 ? 1 : vnScalViewMonth + 1;
+                const ny = vnScalViewMonth === 12 ? vnScalViewYear + 1 : vnScalViewYear;
+                const ymd = vnScalFmtYmd(ny, nm, i);
+                cells.push({ ymd, day: i, isOther: true, dow: (cells.length) % 7 });
+            }
+
+            const gridHtml = cells.map(cell => {
+                const info = vnScalItemsForDate(c, cell.ymd);
+                const dots = [];
+                if (info.milestones.length) dots.push('<span class="hb-scal-dot dot-prod" title="프로듀스 심사"></span>');
+                if (info.anniversaries.length) dots.push('<span class="hb-scal-dot dot-anniv" title="기념일/생일"></span>');
+                if (info.events.length) dots.push('<span class="hb-scal-dot dot-ev" title="커스텀 일정"></span>');
+                const cls = [
+                    'hb-scal-cell',
+                    cell.isOther ? 'is-other' : '',
+                    cell.ymd === today ? 'is-today' : '',
+                    cell.ymd === vnScalSelectedYmd ? 'is-sel' : '',
+                    cell.dow === 0 ? 'is-sun' : (cell.dow === 6 ? 'is-sat' : '')
+                ].filter(Boolean).join(' ');
+                return `<button type="button" class="${cls}" data-scal-date="${cell.ymd}"><span class="hb-scal-num">${cell.day}</span><span class="hb-scal-dots">${dots.join('')}</span></button>`;
+            }).join('');
+
+            const selInfo = vnScalItemsForDate(c, vnScalSelectedYmd);
+            const selDiff = vnScalDiffDays(today, vnScalSelectedYmd);
+            const selDiffTxt = selDiff === 0 ? '오늘' : vnScalFormatDDayLabel(selDiff);
+
+            const prodBannerHtml = curMs ? `
+<div class="hb-scal-prod-bar">
+  <div style="min-width:0;flex:1;">
+    <div style="font-size:10px;font-weight:900;color:#fde68a;letter-spacing:0.06em;">PRODUCE D-DAY</div>
+    <div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎤 ${esc(curMs.name)} · ${vnScalFormatDDayLabel(curMs.dDay)} <span style="font-size:10.5px;font-weight:700;color:#cbd5e1;">(${vnScalFormatKoDate(curMs.date)})</span></div>
+  </div>
+  <div style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0;">
+    <button type="button" class="hb-scal-mini-dark" id="hb-scal-dday-minus">-1</button>
+    <button type="button" class="hb-scal-mini-dark" id="hb-scal-dday-plus">+1</button>
+    <button type="button" class="hb-scal-mini-dark" id="hb-scal-goto-prod" title="프로듀스 일정으로 이동">↗</button>
+  </div>
+</div>` : '';
+
+            const msItemsHtml = selInfo.milestones.map(m => `
+<div class="hb-scal-item is-prod">
+  <div class="hb-scal-item-main">
+    <div class="hb-scal-item-title">🎤 ${esc(m.name)} <span class="hb-scal-tag is-prod">${vnScalFormatDDayLabel(m.dDay)}</span></div>
+    <div class="hb-scal-item-sub">${esc(m.venue)} · 프로듀스 일정 자동 연동</div>
+  </div>
+</div>`).join('');
+
+            const annivItemsHtml = selInfo.anniversaries.map(a => `
+<div class="hb-scal-item is-anniv">
+  <div class="hb-scal-item-main">
+    <div class="hb-scal-item-title">${renderAnnivLead(a)} ${esc(a.title)} <span class="hb-scal-tag is-anniv">${a.isBuiltin ? '공식 생일' : '기념일'}</span></div>
+    ${a.memo ? `<div class="hb-scal-item-sub">${esc(a.memo)}</div>` : ''}
+  </div>
+</div>`).join('');
+
+            const evItemsHtml = selInfo.events.map(e => `
+<div class="hb-scal-item is-ev ${e.done ? 'is-done' : ''}">
+  <div class="hb-scal-item-main">
+    <div class="hb-scal-item-title">📌 ${esc(e.title)} ${e.timeSlot && e.timeSlot !== '종일' ? `<span class="hb-scal-tag is-ev">${esc(e.timeSlot)}</span>` : ''} ${e.rpAuto !== false ? `<span class="hb-scal-tag is-rp">RP 자동</span>` : ''}</div>
+    ${(e.loc || e.memo) ? `<div class="hb-scal-item-sub">${e.loc ? `📍 ${esc(e.loc)}` : ''}${e.loc && e.memo ? ' · ' : ''}${esc(e.memo || '')}</div>` : ''}
+  </div>
+  <div class="hb-scal-item-acts">
+    <button type="button" class="hb-scal-ico-btn ${e.rpAuto !== false ? 'on' : ''}" data-scal-ev-rp="${esc(e.id)}" title="RP 자동 반영 토글">RP</button>
+    <button type="button" class="hb-scal-ico-btn ${e.done ? 'on' : ''}" data-scal-ev-done="${esc(e.id)}" title="완료 토글">✓</button>
+    <button type="button" class="hb-scal-ico-btn" data-scal-ev-send="${esc(e.id)}" title="지금 바로 RP에 반영">📤</button>
+    <button type="button" class="hb-scal-ico-btn is-del" data-scal-ev-del="${esc(e.id)}" title="일정 삭제">✕</button>
+  </div>
+</div>`).join('');
+
+            const addFormHtml = vnScalAddOpen ? `
+<div class="hb-scal-form">
+  <input type="text" class="hb-scal-in" id="hb-scal-ev-title" placeholder="일정 제목 (예: 테마리와 카페 데이트)" maxlength="60">
+  <div class="hb-scal-form-row">
+    <input type="date" class="hb-scal-in" id="hb-scal-ev-date" value="${esc(vnScalSelectedYmd)}">
+    <select class="hb-scal-in" id="hb-scal-ev-slot">
+      <option value="종일">종일</option>
+      <option value="아침">아침</option>
+      <option value="방과후" selected>방과후</option>
+      <option value="밤">밤</option>
+    </select>
+  </div>
+  <input type="text" class="hb-scal-in" id="hb-scal-ev-loc" placeholder="장소 (선택)" maxlength="40">
+  <input type="text" class="hb-scal-in" id="hb-scal-ev-memo" placeholder="메모 / RP 힌트 (선택)" maxlength="120">
+  <div class="hb-scal-form-foot">
+    <label class="hb-scal-chk"><input type="checkbox" id="hb-scal-ev-auto" checked> RP 자동 반영</label>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-ev-cancel">취소</button>
+      <button type="button" class="hb-scal-save-btn" id="hb-scal-ev-save">추가</button>
+    </div>
+  </div>
+</div>` : '';
+
+            const hasAny = msItemsHtml || annivItemsHtml || evItemsHtml;
+            bodyHtml = `
+${prodBannerHtml}
+<div class="hb-scal-card">
+  <div class="hb-scal-mnav">
+    <button type="button" class="hb-cal-mini-btn" id="hb-scal-prev-mo">◀</button>
+    <span class="hb-scal-mtitle">${vnScalViewYear}년 ${vnScalViewMonth}월</span>
+    <button type="button" class="hb-cal-mini-btn" id="hb-scal-next-mo">▶</button>
+  </div>
+  <div class="hb-scal-dow">
+    <span class="is-sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="is-sat">토</span>
+  </div>
+  <div class="hb-scal-grid">${gridHtml}</div>
+  <div class="hb-scal-legend">
+    <span><i class="hb-scal-dot dot-prod"></i> 프로듀스 D-Day</span>
+    <span><i class="hb-scal-dot dot-anniv"></i> 기념일·생일</span>
+    <span><i class="hb-scal-dot dot-ev"></i> 일정</span>
+  </div>
+</div>
+<div class="hb-scal-card">
+  <div class="hb-scal-agenda-hd">
+    <span>${esc(vnScalFormatKoDate(vnScalSelectedYmd))} <em class="hb-scal-diff">${selDiffTxt}</em></span>
+    <button type="button" class="hb-scal-add-btn" id="hb-scal-ev-toggle">${vnScalAddOpen ? '닫기' : '+ 일정 추가'}</button>
+  </div>
+  ${addFormHtml}
+  <div class="hb-scal-list">${hasAny ? (msItemsHtml + annivItemsHtml + evItemsHtml) : '<div class="hb-scal-empty">등록된 일정이 없어요.</div>'}</div>
+</div>`;
+        } else if (vnScalViewTab === 'anniv') {
+            const annivs = vnScalGetAllAnniversaries(c)
+                .map(a => ({ a, occ: vnScalNextOccurrenceYmd(a, today) }))
+                .sort((x, y) => {
+                    const ax = x.occ.dDay < 0 ? 99999 + Math.abs(x.occ.dDay) : x.occ.dDay;
+                    const ay = y.occ.dDay < 0 ? 99999 + Math.abs(y.occ.dDay) : y.occ.dDay;
+                    return ax - ay;
+                });
+            const addAnnivHtml = vnScalAnnivAddOpen ? `
+<div class="hb-scal-form">
+  <input type="text" class="hb-scal-in" id="hb-scal-an-title" placeholder="기념일 이름 (예: 첫 합동 라이브 기념일)" maxlength="60">
+  <div class="hb-scal-form-row">
+    <input type="date" class="hb-scal-in" id="hb-scal-an-date" value="${esc(vnScalSelectedYmd)}">
+    <select class="hb-scal-in" id="hb-scal-an-icon">
+      ${VN_SCAL_ANNIV_ICONS.map(ic => `<option value="${ic}">${ic}</option>`).join('')}
+    </select>
+  </div>
+  <input type="text" class="hb-scal-in" id="hb-scal-an-memo" placeholder="메모 (선택)" maxlength="100">
+  <div class="hb-scal-form-foot">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <label class="hb-scal-chk"><input type="checkbox" id="hb-scal-an-repeat" checked> 매년 반복</label>
+      <label class="hb-scal-chk"><input type="checkbox" id="hb-scal-an-auto" checked> RP 자동 반영</label>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-an-cancel">취소</button>
+      <button type="button" class="hb-scal-save-btn" id="hb-scal-an-save">등록</button>
+    </div>
+  </div>
+</div>` : '';
+            const rowsHtml = annivs.map(({ a, occ }) => `
+<div class="hb-scal-item is-anniv">
+  <div class="hb-scal-item-main">
+    <div class="hb-scal-item-title">${renderAnnivLead(a)} ${esc(a.title)} <span class="hb-scal-tag is-anniv">${vnScalFormatDDayLabel(occ.dDay)}</span></div>
+    <div class="hb-scal-item-sub">${esc(vnScalFormatKoDate(occ.ymd))}${a.repeatYearly !== false ? ' · 매년' : ''}${a.isBuiltin ? ' · 공식' : ''}${a.memo ? ` · ${esc(a.memo)}` : ''}</div>
+  </div>
+  <div class="hb-scal-item-acts">
+    ${!a.isBuiltin ? `<button type="button" class="hb-scal-ico-btn is-del" data-scal-an-del="${esc(a.id)}" title="기념일 삭제">✕</button>` : ''}
+  </div>
+</div>`).join('');
+            bodyHtml = `
+<div class="hb-scal-card">
+  <div class="hb-scal-agenda-hd" style="flex-wrap:wrap;gap:6px;">
+    <label class="hb-scal-chk" style="font-weight:800;"><input type="checkbox" id="hb-scal-toggle-bday" ${c.showBirthdays !== false ? 'checked' : ''}> 🎂 아이돌 공식 생일 표시</label>
+    <button type="button" class="hb-scal-add-btn" id="hb-scal-an-toggle">${vnScalAnnivAddOpen ? '닫기' : '+ 기념일 추가'}</button>
+  </div>
+  ${addAnnivHtml}
+  <div class="hb-scal-list">${rowsHtml || '<div class="hb-scal-empty">등록된 기념일이 없어요.</div>'}</div>
+</div>`;
+        } else {
+            const sIdx = Math.max(0, Math.min(Number(c.seasonIdx) || 0, VN_CAL_SEASONS.length - 1));
+            const curSeason = VN_CAL_SEASONS[sIdx];
+            const msByIdx = {};
+            for (const m of milestones) msByIdx[m.seasonIdx] = m;
+            const stageRows = VN_CAL_SEASONS.map((st, idx) => {
+                const ms = msByIdx[idx];
+                const isDone = c.active && idx < sIdx;
+                const isCur = c.active && idx === sIdx;
+                const spanVal = Math.max(1, Number(c.customDays?.[idx]) || st.defaultDays || 7);
+                const dateTxt = isDone ? '✓ 완료' : (ms ? `${vnScalFormatKoDate(ms.date)} (${vnScalFormatDDayLabel(ms.dDay)})` : '자유 일상 모드');
+                return `
+<div class="hb-scal-stage-row ${isCur ? 'is-cur' : ''} ${isDone ? 'is-done' : ''}">
+  <div style="min-width:0;flex:1;">
+    <div style="font-size:12px;font-weight:900;">STAGE 0${idx + 1} · ${esc(st.name)}</div>
+    <div style="font-size:10.5px;color:#64748b;">${esc(st.venue)} · <strong>${esc(dateTxt)}</strong></div>
+  </div>
+  <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+    <span style="font-size:10px;color:#64748b;font-weight:700;">기간</span>
+    <input type="number" min="1" max="90" class="hb-scal-num-in" data-scal-span="${idx}" value="${spanVal}">
+    <span style="font-size:10px;color:#64748b;font-weight:700;">일</span>
+  </div>
+</div>`;
+            }).join('');
+            bodyHtml = `
+<div class="hb-scal-card">
+  <div class="hb-scal-agenda-hd">
+    <span>🎤 프로듀스 D-Day 자동 연동</span>
+    <button type="button" class="hb-cal-mini-btn" id="hb-scal-prod-toggle">${c.active ? '⏸ 자유 일상으로' : '▶ 시즌 활성화'}</button>
+  </div>
+  <div style="font-size:11px;color:#64748b;line-height:1.45;">여기서 일수를 바꾸거나 <strong>프로듀스 일정</strong> 앱에서 D-Day를 조정하면, 월간 달력 핀과 RP 반영 일정이 즉시 자동 계산돼요.</div>
+  <div class="hb-scal-stage-row is-cur" style="margin-top:4px;">
+    <div>
+      <div style="font-size:11px;font-weight:800;color:#9a3412;">현재 목표: ${esc(curSeason.name)}</div>
+      <div style="font-size:10.5px;color:#64748b;">RP 오늘: ${esc(vnScalFormatKoDate(today))}</div>
+    </div>
+    <div style="display:inline-flex;align-items:center;gap:4px;">
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-cur-minus">-1</button>
+      <input type="number" min="0" max="120" class="hb-scal-num-in" id="hb-scal-cur-dday" value="${Math.max(0, Number(c.dDay) || 0)}">
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-cur-plus">+1</button>
+    </div>
+  </div>
+  <div class="hb-scal-list" style="margin-top:6px;">${stageRows}</div>
+</div>`;
+        }
+
+        const dateEditHtml = vnScalDateEditOpen ? `
+<div class="hb-scal-date-pop">
+  <span style="font-size:11px;font-weight:800;">RP 오늘 날짜</span>
+  <input type="date" class="hb-scal-in" id="hb-scal-rpdate-in" value="${esc(today)}" style="flex:1;min-width:0;">
+  <button type="button" class="hb-scal-save-btn" id="hb-scal-rpdate-save">적용</button>
+</div>` : '';
+
+        return `
+<div class="hb-scal-wrap">
+  <div class="hb-scal-hd">
+    <button type="button" class="hb-pnote-back" id="hb-tab-back-home">◀ 홈</button>
+    <span class="hb-scal-title">🗓️ 달력</span>
+    <div style="display:inline-flex;gap:4px;">
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-date-edit">✎ 날짜</button>
+      <button type="button" class="hb-cal-mini-btn" id="hb-scal-go-today">오늘</button>
+    </div>
+  </div>
+  ${dateEditHtml}
+  <div class="hb-scal-tabs">
+    <button type="button" class="hb-scal-tab ${vnScalViewTab === 'month' ? 'on' : ''}" data-scal-tab="month">📅 월간</button>
+    <button type="button" class="hb-scal-tab ${vnScalViewTab === 'anniv' ? 'on' : ''}" data-scal-tab="anniv">💝 기념일</button>
+    <button type="button" class="hb-scal-tab ${vnScalViewTab === 'dday' ? 'on' : ''}" data-scal-tab="dday">🎤 프로듀스 연동</button>
+  </div>
+  <div class="hb-scal-bd">${bodyHtml}</div>
+</div>`;
+    }
+    function vnScalBindEvents(modal, cal) {
+        const c = cal || vnGetCalState();
+        const commit = (refreshStage = false) => {
+            c.rpDirty = true;
+            void vnSaveBondState();
+            void vnSyncCalToRisuChat();
+            if (refreshStage) vnRenderStage();
+            vnRenderSubModal();
+        };
+        modal.querySelectorAll('[data-scal-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                vnScalViewTab = btn.getAttribute('data-scal-tab') || 'month';
+                vnRenderSubModal();
+            });
+        });
+        document.getElementById('hb-scal-date-edit')?.addEventListener('click', () => {
+            vnScalDateEditOpen = !vnScalDateEditOpen;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-rpdate-save')?.addEventListener('click', () => {
+            const val = String(document.getElementById('hb-scal-rpdate-in')?.value || '').trim();
+            const dt = vnScalParseYmd(val);
+            if (!dt) return;
+            c.calYear = dt.getFullYear();
+            c.rpDate = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${VN_SCAL_DOW_KO[dt.getDay()]})`;
+            c.calStartDate = vnScalAddDays(val, -Math.max(0, (Number(c.day) || 1) - 1));
+            vnScalSelectedYmd = val;
+            vnScalViewYear = dt.getFullYear();
+            vnScalViewMonth = dt.getMonth() + 1;
+            vnScalDateEditOpen = false;
+            commit(true);
+            vnShowToast(`📅 오늘 날짜를 ${c.rpDate}로 맞췄어요.`);
+        });
+        document.getElementById('hb-scal-go-today')?.addEventListener('click', () => {
+            const today = vnScalGetTodayYmd(c);
+            const dt = vnScalParseYmd(today);
+            vnScalSelectedYmd = today;
+            if (dt) {
+                vnScalViewYear = dt.getFullYear();
+                vnScalViewMonth = dt.getMonth() + 1;
+            }
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-prev-mo')?.addEventListener('click', () => {
+            vnScalViewMonth -= 1;
+            if (vnScalViewMonth < 1) { vnScalViewMonth = 12; vnScalViewYear -= 1; }
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-next-mo')?.addEventListener('click', () => {
+            vnScalViewMonth += 1;
+            if (vnScalViewMonth > 12) { vnScalViewMonth = 1; vnScalViewYear += 1; }
+            vnRenderSubModal();
+        });
+        modal.querySelectorAll('[data-scal-date]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const ymd = btn.getAttribute('data-scal-date');
+                if (!ymd) return;
+                vnScalSelectedYmd = ymd;
+                const dt = vnScalParseYmd(ymd);
+                if (dt) { vnScalViewYear = dt.getFullYear(); vnScalViewMonth = dt.getMonth() + 1; }
+                vnRenderSubModal();
+            });
+        });
+        document.getElementById('hb-scal-dday-minus')?.addEventListener('click', () => {
+            c.dDay = Math.max(0, (Number(c.dDay) || 0) - 1);
+            commit(true);
+        });
+        document.getElementById('hb-scal-dday-plus')?.addEventListener('click', () => {
+            c.dDay = Math.min(120, (Number(c.dDay) || 0) + 1);
+            commit(true);
+        });
+        document.getElementById('hb-scal-goto-prod')?.addEventListener('click', () => {
+            vnTabScreen = 'cal';
+            vnTabStagePopupIdx = null;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-ev-toggle')?.addEventListener('click', () => {
+            vnScalAddOpen = !vnScalAddOpen;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-ev-cancel')?.addEventListener('click', () => {
+            vnScalAddOpen = false;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-ev-save')?.addEventListener('click', () => {
+            const title = String(document.getElementById('hb-scal-ev-title')?.value || '').trim();
+            if (!title) { vnShowToast('일정 제목을 입력해 주세요!'); return; }
+            const date = String(document.getElementById('hb-scal-ev-date')?.value || vnScalSelectedYmd).trim();
+            if (!vnScalParseYmd(date)) { vnShowToast('올바른 날짜를 선택해 주세요!'); return; }
+            const timeSlot = String(document.getElementById('hb-scal-ev-slot')?.value || '종일');
+            const loc = String(document.getElementById('hb-scal-ev-loc')?.value || '').trim();
+            const memo = String(document.getElementById('hb-scal-ev-memo')?.value || '').trim();
+            const rpAuto = !!document.getElementById('hb-scal-ev-auto')?.checked;
+            c.events.push({
+                id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title, date, timeSlot, loc, memo, rpAuto, done: false
+            });
+            vnScalSelectedYmd = date;
+            const dt = vnScalParseYmd(date);
+            if (dt) { vnScalViewYear = dt.getFullYear(); vnScalViewMonth = dt.getMonth() + 1; }
+            vnScalAddOpen = false;
+            commit(false);
+            vnShowToast(`📌 '${title}' 일정을 추가했어요!`);
+        });
+        modal.querySelectorAll('[data-scal-ev-rp]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-scal-ev-rp');
+                const ev = c.events.find(x => x && x.id === id);
+                if (!ev) return;
+                ev.rpAuto = ev.rpAuto === false;
+                commit(false);
+            });
+        });
+        modal.querySelectorAll('[data-scal-ev-done]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-scal-ev-done');
+                const ev = c.events.find(x => x && x.id === id);
+                if (!ev) return;
+                ev.done = !ev.done;
+                commit(false);
+            });
+        });
+        modal.querySelectorAll('[data-scal-ev-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-scal-ev-del');
+                c.events = c.events.filter(x => x && x.id !== id);
+                commit(false);
+            });
+        });
+        modal.querySelectorAll('[data-scal-ev-send]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (vnWaitingResponse) { vnShowToast('다음 응답 생성 중에는 전송할 수 없어요.'); return; }
+                const id = btn.getAttribute('data-scal-ev-send');
+                const ev = c.events.find(x => x && x.id === id);
+                if (!ev) return;
+                const slotTxt = ev.timeSlot && ev.timeSlot !== '종일' ? `/${ev.timeSlot}` : '';
+                const locTxt = ev.loc ? ` (장소: ${ev.loc})` : '';
+                const memoTxt = ev.memo ? ` — ${ev.memo}` : '';
+                const msg = `[📅 달력 일정 참고]\n- [${vnScalFormatKoDate(ev.date)}${slotTxt}] ${ev.title}${locTxt}${memoTxt}\n\n위 일정을 바탕으로 자연스럽게 장면을 이어가 줘.`;
+                vnSubModal = null;
+                void vnSendToRisuChat(msg);
+            });
+        });
+        document.getElementById('hb-scal-toggle-bday')?.addEventListener('change', (ev) => {
+            c.showBirthdays = !!ev.target?.checked;
+            commit(false);
+        });
+        document.getElementById('hb-scal-an-toggle')?.addEventListener('click', () => {
+            vnScalAnnivAddOpen = !vnScalAnnivAddOpen;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-an-cancel')?.addEventListener('click', () => {
+            vnScalAnnivAddOpen = false;
+            vnRenderSubModal();
+        });
+        document.getElementById('hb-scal-an-save')?.addEventListener('click', () => {
+            const title = String(document.getElementById('hb-scal-an-title')?.value || '').trim();
+            if (!title) { vnShowToast('기념일 이름을 입력해 주세요!'); return; }
+            const date = String(document.getElementById('hb-scal-an-date')?.value || vnScalSelectedYmd).trim();
+            if (!vnScalParseYmd(date)) { vnShowToast('올바른 날짜를 선택해 주세요!'); return; }
+            const icon = String(document.getElementById('hb-scal-an-icon')?.value || '💖');
+            const memo = String(document.getElementById('hb-scal-an-memo')?.value || '').trim();
+            const repeatYearly = !!document.getElementById('hb-scal-an-repeat')?.checked;
+            const rpAuto = !!document.getElementById('hb-scal-an-auto')?.checked;
+            c.anniversaries.push({
+                id: `an_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title, date, mmdd: date.slice(5, 10), icon, memo, repeatYearly, rpAuto
+            });
+            vnScalAnnivAddOpen = false;
+            commit(false);
+            vnShowToast(`${icon} '${title}' 기념일을 등록했어요!`);
+        });
+        modal.querySelectorAll('[data-scal-an-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-scal-an-del');
+                c.anniversaries = c.anniversaries.filter(x => x && x.id !== id);
+                commit(false);
+            });
+        });
+        document.getElementById('hb-scal-prod-toggle')?.addEventListener('click', () => {
+            c.active = !c.active;
+            if (c.active && c.dDay == null) c.dDay = Number(c.customDays?.[c.seasonIdx || 0]) || 7;
+            commit(true);
+        });
+        document.getElementById('hb-scal-cur-minus')?.addEventListener('click', () => {
+            c.dDay = Math.max(0, (Number(c.dDay) || 0) - 1);
+            commit(true);
+        });
+        document.getElementById('hb-scal-cur-plus')?.addEventListener('click', () => {
+            c.dDay = Math.min(120, (Number(c.dDay) || 0) + 1);
+            commit(true);
+        });
+        document.getElementById('hb-scal-cur-dday')?.addEventListener('change', (ev) => {
+            const v = Math.max(0, Math.min(120, parseInt(ev.target?.value, 10) || 0));
+            c.dDay = v;
+            commit(true);
+        });
+        modal.querySelectorAll('[data-scal-span]').forEach(inp => {
+            inp.addEventListener('change', () => {
+                const idx = parseInt(inp.getAttribute('data-scal-span'), 10);
+                if (!Number.isFinite(idx) || idx < 0 || idx >= VN_CAL_SEASONS.length) return;
+                const v = Math.max(1, Math.min(90, parseInt(inp.value, 10) || VN_CAL_SEASONS[idx].defaultDays));
+                c.customDays[idx] = v;
+                if (c.active && idx === (c.seasonIdx || 0) && (Number(c.day) || 1) === 1) {
+                    c.dDay = v;
+                }
+                commit(true);
+            });
+        });
     }
 
     function vnAdvanceTimeSlot(count = 1) {
@@ -16960,7 +17710,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         out = out.replace(/^[ \t]*<img\b[^>]*src\s*=\s*["'](https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/[^"']+)["'][^>]*>[ \t]*$/gmi, (full, u) => {
             return isStandingSrc(u) ? '' : full;
         });
-        out = out.replace(/^[ \t]*\[\^([A-Za-z]+\.[A-Za-z]+)\^\][ \t]*$/gm, (full, assetName) => {
+        out = out.replace(/^[ \t]*\[\^([A-Za-z]+(?:\.[A-Za-z]+){1,3})(?:\.(?:webp|png))?\^\][ \t]*$/gm, (full, assetName) => {
             return vnClassifyAsset(assetName).kind === 'standing' ? '' : full;
         });
         out = out.replace(/\n{3,}/g, '\n\n');
@@ -17009,19 +17759,48 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return targets;
     }
 
-    function vnBuildAuxStandingTag(charKey, emotion, level) {
-        const ck = VN_R2_CHAR_CASING[String(charKey || '').trim().toLowerCase()];
+    function vnBuildAuxStandingTag(charKey, emotion, level, outfit) {
+        const lowChar = String(charKey || '').trim().toLowerCase();
+        const ck = VN_R2_CHAR_CASING[lowChar];
         if (!ck) return null;
         let emo = String(emotion || 'neutral').trim().toLowerCase();
         if (VN_AUX_EMO_ALIAS[emo]) emo = VN_AUX_EMO_ALIAS[emo];
         if (emo !== 'neutral' && !VN_R2_EMO_FAMILIES.has(emo)) emo = 'neutral';
         let lvl = String(level || 'clear').trim().toLowerCase();
         if (!VN_R2_EMO_LEVELS.has(lvl)) lvl = 'clear';
-        const file = emo === 'neutral' ? `${ck}.neutral.webp` : `${ck}.${emo}.${lvl}.webp`;
+        let outCode = String(outfit || '').trim().toLowerCase();
+        if (!VN_R2_OUTFIT_CODES.has(outCode) || !VN_R2_OUTFIT_WHITELIST[outCode]?.has(lowChar)) {
+            outCode = '';
+        }
+        const prefix = outCode ? `${ck}.${outCode}` : ck;
+        const file = emo === 'neutral' ? `${prefix}.neutral.webp` : `${prefix}.${emo}.${lvl}.webp`;
         return {
             file,
             html: `<div class="gaku-illust">\n  <img src="${VN_R2_BASE}/emo/${file}">\n</div>`
         };
+    }
+
+    function vnExtractPrevTurnOutfits(msgs, beforeIdx) {
+        const found = {};
+        if (!Array.isArray(msgs) || beforeIdx <= 0) return found;
+        const start = Math.max(0, beforeIdx - 12);
+        const tagRe = /(?:https:\/\/pub-e6a7b820ee3f42fea327714cc6e484cf\.r2\.dev\/emo\/|\{\{(?:raw|img|image)::)([^"'}\s>]+)|\[\^([A-Za-z]+(?:\.[A-Za-z]+){1,3})(?:\.(?:webp|png))?\^\]/gi;
+        for (let k = start; k < beforeIdx; k++) {
+            const m = msgs[k];
+            if (!m || m.role !== 'char' || vnIsTrainingQuoteTurn(m)) continue;
+            const txt = String(m.data || '');
+            let rm;
+            tagRe.lastIndex = 0;
+            while ((rm = tagRe.exec(txt)) !== null) {
+                const assetName = (rm[1] || rm[2] || '').trim();
+                if (!assetName) continue;
+                const info = vnClassifyAsset(assetName);
+                if (info.kind === 'standing' && info.charKey) {
+                    found[info.charKey] = info.outfit || '';
+                }
+            }
+        }
+        return found;
     }
 
     function vnInjectAuxStandingTags(strippedText, targets, items) {
@@ -17042,7 +17821,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         for (const t of targets) {
             const pick = byIdx.get(t.i);
             if (!pick) continue;
-            const built = vnBuildAuxStandingTag(t.charKey, pick.e ?? pick.emotion, pick.l ?? pick.level);
+            const built = vnBuildAuxStandingTag(t.charKey, pick.e ?? pick.emotion, pick.l ?? pick.level, pick.o ?? pick.outfit);
             if (!built) continue;
             if (lastFileByChar.get(t.charKey) === built.file) continue;
             lastFileByChar.set(t.charKey, built.file);
@@ -17134,15 +17913,21 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         vnAuxStandingInFlight.add(flightKey);
         try {
             const emoList = ['neutral', ...VN_R2_EMO_FAMILIES].join(', ');
+            const prevOutfits = vnExtractPrevTurnOutfits(msgs, msgIdx);
+            const activePrevSummary = Object.entries(prevOutfits)
+                .filter(([, o]) => !!o)
+                .map(([k, o]) => `${k}=${o}`)
+                .join(', ');
             const sys = [
                 'You are the visual-novel director assigning character standing emotion sprites to dialogue lines.',
-                'Choose the most fitting emotion and intensity for each numbered line from the context and dialogue.',
+                'Choose the most fitting emotion, intensity, and outfit for each numbered line from the context and dialogue.',
                 `Allowed emotions (e): ${emoList}`,
                 'Allowed levels (l): subtle, clear, overflowing (ignored when e is "neutral").',
-                'Return ONLY a valid JSON array with no prose or markdown fences: [{"i":0,"e":"happy","l":"clear"}, ...]',
+                'Optional outfit (o): omit for default/everyday/uniform clothes; "tr" for training wear during lessons/practice/workout (17 idols only, NOT Yu/Asari/Gekka/Vocal/Dance/Visual); "uw" ONLY when explicitly in underwear/changing/bath/bedtime/intimate scenes (NOT Gekka/Vocal/Dance/Visual). Keep a character\'s previous active outfit until they change clothes.',
+                'Return ONLY a valid JSON array with no prose or markdown fences: [{"i":0,"e":"happy","l":"clear"},{"i":1,"e":"shy","l":"subtle","o":"tr"}]',
                 'You may omit a line only if the character should definitely stay on their previous sprite.'
             ].join('\n');
-            const usrLines = targets.map(t =>
+            const usrLines = (activePrevSummary ? `Previous active outfits: ${activePrevSummary}\n` : '') + targets.map(t =>
                 `[${t.i}] ${t.label} (${t.charKey})${t.ctx ? ` | ctx: ${t.ctx}` : ''} | dlg: ${t.dlg}`
             ).join('\n');
             const raw = await callLLM(
@@ -19742,15 +20527,20 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
 
     function vnClassifyAsset(assetName) {
         const clean = String(assetName || '').trim();
-        if (!clean) return { kind: 'standing', charKey: null, name: '', isNsfwAction: false };
-        // Char.emotion.intensity.webp 또는 Char.emotion
+        if (!clean) return { kind: 'standing', charKey: null, outfit: '', name: '', isNsfwAction: false };
+        // Char.[outfit.]emotion.intensity.webp 또는 Char.[outfit.]emotion
         const parts = clean.replace(/\.(webp|png|jpe?g|gif)$/i, '').split('.');
         const charKey = vnResolveCharKey(parts[0]) || parts[0];
-        const emotion = (parts[1] || 'neutral').trim().toLowerCase();
-        const isStanding = VN_STANDING_EMOTIONS.has(emotion) || parts.length <= 2;
+        const p1 = (parts[1] || 'neutral').trim().toLowerCase();
+        const hasOutfit = parts.length >= 3 && VN_R2_OUTFIT_CODES.has(p1);
+        const outfit = hasOutfit ? p1 : '';
+        const emotion = hasOutfit ? (parts[2] || 'neutral').trim().toLowerCase() : p1;
+        const restLen = hasOutfit ? parts.length - 1 : parts.length;
+        const isStanding = VN_STANDING_EMOTIONS.has(emotion) || restLen <= 2;
         return {
             kind: isStanding ? 'standing' : 'cg',
             charKey,
+            outfit,
             emotion,
             name: clean,
             isNsfwAction: !isStanding && VN_NSFW_ACTIONS.has(emotion)
@@ -20142,7 +20932,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         'jealous', 'cozy'
     ]);
     const VN_R2_EMO_LEVELS = new Set(['subtle', 'clear', 'overflowing']);
-    const VN_R2_BG_LOCS = new Set(["beach-sand", "city-resistreet", "city-street", "club-entrance", "club-room", "cntry-resistreet", "cntry-street", "coastline", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "mt-top", "mt-trail", "nia-stg", "restroom", "shopping-dist", "shower", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "toilet"]);
+    const VN_R2_OUTFIT_CODES = new Set(['tr', 'uw']);
+    const VN_R2_OUTFIT_WHITELIST = {
+        tr: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'rinami', 'mao', 'sena', 'tsubame', 'rinha', 'nadeshiko', 'shion']),
+        uw: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion'])
+    };
+    const VN_R2_BG_LOCS = new Set(["beach-sand", "boutique", "city-resistreet", "city-street", "cityscape", "club-entrance", "club-room", "cntry-resistreet", "cntry-street", "coastline", "conveni", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "mt-top", "mt-trail", "nia-stg", "park", "restroom", "rstrn-street", "shopping-dist", "shoppingmall", "shower", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "supermarket", "toilet"]);
     const VN_R2_BG_TIMES = new Set(['mrng', 'noon', 'even', 'nght', 'dark']);
     const VN_R2_BG_WEATHERS = new Set(['cl', 'cd', 'rn', 'ts', 'sn']);
     const VN_R2_CARD_UI_MAP = {"bg.jpg":"bg.jpg","bg":"bg.jpg","china episode.png":"china-episode.png","china episode":"china-episode.png","china-episode.png":"china-episode.png","china sprite.png":"china-sprite.png","china sprite":"china-sprite.png","china-sprite.png":"china-sprite.png","free start.png":"free-start.png","free start":"free-start.png","free-start.png":"free-start.png","hiro episode.png":"hiro-episode.png","hiro episode":"hiro-episode.png","hiro-episode.png":"hiro-episode.png","hiro sprite.png":"hiro-sprite.png","hiro sprite":"hiro-sprite.png","hiro-sprite.png":"hiro-sprite.png","juo sena sprite.png":"juo-sena-sprite.png","juo sena sprite":"juo-sena-sprite.png","juo-sena-sprite.png":"juo-sena-sprite.png","kanae episode.png":"kanae-episode.png","kanae episode":"kanae-episode.png","kanae-episode.png":"kanae-episode.png","kanae sprite.png":"kanae-sprite.png","kanae sprite":"kanae-sprite.png","kanae-sprite.png":"kanae-sprite.png","kotone episode.png":"kotone-episode.png","kotone episode":"kotone-episode.png","kotone-episode.png":"kotone-episode.png","kotone sprite.png":"kotone-sprite.png","kotone sprite":"kotone-sprite.png","kotone-sprite.png":"kotone-sprite.png","lilja episode.png":"lilja-episode.png","lilja episode":"lilja-episode.png","lilja-episode.png":"lilja-episode.png","lilja sprite.png":"lilja-sprite.png","lilja sprite":"lilja-sprite.png","lilja-sprite.png":"lilja-sprite.png","mao episode.png":"mao-episode.png","mao episode":"mao-episode.png","mao-episode.png":"mao-episode.png","mao sprite.png":"mao-sprite.png","mao sprite":"mao-sprite.png","mao-sprite.png":"mao-sprite.png","misuzu episode.png":"misuzu-episode.png","misuzu episode":"misuzu-episode.png","misuzu-episode.png":"misuzu-episode.png","misuzu, sprite.png":"misuzu-sprite.png","misuzu, sprite":"misuzu-sprite.png","misuzu-sprite.png":"misuzu-sprite.png","rinami episode.png":"rinami-episode.png","rinami episode":"rinami-episode.png","rinami-episode.png":"rinami-episode.png","rinami sprite.png":"rinami-sprite.png","rinami sprite":"rinami-sprite.png","rinami-sprite.png":"rinami-sprite.png","saki episode.png":"saki-episode.png","saki episode":"saki-episode.png","saki-episode.png":"saki-episode.png","saki sprite.png":"saki-sprite.png","saki sprite":"saki-sprite.png","saki-sprite.png":"saki-sprite.png","sena episode.png":"sena-episode.png","sena episode":"sena-episode.png","sena-episode.png":"sena-episode.png","sumika episode.png":"sumika-episode.png","sumika episode":"sumika-episode.png","sumika-episode.png":"sumika-episode.png","sumika sprite.png":"sumika-sprite.png","sumika sprite":"sumika-sprite.png","sumika-sprite.png":"sumika-sprite.png","temari episode.png":"temari-episode.png","temari episode":"temari-episode.png","temari-episode.png":"temari-episode.png","temari sprite.png":"temari-sprite.png","temari sprite":"temari-sprite.png","temari-sprite.png":"temari-sprite.png","tsubame episode.png":"tsubame-episode.png","tsubame episode":"tsubame-episode.png","tsubame-episode.png":"tsubame-episode.png","tsubame sprite.png":"tsubame-sprite.png","tsubame sprite":"tsubame-sprite.png","tsubame-sprite.png":"tsubame-sprite.png","ume episode.png":"ume-episode.png","ume episode":"ume-episode.png","ume-episode.png":"ume-episode.png","ume sprite.png":"ume-sprite.png","ume sprite":"ume-sprite.png","ume-sprite.png":"ume-sprite.png","fms-thumb-c1.webp":"fms-thumb-c1.webp","fms-thumb-c1":"fms-thumb-c1.webp","fms-thumb-c2.webp":"fms-thumb-c2.webp","fms-thumb-c2":"fms-thumb-c2.webp","fms-thumb-c3.webp":"fms-thumb-c3.webp","fms-thumb-c3":"fms-thumb-c3.webp","fms-thumb-free.webp":"fms-thumb-free.webp","fms-thumb-free":"fms-thumb-free.webp","fms-bg-gaku-park.webp":"fms-bg-gaku-park.webp","fms-bg-gaku-park":"fms-bg-gaku-park.webp","fms-bg-special-vocal.webp":"fms-bg-special-vocal.webp","fms-bg-special-vocal":"fms-bg-special-vocal.webp","fms-bg-city-street.webp":"fms-bg-city-street.webp","fms-bg-city-street":"fms-bg-city-street.webp","fms-bg-gaku-entrance.webp":"fms-bg-gaku-entrance.webp","fms-bg-gaku-entrance":"fms-bg-gaku-entrance.webp","fms-bg-gaku-ground.webp":"fms-bg-gaku-ground.webp","fms-bg-gaku-ground":"fms-bg-gaku-ground.webp","fms-bg-gaku-auditorium-out.webp":"fms-bg-gaku-auditorium-out.webp","fms-bg-gaku-auditorium-out":"fms-bg-gaku-auditorium-out.webp","fms-bg-gaku-corridor-noon.webp":"fms-bg-gaku-corridor-noon.webp","fms-bg-gaku-corridor-noon":"fms-bg-gaku-corridor-noon.webp","fms-bg-krmt-china.webp":"fms-bg-krmt-china.webp","fms-bg-krmt-china":"fms-bg-krmt-china.webp","fms-bg-club-room.webp":"fms-bg-club-room.webp","fms-bg-club-room":"fms-bg-club-room.webp","fms-bg-gaku-produce.webp":"fms-bg-gaku-produce.webp","fms-bg-gaku-produce":"fms-bg-gaku-produce.webp","fms-bg-domi-entrance.webp":"fms-bg-domi-entrance.webp","fms-bg-domi-entrance":"fms-bg-domi-entrance.webp","fms-bg-gaku-corridor-even.webp":"fms-bg-gaku-corridor-even.webp","fms-bg-gaku-corridor-even":"fms-bg-gaku-corridor-even.webp","fms-bg-gaku-council.webp":"fms-bg-gaku-council.webp","fms-bg-gaku-council":"fms-bg-gaku-council.webp","fms-bg-gaku-innercourt.webp":"fms-bg-gaku-innercourt.webp","fms-bg-gaku-innercourt":"fms-bg-gaku-innercourt.webp","hb-rk-a.webp":"hb-rk-a.webp","hb-rk-a":"hb-rk-a.webp","hb-rk-ap.webp":"hb-rk-ap.webp","hb-rk-ap":"hb-rk-ap.webp","hb-rk-b.webp":"hb-rk-b.webp","hb-rk-b":"hb-rk-b.webp","hb-rk-bp.webp":"hb-rk-bp.webp","hb-rk-bp":"hb-rk-bp.webp","hb-rk-c.webp":"hb-rk-c.webp","hb-rk-c":"hb-rk-c.webp","hb-rk-cp.webp":"hb-rk-cp.webp","hb-rk-cp":"hb-rk-cp.webp","hb-rk-d.webp":"hb-rk-d.webp","hb-rk-d":"hb-rk-d.webp","hb-rk-e.webp":"hb-rk-e.webp","hb-rk-e":"hb-rk-e.webp","hb-rk-f.webp":"hb-rk-f.webp","hb-rk-f":"hb-rk-f.webp","hb-rk-s.webp":"hb-rk-s.webp","hb-rk-s":"hb-rk-s.webp","kunio.webp":"kunio.webp","kunio":"kunio.webp","hb-title-logo.webp":"hb-title-logo.webp","hb-title-logo":"hb-title-logo.webp"};
@@ -20157,15 +20952,24 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const parts = clean.split('.');
         if (parts.length >= 2) {
             const p0 = parts[0].toLowerCase();
-            // 1) 23인 V3 감정 에셋 -> R2 /emo/
+            // 1) 23인 V3 감정(+의상 tr/uw) 에셋 -> R2 /emo/ (미보유 캐릭터는 기본 의상으로 자동 폴백)
             if (VN_R2_CHAR_CASING[p0]) {
                 const ck = VN_R2_CHAR_CASING[p0];
-                const p1 = parts[1].toLowerCase();
-                if (p1 === 'neutral' && (parts.length === 2 || parts[2].toLowerCase() === 'neutral')) {
-                    return `${VN_R2_BASE}/emo/${ck}.neutral.webp`;
+                let idx = 1;
+                let outfit = '';
+                if (parts.length >= 3 && VN_R2_OUTFIT_CODES.has(parts[1].toLowerCase())) {
+                    const reqOutfit = parts[1].toLowerCase();
+                    if (VN_R2_OUTFIT_WHITELIST[reqOutfit]?.has(p0)) outfit = reqOutfit;
+                    idx = 2;
                 }
-                if (parts.length === 3 && VN_R2_EMO_FAMILIES.has(p1) && VN_R2_EMO_LEVELS.has(parts[2].toLowerCase())) {
-                    return `${VN_R2_BASE}/emo/${ck}.${p1}.${parts[2].toLowerCase()}.webp`;
+                const prefix = outfit ? `${ck}.${outfit}` : ck;
+                const emo = (parts[idx] || '').toLowerCase();
+                const rem = parts.length - idx;
+                if (emo === 'neutral' && (rem === 1 || (rem === 2 && parts[idx + 1].toLowerCase() === 'neutral'))) {
+                    return `${VN_R2_BASE}/emo/${prefix}.neutral.webp`;
+                }
+                if (rem === 2 && VN_R2_EMO_FAMILIES.has(emo) && VN_R2_EMO_LEVELS.has(parts[idx + 1].toLowerCase())) {
+                    return `${VN_R2_BASE}/emo/${prefix}.${emo}.${parts[idx + 1].toLowerCase()}.webp`;
                 }
             }
             // 2) 동적 배경 (<loc>.<time>[.<weather>]) -> 패턴 자동 인식으로 R2 /bg/ 직결 (신규 배경 R2 업로드 시 플러그인 수정 불필요!)
@@ -20955,8 +21759,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     };
 
     const VN_CHANGELOG_DATA = {
-        cardVersion: '1.0.3',
+        cardVersion: '1.1.0',
         card: [
+            {
+                version: 'V1.1.0',
+                date: '2026-12-25',
+                title: 'R2 에셋 확장 (트레이닝복 17인 · 시가지 배경 164장) 및 카드 버전 V1.1.0 갱신',
+                items: [
+                    '카드 버전(character_version) 및 제작자 코멘트 표기를 V1.1.0으로 통일',
+                    'R2 감정 의상(.tr/.uw/.nd) 규칙 및 시가지 신규 배경(cityscape·park·rstrn-street·boutique·supermarket·conveni·shoppingmall) 확장 반영'
+                ]
+            },
             {
                 version: 'V1.0.3',
                 date: '2026-12-23',
@@ -20987,6 +21800,17 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.3.0',
+                date: '2026-12-25',
+                title: '태블릿 신규 달력 앱(기념일·D-Day·RP 연동) · 시가지 배경 66곳 확장',
+                items: [
+                    '태블릿 신규 [달력] 앱 추가 — 월간 달력, 기념일 관리 및 학원마스 아이돌 13인 공식 생일 프로필 사진 표시',
+                    '프로듀스 D-Day 실시간 자동 연동(유저가 심사 일수를 변경해도 달력에 즉시 반영) 및 기존 캘린더 앱 명칭을 [프로듀스 일정]으로 정리',
+                    '커스텀 일정 추가 및 RP 자동 반영(중복 방지 주입 · 접기 배지 출력 · 원클릭 전송) 지원',
+                    '월드맵·R2 배경 인식 목록(VN_R2_BG_LOCS) 7곳 추가 확장(59 → 66: boutique·cityscape·conveni·park·rstrn-street·shoppingmall·supermarket) 및 카드 V1.1.0 메타데이터 동기화'
+                ]
+            },
             {
                 version: 'V1.7.2.1',
                 date: '2026-12-25',
@@ -21568,10 +22392,10 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 }
                 continue;
             }
-            const gokuM = line.match(/^\[\^(Gekka|Shion|Nadeshiko|Kanae)\.([a-zA-Z]+)\^\]$/i);
+            const gokuM = line.match(/^\[\^([A-Za-z]+(?:\.[A-Za-z]+){1,3})(?:\.(?:webp|png))?\^\]$/i);
             if (gokuM) {
-                const info = vnClassifyAsset(`${gokuM[1]}.${gokuM[2]}`);
-                if (info && info.charKey) {
+                const info = vnClassifyAsset(gokuM[1]);
+                if (info && info.charKey && (VN_R2_CHAR_CASING[String(info.charKey).toLowerCase()] || vnResolveCharKey(gokuM[1].split('.')[0]))) {
                     if (info.kind === 'cg') endCg = { assetName: info.name, url: null, charKey: info.charKey, bgLoc };
                     else endCg = null;
                 }
@@ -22005,17 +22829,19 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     .trim();
                 if (!workLine.replace(/<[^>]+>/g, '').trim()) continue;
             }
-            const gokuM = line.match(/^\[\^(Gekka|Shion|Nadeshiko|Kanae)\.([a-zA-Z]+)\^\]$/i);
+            const gokuM = line.match(/^\[\^([A-Za-z]+(?:\.[A-Za-z]+){1,3})(?:\.(?:webp|png))?\^\]$/i);
             if (gokuM) {
-                if (pendingAsset) {
-                    applyStanding(pendingAsset.info, pendingAsset.url, steps.length, '', i);
-                    pendingAsset = null;
-                }
-                const assetName = `${gokuM[1]}.${gokuM[2]}`;
+                const assetName = gokuM[1];
                 const info = vnClassifyAsset(assetName);
-                const url = takeHarvestedUrl(assetName);
-                pendingAsset = { info, url };
-                continue;
+                if (info.charKey && (VN_R2_CHAR_CASING[String(info.charKey).toLowerCase()] || vnResolveCharKey(assetName.split('.')[0]))) {
+                    if (pendingAsset) {
+                        applyStanding(pendingAsset.info, pendingAsset.url, steps.length, '', i);
+                        pendingAsset = null;
+                    }
+                    const url = takeHarvestedUrl(assetName);
+                    pendingAsset = { info, url };
+                    continue;
+                }
             }
 
             // 9) 대사창 [화자: 내용] — 한 줄에 여러 대사창([A: "..."] [B: "..."])이 연속된 경우까지 각각 스텝으로 분리!
@@ -26085,7 +26911,7 @@ u[data-rt]::after {
     .hb-tab-speaker, .hb-tab-hw-power, .hb-tab-hw-vol1, .hb-tab-hw-vol2 { display: none !important; }
     .hb-tab-screen { border-radius: 0 !important; box-shadow: none !important; }
     .hb-tab-lock, .hb-tab-home { padding-top: calc(env(safe-area-inset-top, 0px) + 52px); }
-    .hb-pnote-nav, .hb-tab-cal-hd { padding-top: calc(env(safe-area-inset-top, 0px) + 46px); }
+    .hb-pnote-nav, .hb-tab-cal-hd, .hb-scal-hd { padding-top: calc(env(safe-area-inset-top, 0px) + 46px); }
     #hb-vn-exit.is-mobile-talk-hide { display: none !important; }
 }
 .hb-vn-ovl-vol-row {
@@ -26163,6 +26989,183 @@ u[data-rt]::after {
 .hb-cal-cta.is-start { background: linear-gradient(135deg, #182235 0%, #2c4268 100%); color: #fde68a; border-color: #ffb830; }
 .hb-cal-cta.is-exam { background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); color: #fff; border-color: #fef08a; }
 .hb-cal-cta.is-sub { background: #faf5eb; color: #292524; border-color: #dfd3c0; }
+
+/* 4-1) 태블릿 신규 달력 앱 (기념일 · 프로듀스 D-Day 연동 · 커스텀 일정) */
+.hb-scal-wrap {
+    position: relative; flex: 1; min-height: 0;
+    background: linear-gradient(170deg, #fffdf9 0%, #f6efe3 100%);
+    color: #1e2536; display: flex; flex-direction: column;
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+.hb-scal-hd {
+    padding: 10px 12px; background: #ffffff; border-bottom: 1px solid #eadcc6;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+}
+.hb-scal-title { font-size: 13px; font-weight: 900; color: #9a3412; white-space: nowrap; }
+.hb-scal-date-pop {
+    padding: 8px 12px; background: #fff7ed; border-bottom: 1px solid #fed7aa;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.hb-scal-tabs {
+    display: flex; gap: 4px; padding: 6px 10px; background: rgba(255,255,255,0.8);
+    border-bottom: 1px solid #eadcc6; flex-shrink: 0;
+}
+.hb-scal-tab {
+    flex: 1; padding: 6px 4px; border-radius: 9px; border: 1px solid transparent;
+    background: transparent; font-size: 11px; font-weight: 800; color: #64748b;
+    cursor: pointer; white-space: nowrap; transition: background 0.14s, color 0.14s;
+}
+.hb-scal-tab:hover { background: #fff7ed; color: #c2410c; }
+.hb-scal-tab.on {
+    background: linear-gradient(135deg, #ff7a1a 0%, #f97316 100%);
+    color: #fff; box-shadow: 0 2px 8px rgba(249,115,22,0.28);
+}
+.hb-scal-bd {
+    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 12px 18px; display: flex; flex-direction: column; gap: 9px;
+}
+.hb-scal-prod-bar {
+    padding: 9px 11px; border-radius: 12px;
+    background: linear-gradient(135deg, #152036 0%, #243659 100%);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-shadow: 0 4px 12px rgba(21,32,54,0.22);
+}
+.hb-scal-mini-dark {
+    padding: 3px 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.26);
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer;
+}
+.hb-scal-mini-dark:hover { background: rgba(255,122,26,0.45); border-color: #fde68a; }
+.hb-scal-card {
+    padding: 10px 11px; border-radius: 13px; background: #fff;
+    border: 1.5px solid #e7dfd2; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+}
+.hb-scal-mnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-scal-mtitle { font-size: 14px; font-weight: 900; color: #182235; }
+.hb-scal-dow {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    text-align: center; font-size: 10px; font-weight: 800; color: #64748b; padding-bottom: 2px;
+}
+.hb-scal-dow .is-sun { color: #e11d48; }
+.hb-scal-dow .is-sat { color: #2563eb; }
+.hb-scal-grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+}
+.hb-scal-cell {
+    appearance: none; border: 1.5px solid transparent; background: #faf7f2;
+    border-radius: 9px; padding: 5px 2px 4px; min-height: 40px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    cursor: pointer; color: #1e2536; transition: border-color 0.12s, background 0.12s;
+}
+.hb-scal-cell:hover { border-color: #fdba74; background: #fff7ed; }
+.hb-scal-cell.is-other { opacity: 0.36; }
+.hb-scal-cell.is-sun .hb-scal-num { color: #e11d48; }
+.hb-scal-cell.is-sat .hb-scal-num { color: #2563eb; }
+.hb-scal-cell.is-today { border-color: #f97316; background: #fff7ed; }
+.hb-scal-cell.is-sel {
+    border-color: #ea580c; background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%);
+    box-shadow: 0 2px 6px rgba(234,88,12,0.2);
+}
+.hb-scal-num { font-size: 11.5px; font-weight: 800; line-height: 1; }
+.hb-scal-dots { display: flex; gap: 3px; align-items: center; justify-content: center; height: 6px; }
+.hb-scal-dot { display: inline-block; width: 5.5px; height: 5.5px; border-radius: 999px; }
+.hb-scal-dot.dot-prod { background: #f97316; }
+.hb-scal-dot.dot-anniv { background: #ec4899; }
+.hb-scal-dot.dot-ev { background: #3b82f6; }
+.hb-scal-legend {
+    display: flex; gap: 10px; justify-content: flex-end; font-size: 10px;
+    font-weight: 700; color: #64748b; padding-top: 2px;
+}
+.hb-scal-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.hb-scal-agenda-hd {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 12px; font-weight: 900; color: #182235;
+}
+.hb-scal-diff {
+    font-style: normal; font-size: 10px; font-weight: 800; color: #c2410c;
+    background: #fff7ed; border: 1px solid #fed7aa; padding: 1px 6px; border-radius: 999px; margin-left: 4px;
+}
+.hb-scal-add-btn {
+    padding: 4px 9px; border-radius: 8px; border: 1px solid #fb923c;
+    background: #fff7ed; color: #c2410c; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.hb-scal-add-btn:hover { background: #ffedd5; }
+.hb-scal-form {
+    padding: 9px; border-radius: 10px; background: #faf6ee; border: 1px solid #eadcc6;
+    display: flex; flex-direction: column; gap: 6px;
+}
+.hb-scal-form-row { display: grid; grid-template-columns: 1fr 90px; gap: 6px; }
+.hb-scal-in {
+    padding: 6px 8px; border-radius: 8px; border: 1px solid #d6cbb8;
+    background: #fff; color: #1e2536; font-size: 11.5px; box-sizing: border-box; width: 100%;
+}
+.hb-scal-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.hb-scal-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #475569; cursor: pointer; }
+.hb-scal-save-btn {
+    padding: 4px 11px; border-radius: 8px; border: none;
+    background: linear-gradient(135deg, #ff7a1a 0%, #f97316 100%);
+    color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.hb-scal-list { display: flex; flex-direction: column; gap: 6px; }
+.hb-scal-empty { font-size: 11.5px; color: #94a3b8; text-align: center; padding: 10px 4px; }
+.hb-scal-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 9px; border-radius: 10px; background: #faf8f4;
+    border: 1px solid #e7dfd2; border-left: 3.5px solid #cbd5e1;
+}
+.hb-scal-item.is-prod { border-left-color: #f97316; background: #fffaf2; }
+.hb-scal-item.is-anniv { border-left-color: #ec4899; background: #fdf2f8; }
+.hb-scal-item.is-ev { border-left-color: #3b82f6; background: #eff6ff; }
+.hb-scal-item.is-done { opacity: 0.56; }
+.hb-scal-item.is-done .hb-scal-item-title { text-decoration: line-through; }
+.hb-scal-item-main { min-width: 0; flex: 1; }
+.hb-scal-item-title { font-size: 12px; font-weight: 800; color: #182235; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.hb-scal-av { width: 24px; height: 24px; border-radius: 999px; object-fit: cover; object-position: center top; flex-shrink: 0; border: 1.5px solid #f472b6; background: #fff; }
+.hb-scal-item-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; line-height: 1.35; word-break: keep-all; }
+.hb-scal-tag {
+    font-size: 9.5px; font-weight: 900; padding: 1px 5px; border-radius: 999px; white-space: nowrap;
+}
+.hb-scal-tag.is-prod { background: #ffedd5; color: #c2410c; }
+.hb-scal-tag.is-anniv { background: #fce7f3; color: #be185d; }
+.hb-scal-tag.is-ev { background: #dbeafe; color: #1d4ed8; }
+.hb-scal-tag.is-rp { background: #dcfce7; color: #15803d; }
+.hb-scal-item-acts { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.hb-scal-ico-btn {
+    padding: 2px 6px; border-radius: 6px; border: 1px solid #d6cbb8;
+    background: #fff; color: #475569; font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.hb-scal-ico-btn.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+.hb-scal-ico-btn.is-del:hover { background: #fee2e2; border-color: #ef4444; color: #b91c1c; }
+.hb-scal-stage-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 10px; background: #faf8f4; border: 1.5px solid #e7dfd2;
+}
+.hb-scal-stage-row.is-cur { border-color: #f97316; background: #fff7ed; }
+.hb-scal-stage-row.is-done { border-color: #34d399; background: #f0fdf4; opacity: 0.78; }
+.hb-scal-num-in {
+    width: 48px; padding: 3px 5px; border-radius: 7px; border: 1px solid #d6cbb8;
+    background: #fff; color: #1e2536; font-size: 11.5px; font-weight: 800; text-align: center;
+}
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-wrap { background: linear-gradient(170deg, #111827 0%, #172033 100%); color: #e2e8f0; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) :is(.hb-scal-hd,.hb-scal-tabs,.hb-scal-card,.hb-scal-form,.hb-scal-in,.hb-scal-num-in) {
+    background: #1e293b; border-color: #334155; color: #e2e8f0;
+}
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) :is(.hb-scal-title,.hb-scal-mtitle,.hb-scal-agenda-hd,.hb-scal-item-title) { color: #f8fafc; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-date-pop { background: #292524; border-color: #78350f; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-cell { background: #0f172a; color: #e2e8f0; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-cell.is-today { background: #3b1d0c; border-color: #fb923c; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-cell.is-sel { background: #7c2d12; border-color: #fb923c; color: #fff; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) :is(.hb-scal-item,.hb-scal-stage-row) { background: #0f172a; border-color: #334155; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-item.is-prod { background: #2b1a10; border-left-color: #fb923c; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-item.is-anniv { background: #2d1424; border-left-color: #f472b6; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-item.is-ev { background: #10203b; border-left-color: #60a5fa; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-stage-row.is-cur { background: #2b1a10; border-color: #fb923c; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-stage-row.is-done { background: #0e281d; border-color: #34d399; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-ico-btn { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-scal-chk { color: #cbd5e1; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-cal-rpsync-pill { background: #1e293b !important; border-color: #475569 !important; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-cal-rpsync-pill summary { color: #fdba74 !important; }
+:is(html.hb-dark,body.hb-dark,.hb-vn-root.is-dark) .hb-cal-rpsync-pill div { color: #cbd5e1 !important; border-color: #334155 !important; }
 
 .hb-tab-app-ico-wrap {
     position: relative; display: inline-flex;
@@ -28341,18 +29344,31 @@ textarea.hb-talk-input {
         const msg = String(userText || '').trim();
         const moveMeta = vnPendingMove;
         if (vnWaitingResponse) return false;
-        if (!moveMeta) {
-            if (!msg) return false;
-            return vnSendToRisuChat(msg);
+        if (!moveMeta && !msg) return false;
+
+        const cal = vnGetCalState();
+        const calCtx = vnBuildCalendarRpContext(cal);
+        const shouldInjectCal = !!(calCtx.text && (cal.rpDirty || cal.rpLastInjectedSig !== calCtx.sig));
+        const calPrefix = shouldInjectCal ? `[📅 달력 일정 참고]\n${calCtx.text}\n\n` : '';
+
+        let combined = msg;
+        if (moveMeta) {
+            const baseHeader = `[장소 이동: ${moveMeta.name} | 배경 코드: ${moveMeta.bgCode} | 시간대: ${moveMeta.timeLabel} ${moveMeta.clock}${moveMeta.calHint}]`;
+            combined = msg
+                ? `${baseHeader}\n\n${msg}`
+                : `${baseHeader}\n${moveMeta.encTxt}`;
         }
-        const baseHeader = `[장소 이동: ${moveMeta.name} | 배경 코드: ${moveMeta.bgCode} | 시간대: ${moveMeta.timeLabel} ${moveMeta.clock}${moveMeta.calHint}]`;
-        const combined = msg
-            ? `${baseHeader}\n\n${msg}`
-            : `${baseHeader}\n${moveMeta.encTxt}`;
-        const ok = await vnSendToRisuChat(combined);
+        const ok = await vnSendToRisuChat(`${calPrefix}${combined}`);
         if (ok) {
-            if (!moveMeta.freeMove) vnAdvanceTimeSlot(1);
-            if (vnPendingMove === moveMeta) vnPendingMove = null;
+            if (shouldInjectCal) {
+                cal.rpDirty = false;
+                cal.rpLastInjectedSig = calCtx.sig;
+                void vnSaveBondState();
+            }
+            if (moveMeta) {
+                if (!moveMeta.freeMove) vnAdvanceTimeSlot(1);
+                if (vnPendingMove === moveMeta) vnPendingMove = null;
+            }
         }
         return ok;
     }
@@ -29333,13 +30349,20 @@ textarea.hb-talk-input {
       <span class="hb-tab-app-lbl">아이돌 관리</span>
     </button>
     <button type="button" class="hb-tab-app" id="hb-tab-app-cal">
-      <img class="hb-tab-app-ico" src="${VN_TABLET_ASSETS.icon_cal}" alt="캘린더">
-      <span class="hb-tab-app-lbl">캘린더</span>
+      <img class="hb-tab-app-ico" src="${VN_TABLET_ASSETS.icon_cal}" alt="프로듀스 일정">
+      <span class="hb-tab-app-lbl">프로듀스 일정</span>
     </button>` : `
     <button type="button" class="hb-tab-app" id="hb-tab-app-dex">
       <span class="hb-tab-app-ico" style="display:flex;align-items:center;justify-content:center;font-size:32px;background:linear-gradient(135deg,#fff7ed,#fde68a);border-radius:18px;box-shadow:0 6px 16px rgba(15,23,42,0.22);">📖</span>
       <span class="hb-tab-app-lbl">인물 도감</span>
     </button>`}
+    <button type="button" class="hb-tab-app" id="hb-tab-app-schedule">
+      <span class="hb-tab-app-ico-wrap">
+        <img class="hb-tab-app-ico" src="${VN_TABLET_ASSETS.icon_calendar}" alt="달력">
+        ${(() => { const u = vnScalGetTodayBadgeCount(cal); return u > 0 ? `<span class="hb-tab-app-badge">${u > 99 ? '99+' : u}</span>` : ''; })()}
+      </span>
+      <span class="hb-tab-app-lbl">달력</span>
+    </button>
     ${vnIsStellaTalkEnabled() ? `
     <button type="button" class="hb-tab-app" id="hb-tab-app-sns">
       <span class="hb-tab-app-ico-wrap">
@@ -29679,6 +30702,8 @@ textarea.hb-talk-input {
                     void vnSaveBondState();
                 }
                 screenInner = vnSnsRenderScreen();
+            } else if (vnTabScreen === 'schedule') {
+                screenInner = vnScalRenderScreen(cal);
             } else {
                 const seasonCards = VN_CAL_SEASONS.map((s, idx) => {
                     const isDone = idx < cal.seasonIdx;
@@ -29862,6 +30887,20 @@ textarea.hb-talk-input {
                 vnTabStagePopupIdx = null;
                 vnRenderSubModal();
             });
+            document.getElementById('hb-tab-app-schedule')?.addEventListener('click', () => {
+                const today = vnScalGetTodayYmd(cal);
+                const dt = vnScalParseYmd(today);
+                vnScalSelectedYmd = today;
+                if (dt) {
+                    vnScalViewYear = dt.getFullYear();
+                    vnScalViewMonth = dt.getMonth() + 1;
+                }
+                vnScalAddOpen = false;
+                vnScalAnnivAddOpen = false;
+                vnScalDateEditOpen = false;
+                vnTabScreen = 'schedule';
+                vnRenderSubModal();
+            });
             document.getElementById('hb-tab-app-sns')?.addEventListener('click', () => {
                 vnTabScreen = 'talk';
                 vnTalkView = 'list';
@@ -29878,6 +30917,7 @@ textarea.hb-talk-input {
                 vnRenderSubModal();
             });
             if (vnTabScreen === 'sns') vnSnsBindEvents(modal);
+            if (vnTabScreen === 'schedule') vnScalBindEvents(modal, cal);
             // 스텔라 톡 원형 프로필 이미지 비동기 로드
             modal.querySelectorAll('[data-talk-av]').forEach(avEl => {
                 const k = avEl.getAttribute('data-talk-av');
@@ -30395,6 +31435,7 @@ textarea.hb-talk-input {
             });
             document.getElementById('hb-vn-cal-start')?.addEventListener('click', () => {
                 cal.active = true;
+                cal.rpDirty = true;
                 if (cal.dDay == null) cal.dDay = cal.customDays[cal.seasonIdx || 0] || 7;
                 void vnSaveBondState();
                 void vnSyncCalToRisuChat();
@@ -30403,6 +31444,7 @@ textarea.hb-talk-input {
             });
             document.getElementById('hb-vn-cal-pause')?.addEventListener('click', () => {
                 cal.active = false;
+                cal.rpDirty = true;
                 void vnSaveBondState();
                 void vnSyncCalToRisuChat();
                 vnRenderStage();
@@ -30415,6 +31457,7 @@ textarea.hb-talk-input {
             });
             document.getElementById('hb-vn-cal-d-minus')?.addEventListener('click', () => {
                 cal.dDay = Math.max(0, (cal.dDay || 0) - 1);
+                cal.rpDirty = true;
                 void vnSaveBondState();
                 void vnSyncCalToRisuChat();
                 vnRenderStage();
@@ -30422,6 +31465,7 @@ textarea.hb-talk-input {
             });
             document.getElementById('hb-vn-cal-d-plus')?.addEventListener('click', () => {
                 cal.dDay = Math.min(30, (cal.dDay || 0) + 1);
+                cal.rpDirty = true;
                 void vnSaveBondState();
                 void vnSyncCalToRisuChat();
                 vnRenderStage();
@@ -30432,6 +31476,7 @@ textarea.hb-talk-input {
                 cal.day = 1;
                 cal.slot = 0;
                 cal.dDay = cal.customDays[0] || 7;
+                cal.rpDirty = true;
                 void vnSaveBondState();
                 void vnSyncCalToRisuChat();
                 vnRenderStage();
@@ -31150,7 +32195,7 @@ textarea.hb-talk-input {
         if (hasPluginUpd) guides.push('플러그인은 RisuAI 플러그인 목록에서 원클릭 업데이트할 수 있어요.');
         if (hasCardUpd) guides.push('최신 봇 카드도 GitHub에서 함께 다운로드할 수 있어요!');
         const safeUrl = (typeof meta.url === 'string' && /^https:\/\//i.test(meta.url)) ? meta.url : 'https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest';
-        const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/192215520';
+        const safeCardUrl = (typeof meta.cardUrl === 'string' && /^https:\/\//i.test(meta.cardUrl)) ? meta.cardUrl : 'https://arca.live/b/characterai/193332952';
         const noteList = Array.isArray(meta.changes) && meta.changes.length
             ? meta.changes.map(s => String(s || '').trim()).filter(Boolean)
             : ((typeof meta.note === 'string' && meta.note.trim()) ? meta.note.trim().split(/\n|·/).map(s => s.trim()).filter(Boolean) : []);

@@ -5,18 +5,27 @@
 - **플러그인 식별자**: `Hatsuboshi.VN`
 - **자동 업데이트 URL**: `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js`
 - **봇 카드 & 에셋 모듈 다운로드 (GitHub Releases)**: https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest
-- **아카라이브 배포글**: https://arca.live/b/characterai/192215520
+- **아카라이브 배포글**: https://arca.live/b/characterai/193332952
 
 ---
 
 ## 📦 다운로드 구성 (Releases)
-- **캐릭터 카드**: `하츠보시 학원 V1.0.3.jpeg`
+- **캐릭터 카드**: `하츠보시 학원 V1.1.0.jpeg`
 - **상호작용·NSFW 모듈**: `[v3.b3 상호작용·NSFW 모듈] 하츠보시 학원.charx`
 - **통합 VN+TTS 플러그인**: `hatsuboshi-vn.js` (RisuAI 자동 업데이트 지원)
 
 ---
 
 ## 📋 업데이트 로그
+
+### 플러그인 V1.7.3.0 (2026-12-25)
+- **📅 태블릿 신규 `달력` 앱 추가**:
+  - 월간 달력, 기념일 관리 및 학원마스 아이돌 13인 공식 생일 **프로필 사진** 표시
+  - **프로듀스 D-Day 실시간 자동 연동**(유저가 심사 일수를 변경해도 달력에 즉시 반영) 및 기존 캘린더 앱 명칭을 **`프로듀스 일정`**으로 정리
+  - **커스텀 일정 추가** 및 **RP 자동 반영**(중복 방지 주입 · 접기 배지 출력 · 원클릭 전송) 지원
+- **🗺️ 시가지 R2 배경 인식 목록 확장 & 카드 V1.1.0 동기화**:
+  - `VN_R2_BG_LOCS` 7곳 추가 확장(`59 → 66`: `boutique` · `cityscape` · `conveni` · `park` · `rstrn-street` · `shoppingmall` · `supermarket`)
+  - 캐릭터 카드 `V1.1.0` 메타데이터 동기화
 
 ### 플러그인 V1.7.2.1 (2026-12-25)
 - **📦 커스텀 캐릭터 JSON 내보내기 / 불러오기**:

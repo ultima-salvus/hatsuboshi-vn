@@ -1,14 +1,13 @@
 {
-  "plugin": "1.7.2.1",
-  "card": "1.0.3",
-  "note": "커스텀 캐릭터 JSON 내보내기/불러오기·Risu 기기 동기화, 생각의 사슬(CoT) 대화창 누출 차단, 유저 전용 타이핑 블립, 번역 파서 진단 보강",
+  "plugin": "1.7.3.0",
+  "card": "1.1.0",
+  "note": "태블릿 신규 달력 앱(기념일·아이돌 생일 프로필·프로듀스 D-Day 자동 연동·커스텀 일정 RP 반영), 시가지 배경 66곳 확장, 카드 V1.1.0 동기화",
   "changes": [
-    "커스텀 캐릭터 JSON 내보내기/불러오기(전체 일괄 및 개별 카드) 추가 — 대소문자 무시 키 병합 지원",
-    "커스텀 캐릭터 목록 Risu pluginStorage 기기 간 동기화 추가 (PC ↔ 모바일 RisuBard 연동, NAI API 토큰은 로컬 전용 유지)",
-    "생각의 사슬(CoT) 태그(<thought>/<thinking>/<think>/<cot>/<reasoning> 등) 및 CoT 접기(<details>) 블록이 VN 대화창에 누출되지 않도록 차단 (일러스트 접기는 보존)",
-    "TTS 번역 응답 파서 보강(미종결 reasoning 태그 제거, 번호 목록 복구, 빈/reasoning-only 응답 1회 자동 재시도) 및 실패 상세 진단 로그 추가",
-    "대화 타이핑 효과음(방울음)이 유저 대사 출력 시에만 재생되도록 수정"
+    "태블릿 신규 [달력] 앱 추가 — 월간 달력, 기념일 관리 및 학원마스 아이돌 13인 공식 생일 프로필 사진 표시",
+    "프로듀스 D-Day 실시간 자동 연동(유저가 심사 일수를 변경해도 달력에 즉시 반영) 및 기존 캘린더 앱 명칭을 [프로듀스 일정]으로 정리",
+    "커스텀 일정 추가 및 RP 자동 반영(중복 방지 주입 · 접기 배지 출력 · 원클릭 전송) 지원",
+    "월드맵·R2 배경 인식 목록(VN_R2_BG_LOCS) 7곳 추가 확장(59 → 66: boutique·cityscape·conveni·park·rstrn-street·shoppingmall·supermarket) 및 카드 V1.1.0 메타데이터 동기화"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
-  "cardUrl": "https://arca.live/b/characterai/192215520"
+  "cardUrl": "https://arca.live/b/characterai/193332952"
 }
