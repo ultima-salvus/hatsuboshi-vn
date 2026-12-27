@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.0
+//@version 1.7.4.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.0). 스탠딩 점프 하단 잘림 보완, PC·모바일 저사양 렌더링 토글, 스텔라그램 await/JSON 복구·재오픈 중복 차단, 본문 <stella-talk> 태블릿 오버레이(들어올림·화면 켜짐/꺼짐·효과음·TTS·일반채팅 말풍선) 양방향 동기화.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.1). 전화 앱 고속화(24인 즉답·단일 패스 선번역·단일 스트리밍), 모바일 태블릿 터치 하이라이트 제거·서술 딤 오버레이, PC·모바일 설정창 전체화면, 일반 채팅 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.0";
+    const VERSION = "1.7.4.1";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.0";
+    const APP_LABEL = "하츠보시 VN 1.7.4.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -2418,6 +2418,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                     assembled.push(...base);
                     chatInserted = true;
                 } else if (t === 'plain' || t === 'jailbreak' || t === 'cot') {
+                    if (options?.fastCall && t === 'cot') continue;
                     const txt = (await evalPromptCbs(item.text || '', tempVars)).trim();
                     if (txt) assembled.push({ role: normRisupRole(item.role || 'system'), content: txt });
                 } else if (t === 'chatML') {
@@ -2518,12 +2519,14 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const tempSrc = (pp && pp.temperature != null) ? pp.temperature : (options.temperature ?? G.llmTemperature);
         const temperature = Number.isFinite(Number(tempSrc))
             ? Math.max(0, Math.min(2, Number(tempSrc))) : 0.7;
-        const maxSrc = (pp && pp.maxTokens != null) ? pp.maxTokens : (options.maxTokens ?? G.llmMaxTokens);
+        const maxSrc = (options.fastCall && options.maxTokens != null)
+            ? options.maxTokens
+            : ((pp && pp.maxTokens != null) ? pp.maxTokens : (options.maxTokens ?? G.llmMaxTokens));
         const maxTokens = Math.max(100, Math.min(65536, Number(maxSrc) || 10000));
         if (!model) throw new Error('번역 API 모델명이 비어 있습니다.');
         if (!apiKey) throw new Error('번역 API 키가 비어 있습니다.');
         const serviceTier = options.serviceTier ?? profile.serviceTier ?? '';
-        const pdfMode = translationPdfMode(provider, model, options.pdf ?? G.llmPdf);
+        const pdfMode = options.fastCall ? '' : translationPdfMode(provider, model, options.pdf ?? G.llmPdf);
         let pdf = null;
         if (pdfMode && !pdfLibUnavailable) {
             try { pdf = await buildPdfRequest(reqMessages, pdfMode); }
@@ -2605,18 +2608,29 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
                 { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
             ];
-            const level = String(options.thinkingLevel ?? G.llmThinkingLevel ?? '').toLowerCase();
-            const thinking = {low:1024,medium:4096,high:8192};
-            if (thinking[level]) {
-                // Gemini 3+ accepts thinkingLevel; Gemini 2.5 uses thinkingBudget.
-                if (/^gemini-3(?:[.-]|$)/i.test(model)) body.generationConfig.thinkingConfig = {thinkingLevel:level.toUpperCase()};
-                else if (/^gemini-2\.5(?:[.-]|$)/i.test(model)) body.generationConfig.thinkingConfig = {thinkingBudget:thinking[level]};
-            } else if (pp && pp.thinkingTokens > 0) {
-                if (/^gemini-3(?:[.-]|$)/i.test(model)) {
-                    const lv = pp.thinkingTokens < 2048 ? 'LOW' : (pp.thinkingTokens < 6144 ? 'MEDIUM' : 'HIGH');
-                    body.generationConfig.thinkingConfig = { thinkingLevel: lv };
-                } else if (/^gemini-2\.5(?:[.-]|$)/i.test(model)) {
-                    body.generationConfig.thinkingConfig = { thinkingBudget: pp.thinkingTokens };
+            if (options.fastCall) {
+                // 실시간 전화 응답은 사고(Thinking) 토큰을 최소화해 응답 지연을 대폭 단축
+                if (/^gemini-2\.5(?:[.-]|$)/i.test(model)) {
+                    body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+                } else if (/^gemini-[34](?:[.-]|$)/i.test(model)) {
+                    body.generationConfig.thinkingConfig = {
+                        thinkingLevel: /(?:flash|lite)/i.test(model) ? 'MINIMAL' : 'LOW'
+                    };
+                }
+            } else {
+                const level = String(options.thinkingLevel ?? G.llmThinkingLevel ?? '').toLowerCase();
+                const thinking = {low:1024,medium:4096,high:8192};
+                if (thinking[level]) {
+                    // Gemini 3+ accepts thinkingLevel; Gemini 2.5 uses thinkingBudget.
+                    if (/^gemini-3(?:[.-]|$)/i.test(model)) body.generationConfig.thinkingConfig = {thinkingLevel:level.toUpperCase()};
+                    else if (/^gemini-2\.5(?:[.-]|$)/i.test(model)) body.generationConfig.thinkingConfig = {thinkingBudget:thinking[level]};
+                } else if (pp && pp.thinkingTokens > 0) {
+                    if (/^gemini-3(?:[.-]|$)/i.test(model)) {
+                        const lv = pp.thinkingTokens < 2048 ? 'LOW' : (pp.thinkingTokens < 6144 ? 'MEDIUM' : 'HIGH');
+                        body.generationConfig.thinkingConfig = { thinkingLevel: lv };
+                    } else if (/^gemini-2\.5(?:[.-]|$)/i.test(model)) {
+                        body.generationConfig.thinkingConfig = { thinkingBudget: pp.thinkingTokens };
+                    }
                 }
             }
         }
@@ -4524,6 +4538,10 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 temperature: temp, top_p: voice.topP,
                 prosody: { speed: voice.speed, normalize_loudness: settings.normalizeLoudness !== false }
             };
+            if (settings.chunkLength != null) {
+                const cl = Math.round(Number(settings.chunkLength));
+                if (Number.isFinite(cl) && cl >= 100 && cl <= 300) body.chunk_length = cl;
+            }
             if (seed != null && String(seed).trim() !== "") {
                 const n = Number(seed);
                 if (Number.isInteger(n)) body.seed = n;
@@ -4653,7 +4671,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const blob = new Blob([buf], { type:"audio/mpeg" });
         const url = URL.createObjectURL(blob);
         audioBlobRegistry.set(url, blob);
-        await prepareAudioVolume(url, blob);
+        if (settings.matchVoiceVolume !== false) await prepareAudioVolume(url, blob);
         if (keep) keep(blob);
         return url;
     }
@@ -7075,6 +7093,20 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 return `<div class="hb-sc-wrap"><div class="hb-sc-row${fromUser ? ' is-user' : ''}"${spkAttr} style="${rowStyle}"><div class="hb-sc-col" style="${colStyle}"><div class="hb-sc-meta" style="${metaStyle}"><span class="hb-sc-badge" style="${badgeStyle}">${icon} ${escSc(spkLabel)}</span>${subTag}</div><div class="hb-sc-bbl" style="${bblStyle}">${escSc(msgText)}</div></div></div></div>`;
             });
         }
+        // 2-b2.5) 구버전 봇카드(V1.1.1 이하) 정규식이 만든 "💬 스텔라 톡" + 옆 화자명 구조를 현재 포맷("💬 화자명")으로 자동 복구
+        if (out.includes('hb-st-badge') && /스텔라\s*톡/.test(out)) {
+            out = out.replace(
+                /(<div class="hb-st-row([^"]*)"([^>]*)>(?:(?!<div class="hb-st-row)[\s\S])*?<span class="hb-st-badge"[^>]*>(?:💬|📞|📹)?\s*)스텔라\s*톡(<\/span>\s*)<span[^>]*>\s*([^<]+?)\s*<\/span>/gi,
+                (full, pre, rowCls, rowAttrs, mid, nextName) => {
+                    const nm = String(nextName || '').trim();
+                    if (!nm) return full;
+                    const fixedPre = (/\bis-user\b/i.test(rowCls || '') || /\bdata-speaker\s*=/i.test(rowAttrs || ''))
+                        ? pre
+                        : pre.replace('<div class="hb-st-row', `<div class="hb-st-row" data-speaker="${nm.replace(/"/g, '&quot;')}"`);
+                    return `${fixedPre}${nm}${mid}`;
+                }
+            );
+        }
         // 2-b3) 일반 채팅 본문에서 페르소나 이름이 설정되어 있으면 '프로듀서'/'유저' 유저 이름표를 실제 페르소나 이름으로 즉시 치환
         const _curPersonaNm = (typeof vnCurrentUserName === 'string' && vnCurrentUserName.trim()) ? vnCurrentUserName.trim() : '';
         if (_curPersonaNm && !/^(?:프로듀서|유저|user|producer)$/i.test(_curPersonaNm)) {
@@ -7085,7 +7117,12 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 `$1${safeU}$2`
             );
             out = out.replace(
-                /(<div class="hb-s[tc]-row is-user"[\s\S]*?<span class="hb-s[tc]-badge"[^>]*>[💬📞📹]\s*)(?:프로듀서|유저|user|producer|나)(<\/span>)/gi,
+                /(<div class="hb-s[tc]-row is-user"(?:(?!<div class="hb-s[tc]-row)[\s\S])*?<span class="hb-s[tc]-badge"[^>]*>(?:💬|📞|📹)\s*)(?:프로듀서|유저|user|producer|나)(<\/span>)/gi,
+                `$1${safeU}$2`
+            );
+            // is-user 클래스가 누락된 구버전 행의 "💬 유저" 배지에도 페르소나 이름 치환
+            out = out.replace(
+                /(<div class="hb-s[tc]-row[^"]*"(?:(?!<div class="hb-s[tc]-row)[\s\S])*?<span class="hb-s[tc]-badge"[^>]*>(?:💬|📞|📹)\s*)(?:유저|user|me)(<\/span>)/gi,
                 `$1${safeU}$2`
             );
         }
@@ -7224,10 +7261,10 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
        Deep-navy / muted steel blue replace the original gold, not the layout vocabulary. */
     @keyframes ftDetectiveIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
     @keyframes ftDetectivePanel{from{opacity:0;transform:translateX(11px)}to{opacity:1;transform:none}}
-    .ft-ov:has(.ft-detective-shell){background:radial-gradient(circle at 50% 35%,rgba(28,66,101,.18),rgba(5,6,12,.8) 75%);backdrop-filter:blur(3px);}
-    .ft-settings-box.ft-detective-shell{padding:0!important;gap:0!important;border-radius:0!important;width:min(1080px,96vw)!important;height:96vh!important;height:96dvh!important;max-height:calc(100dvh - 14px);overflow:hidden;
+    .ft-ov:has(.ft-detective-shell){padding:0!important;margin:0!important;align-items:stretch!important;justify-content:stretch!important;background:radial-gradient(circle at 50% 35%,rgba(28,66,101,.18),rgba(5,6,12,.8) 75%);backdrop-filter:blur(3px);}
+    .ft-settings-box.ft-detective-shell{padding:0!important;gap:0!important;border-radius:0!important;width:100vw!important;width:100dvw!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;overflow:hidden;
       background:linear-gradient(90deg,rgba(10,19,32,.97),rgba(15,28,45,.97) 50%,rgba(9,17,29,.98))!important;
-      border:1px solid rgba(105,154,195,.50)!important;box-shadow:0 22px 72px rgba(0,0,0,.8),inset 0 0 90px rgba(0,0,0,.23)!important;animation:ftDetectiveIn .2s ease-out both;}
+      border:0!important;box-shadow:none!important;animation:ftDetectiveIn .2s ease-out both;}
     .ft-detective-shell .ft-detective-head{height:62px;min-height:62px;box-sizing:border-box;padding:9px 45px;display:flex;align-items:center;justify-content:center;position:relative;
       background:linear-gradient(180deg,rgba(22,45,70,.57),rgba(10,22,37,.42));border-bottom:1px solid rgba(105,154,195,.30);}
     .ft-detective-head #s-btn-log{position:absolute;right:16px;z-index:1;}
@@ -7924,6 +7961,14 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
       border:1px solid #e6dccb!important;border-radius:16px!important;
       box-shadow:0 20px 50px rgba(42,35,24,.18),0 2px 10px rgba(255,122,26,.10)!important;
     }
+    /* PC · 모바일 설정창 완전 전체 화면 고정 */
+    .ft-settings-box.ft-detective-shell,
+    .ft-settings-box.ft-detective-shell.ft-s2{
+      width:100vw!important;width:100dvw!important;max-width:none!important;
+      height:100vh!important;height:100dvh!important;max-height:100dvh!important;
+      border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;
+    }
+    .ft-settings-box.ft-detective-shell.ft-s2 #s-ch>.ft-card>.ft-cbody{border-radius:0!important;}
     .ft-settings-box.ft-s2 .ft-quick-nav{
       background:linear-gradient(180deg,#fffdf9,#fbf6ec)!important;
       border-right:1px solid var(--s2-line)!important;
@@ -24096,6 +24141,18 @@ ${prodBannerHtml}
         ],
         plugin: [
             {
+                version: 'V1.7.4.1',
+                date: '2026-12-28',
+                title: '전화 고속화 · 모바일 태블릿/설정창 전체화면 · 일반 채팅 톡 배지 복구 · 카드 알림 해제',
+                items: [
+                    '전화 앱([📞 전화]) 고속화: 공식 24인 즉답 수신 · 백그라운드 선로딩 · 단일 패스 번역/응답 · 유저 입력 TTS 제외 · 단일 스트리밍 요청 · fastCall(프리셋/PDF/사고 지연 억제) · HTTP 오류(402 등) 토스트 안내',
+                    '모바일 스텔라 톡/전화 태블릿 터치 시 파란 강조(-webkit-tap-highlight-color) 제거 및 모바일 서술 시 태블릿 유지 + 어두운 딤 필터 적용',
+                    'PC·모바일 설정창을 완전 전체 화면(100dvw × 100dvh)으로 확장',
+                    '일반 채팅 구버전 봇카드 스텔라 톡 배지(💬 스텔라 톡 + 화자명) 자동 복구 및 유저 → 실제 페르소나 이름 치환 이모지 정규식 수정',
+                    '봇 카드 업데이트 토스트 알림 비활성화 (플러그인 업데이트 알림만 표시)'
+                ]
+            },
+            {
                 version: 'V1.7.4.0',
                 date: '2026-12-27',
                 title: '본문 스텔라 톡·전화(음성/영상) 연동 · 달력 공휴일/기간/자동 기념일 · 조명/다크모드/저사양 보강',
@@ -27523,8 +27580,9 @@ ${prodBannerHtml}
     let vnCallLiveTimer = null;
     let vnCallDialTimer = null;
     let vnCallLiveAudio = null;
+    let vnCallPlaySeq = 0;
     let vnCallInputDraft = '';
-    const vnCallAudioCache = new Map(); // lineId -> blobUrl
+    const vnCallAudioCache = new Map(); // lineId -> string[] (chunk blob URLs)
 
     function vnCallFmtSec(sec) {
         const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -27538,7 +27596,18 @@ ${prodBannerHtml}
         if (wave) wave.classList.toggle('is-active', !!isOn);
     }
 
+    function vnCallRevokeCachedLine(lineId) {
+        if (!lineId || !vnCallAudioCache.has(lineId)) return;
+        const entry = vnCallAudioCache.get(lineId);
+        vnCallAudioCache.delete(lineId);
+        const urls = Array.isArray(entry) ? entry : (entry ? [entry] : []);
+        for (const u of urls) {
+            try { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_) { }
+        }
+    }
+
     function vnCallStopLiveAudio() {
+        vnCallPlaySeq++;
         if (vnCallLiveAudio) {
             const _res = vnCallLiveAudio._hbResolveEnd;
             try { vnCallLiveAudio.onended = null; vnCallLiveAudio.onerror = null; vnCallLiveAudio.pause(); } catch (_) { }
@@ -27554,8 +27623,8 @@ ${prodBannerHtml}
         clearInterval(vnCallLiveTimer); vnCallLiveTimer = null;
         clearInterval(vnCallDialTimer); clearTimeout(vnCallDialTimer); vnCallDialTimer = null;
         vnCallStopLiveAudio();
-        for (const u of vnCallAudioCache.values()) {
-            try { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_) { }
+        for (const lid of [...vnCallAudioCache.keys()]) {
+            vnCallRevokeCachedLine(lid);
         }
         vnCallAudioCache.clear();
     }
@@ -27565,9 +27634,93 @@ ${prodBannerHtml}
             ...G,
             mp3Bitrate: 64,
             latency: 'low',
+            chunkLength: 100,
             streaming: true,
             matchVoiceVolume: false
         };
+    }
+
+    function vnCallGetCharTtsGuide(charKey, targetLangName = 'Japanese') {
+        const k = String(charKey || '').trim();
+        if (!k || typeof getDefaultSysPrompt !== 'function') return '';
+        try {
+            const full = String(getDefaultSysPrompt(targetLangName) || '');
+            const escK = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`^\\s*-\\s[^\\r\\n]*\\/\\s*${escK}\\s*\\):[^\\r\\n]*(?:\\r?\\n[ \\t]+예문:[^\\r\\n]*)?`, 'im');
+            const m = full.match(re);
+            return m ? m[0].trim() : '';
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function vnCallSplitSpeechChunks(rawText, maxChunks = 4) {
+        const src = String(rawText || '').trim();
+        if (!src) return [];
+        const visibleLen = (s) => String(s || '')
+            .replace(/\[[^\]]*\]/g, '')
+            .replace(/[\s。！？!?.…‥,、~～"'“”‘’「」『』（）()\-—―]/g, '')
+            .length;
+        // 1문장 이하의 짧은 대사는 분할 없이 단일 요청으로 처리
+        if (visibleLen(src) < 22) return [src];
+
+        // 문장 종결 부호(。！？!? 또는 공백 뒤따르는 마침표) 기준으로 자연스럽게 분리
+        const rawPieces = [];
+        const segRe = /[^。！？!?\r\n]+(?:[。！？!?]+["”’」』）)]*|(?:\r?\n)+|$)/g;
+        let m;
+        while ((m = segRe.exec(src)) !== null) {
+            const seg = m[0].trim();
+            if (!seg) continue;
+            // 영문/한국어 마침표(. + 공백)로 이어진 복수 문장도 추가 분리 (N.I.A / 1.5 / ... 보호)
+            const subParts = seg.split(/(?<!\.)(?<![A-Z0-9])\.["”’」』）)]*(?=\s+\S)/);
+            if (subParts.length > 1) {
+                for (let si = 0; si < subParts.length; si++) {
+                    const sp = subParts[si].trim();
+                    if (!sp) continue;
+                    rawPieces.push(si < subParts.length - 1 ? `${sp}.` : sp);
+                }
+            } else {
+                rawPieces.push(seg);
+            }
+        }
+        if (rawPieces.length <= 1) return [src];
+
+        // 너무 짧은 조각(예: "もしもし？", "えっ？")은 인접 문장과 합쳐 부자연스러운 끊김 방지
+        const merged = [];
+        for (let i = 0; i < rawPieces.length; i++) {
+            const cur = rawPieces[i];
+            if (merged.length === 0) {
+                merged.push(cur);
+            } else if (visibleLen(merged[merged.length - 1]) < 12) {
+                merged[merged.length - 1] = `${merged[merged.length - 1]} ${cur}`.trim();
+            } else if (visibleLen(cur) < 10 && visibleLen(merged[merged.length - 1]) < 65) {
+                merged[merged.length - 1] = `${merged[merged.length - 1]} ${cur}`.trim();
+            } else {
+                merged.push(cur);
+            }
+        }
+        while (merged.length > maxChunks) {
+            const tail = merged.pop();
+            merged[merged.length - 1] = `${merged[merged.length - 1]} ${tail}`.trim();
+        }
+        if (merged.length <= 1) return [merged[0] || src];
+
+        // 앞 문장의 지속 감정/톤 태그를 뒷 문장에 이어붙이되, 1회성 발성·휴지 태그는 중복 방지
+        const ONE_SHOT_TAG_RE = /\b(sigh|sighing|gasp|gasping|laugh|laughing|chuckle|chuckling|clear\s*throat|yawn|yawning|snore|snoring|pause|short\s*pause|breath|inhale|exhale|cough|sneeze|sob|sobbing|crying)\b/i;
+        let carryTags = '';
+        return merged.map((chunk, idx) => {
+            const leadM = chunk.match(/^((?:\[[^\]]+\]\s*)+)/);
+            if (leadM) {
+                const tags = leadM[1].match(/\[[^\]]+\]/g) || [];
+                const ongoing = tags.filter(t => !ONE_SHOT_TAG_RE.test(t));
+                if (ongoing.length) carryTags = ongoing.join('');
+                return chunk;
+            }
+            if (idx > 0 && carryTags) {
+                return `${carryTags} ${chunk}`.trim();
+            }
+            return chunk;
+        });
     }
 
     function vnGetUserCallVoice() {
@@ -27589,53 +27742,148 @@ ${prodBannerHtml}
         return null;
     }
 
-    async function vnCallPrepareTtsUrl(sessionId, lineId, partnerKey, partnerName, text, isReplay = false, voiceOverride = null) {
-        if (!text || !isTtsSystemEnabled() || !hasValidKey()) return '';
-        const sess = vnCallSession;
-        if (!isReplay && (!sess || sess.id !== sessionId || !sess.ttsEnabled || sess.status === 'ended')) return '';
+    function vnCallSetStage(sessionId, stageText) {
+        if (!vnCallSession || vnCallSession.id !== sessionId) return;
+        vnCallSession.busyStage = String(stageText || '');
+        const pill = document.getElementById('hb-callapp-stage-pill');
+        if (pill && vnCallSession.busyStage) pill.textContent = vnCallSession.busyStage;
+        const inp = document.getElementById('hb-callapp-input');
+        if (inp && vnCallSession.busy && vnCallSession.busyStage) inp.placeholder = vnCallSession.busyStage;
+    }
 
-        let cached = vnCallAudioCache.get(lineId) || '';
-        if (cached) {
-            if (typeof streamingAudioUrls !== 'undefined' && streamingAudioUrls.has(cached)) {
-                const regBlob = (typeof audioBlobRegistry !== 'undefined') ? audioBlobRegistry.get(cached) : null;
-                if (regBlob) {
-                    try { URL.revokeObjectURL(cached); } catch (_) { }
-                    cached = URL.createObjectURL(regBlob);
-                    vnCallAudioCache.set(lineId, cached);
-                    return cached;
+    async function vnCallPrepareTtsQueue(sessionId, lineId, partnerKey, partnerName, text, isReplay = false, voiceOverride = null, preTranslatedText = '') {
+        if (!text || !isTtsSystemEnabled() || !hasValidKey()) return null;
+        const sess = vnCallSession;
+        const checkAlive = () => isReplay || (!!vnCallSession && vnCallSession.id === sessionId && !!vnCallSession.ttsEnabled && vnCallSession.status !== 'ended');
+        if (!checkAlive()) return null;
+
+        // 1) 캐시 히트 확인 (스트리밍 완료 Blob 승격 포함)
+        const cachedRaw = vnCallAudioCache.get(lineId);
+        if (cachedRaw) {
+            const arr = Array.isArray(cachedRaw) ? [...cachedRaw] : [cachedRaw];
+            let allUsable = arr.length > 0;
+            for (let i = 0; i < arr.length; i++) {
+                let u = arr[i];
+                if (!u) { allUsable = false; break; }
+                if (typeof streamingAudioUrls !== 'undefined' && streamingAudioUrls.has(u)) {
+                    const regBlob = (typeof audioBlobRegistry !== 'undefined') ? audioBlobRegistry.get(u) : null;
+                    if (regBlob) {
+                        try { URL.revokeObjectURL(u); } catch (_) { }
+                        u = URL.createObjectURL(regBlob);
+                        arr[i] = u;
+                    } else {
+                        allUsable = false;
+                        break;
+                    }
                 }
-                cached = '';
-            } else {
-                return cached;
+            }
+            if (allUsable) {
+                vnCallAudioCache.set(lineId, arr);
+                return {
+                    chunks: arr.map(u => ({ url: u, promise: Promise.resolve(u), ensure: () => Promise.resolve(u) })),
+                    firstUrl: arr[0],
+                    speakText: preTranslatedText || text,
+                    usedFallback: false,
+                    trMs: 0,
+                    ttsMs: 0
+                };
             }
         }
 
         const v = voiceOverride || getVoice(partnerName) || getVoice(partnerKey);
-        if (!v || !v.modelId) return '';
+        if (!v || !v.modelId) return null;
+
+        // 2) 단일 패스 선번역 텍스트 재사용 (없거나 JSON/한국어 누출 시 고속 translateBatch 안전 폴백)
         let speakText = String(text || '').trim();
+        let usedFallback = false;
+        let trMs = 0;
         if (G.autoTranslate) {
-            try {
-                const ctxLines = (sess?.lines || []).slice(-6).map(l => `${l.speaker}: ${l.text}`).join('\n');
-                const resArr = await translateBatch([{ id: 'c0', speaker: partnerName, kind: '대사', step: 0, text: speakText }], ctxLines);
-                if (Array.isArray(resArr) && resArr[0]) speakText = resArr[0];
-            } catch (_) { }
+            const targetLang = G.targetLang || 'ja';
+            const pre = String(preTranslatedText || '').trim();
+            const isJsonLike = pre.startsWith('{') || /^\[\s*[\{"\[]/.test(pre);
+            const hasKoreanLeak = targetLang !== 'ko' && /[가-힣]{2,}/.test(pre);
+            if (pre && !isJsonLike && !hasKoreanLeak) {
+                speakText = G.emotion === false
+                    ? pre.replace(/\[[^\]]*\]\s*/g, '').trim()
+                    : sanitizeEmotionTags(pre, directionStyle());
+            } else {
+                usedFallback = true;
+                if (!isReplay) vnCallSetStage(sessionId, '🌐 일본어 변환 중…');
+                const tTr = Date.now();
+                try {
+                    const ctxLines = (sess?.lines || []).slice(-4).map(l => `${l.speaker}: ${l.text}`).join('\n');
+                    const fastTrOpts = { ...translationOptions(), fastCall: true, skipGlobalPrompt: true, maxTokens: 1500 };
+                    const resArr = await translateBatch([{ id: 'c0', speaker: partnerName, kind: '대사', step: 0, text: speakText }], ctxLines, fastTrOpts);
+                    if (Array.isArray(resArr) && resArr[0]) speakText = resArr[0];
+                } catch (_) { }
+                trMs = Date.now() - tTr;
+            }
         }
-        if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || !vnCallSession.ttsEnabled || vnCallSession.status === 'ended')) return '';
-        try {
-            const url = await tts(speakText, v, dynTemp(speakText, v.temperature), v.seed, vnCallFastTtsSettings());
-            if (url) vnCallAudioCache.set(lineId, url);
-            return url || '';
-        } catch (err) {
-            logError('[전화 TTS 생성 실패]', err);
-            return '';
+        if (!checkAlive()) return null;
+
+        // 3) 문장 분할 없이 전체 대사를 단일 Fish HTTP /v1/tts 스트리밍 요청으로 전송 (억양 끊김·문장 잘림 제거)
+        const pieces = speakText ? [speakText] : [];
+        if (!pieces.length) return null;
+        if (!isReplay) vnCallSetStage(sessionId, '🔊 음성 생성 중…');
+        if (sess && sess.id === sessionId) sess.lastTtsError = '';
+        const fastCfg = vnCallFastTtsSettings();
+        const resolvedUrls = new Array(pieces.length).fill('');
+        let lastErrMsg = '';
+        const chunkEntries = pieces.map((piece, idx) => {
+            const entry = { url: '', promise: null, ensure: null };
+            entry.ensure = () => {
+                if (entry.promise) return entry.promise;
+                entry.promise = (async () => {
+                    try {
+                        const u = await tts(piece, v, dynTemp(piece, v.temperature), v.seed, fastCfg);
+                        if (!u) return '';
+                        // 세션이 이미 종료·교체됐으면 생성된 Blob 즉시 회수해 누수 차단
+                        if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || vnCallSession.status === 'ended')) {
+                            try { if (u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_) { }
+                            return '';
+                        }
+                        entry.url = u;
+                        resolvedUrls[idx] = u;
+                        vnCallAudioCache.set(lineId, resolvedUrls.slice());
+                        return u;
+                    } catch (err) {
+                        lastErrMsg = String(err?.message || err || 'TTS 오류');
+                        logError('[전화 TTS 생성 실패]', err);
+                        return '';
+                    }
+                })();
+                return entry.promise;
+            };
+            return entry;
+        });
+
+        const tTts = Date.now();
+        const firstUrl = await chunkEntries[0].ensure();
+        const ttsMs = Date.now() - tTts;
+        if (!firstUrl && lastErrMsg) {
+            const httpM = lastErrMsg.match(/HTTP\s+(\d{3})/i);
+            const codeTag = httpM ? `HTTP ${httpM[1]}` : '오류';
+            if (sess && sess.id === sessionId) sess.lastTtsError = codeTag;
+            if (typeof vnShowToast === 'function') {
+                if (/HTTP\s*402|insufficient|credit|balance|spend_limit/i.test(lastErrMsg)) {
+                    vnShowToast('⚠️ Fish API 크레딧이 부족해 유료 모델(s3-pro)을 호출할 수 없어요 (HTTP 402). 크레딧 충전 또는 API Model을 s3-pro-free로 설정해 주세요.');
+                } else {
+                    vnShowToast(`⚠️ 전화 TTS 오류 (${codeTag}): ${lastErrMsg.slice(0, 110)}`);
+                }
+            }
         }
+        if (!checkAlive() || !firstUrl) return null;
+        return { chunks: chunkEntries, firstUrl, speakText, usedFallback, trMs, ttsMs };
     }
 
-    async function vnCallPlayPreparedAudio(sessionId, lineId, partnerKey, partnerName, url, isReplay = false, isPhoneFilter = true, voiceOverride = null, waitForEnd = false) {
-        if (!url) return;
-        if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || !vnCallSession.ttsEnabled || vnCallSession.status !== 'connected')) return;
-        vnCallStopLiveAudio();
-        try { halt?.(); } catch (_) { }
+    async function vnCallPrepareTtsUrl(sessionId, lineId, partnerKey, partnerName, text, isReplay = false, voiceOverride = null, preTranslatedText = '') {
+        const q = await vnCallPrepareTtsQueue(sessionId, lineId, partnerKey, partnerName, text, isReplay, voiceOverride, preTranslatedText);
+        return q?.firstUrl || '';
+    }
+
+    async function vnCallPlaySingleChunk(sessionId, lineId, chunkIdx, partnerKey, partnerName, url, isReplay, isPhoneFilter, voiceOverride, mySeq) {
+        if (!url || mySeq !== vnCallPlaySeq) return false;
+        if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || !vnCallSession.ttsEnabled || vnCallSession.status !== 'connected')) return false;
 
         const v = voiceOverride || getVoice(partnerName) || getVoice(partnerKey);
         const a = new Audio(url);
@@ -27644,7 +27892,7 @@ ${prodBannerHtml}
         vnCallUpdateSpeakingDom(true);
 
         let resolveEnded = null;
-        const endedP = waitForEnd ? new Promise(r => { resolveEnded = r; }) : null;
+        const endedP = new Promise(r => { resolveEnded = r; });
         let finished = false;
         const finishPlay = () => {
             if (finished) return;
@@ -27655,16 +27903,20 @@ ${prodBannerHtml}
             }
             if (typeof streamingAudioUrls !== 'undefined' && streamingAudioUrls.has(url)) {
                 const regBlob = (typeof audioBlobRegistry !== 'undefined') ? audioBlobRegistry.get(url) : null;
-                if (regBlob && vnCallAudioCache.get(lineId) === url) {
-                    try { vnCallAudioCache.set(lineId, URL.createObjectURL(regBlob)); } catch (_) { }
-                }
-            }
-            if (vnCallSession && vnCallSession.id === sessionId) {
-                vnCallSession.speaking = false;
-                vnCallUpdateSpeakingDom(false);
-                if (isPhoneFilter && vnCallSession.pendingAutoEnd && vnCallSession.status === 'connected') {
-                    vnCallSession.pendingAutoEnd = false;
-                    vnCallHangup(false);
+                if (regBlob) {
+                    const cached = vnCallAudioCache.get(lineId);
+                    if (Array.isArray(cached)) {
+                        const pos = cached.indexOf(url);
+                        if (pos >= 0) {
+                            try {
+                                const staticUrl = URL.createObjectURL(regBlob);
+                                cached[pos] = staticUrl;
+                                vnCallAudioCache.set(lineId, cached);
+                            } catch (_) { }
+                        }
+                    } else if (cached === url) {
+                        try { vnCallAudioCache.set(lineId, [URL.createObjectURL(regBlob)]); } catch (_) { }
+                    }
                 }
             }
             resolveEnded?.();
@@ -27678,20 +27930,62 @@ ${prodBannerHtml}
             if (actx && actx.state === 'suspended') {
                 try { await actx.resume(); } catch (_) { }
             }
+            if (mySeq !== vnCallPlaySeq) { finishPlay(); return false; }
             await a.play();
         } catch (err) {
             try {
                 detachAudioGraph();
+                if (mySeq !== vnCallPlaySeq) { finishPlay(); return false; }
                 const fb = new Audio(url);
                 fb.onended = finishPlay;
                 fb.onerror = finishPlay;
+                fb._hbResolveEnd = finishPlay;
                 vnCallLiveAudio = fb;
                 await fb.play();
             } catch (_) {
                 finishPlay();
             }
         }
-        if (endedP) await endedP;
+        await endedP;
+        return mySeq === vnCallPlaySeq;
+    }
+
+    async function vnCallPlayChunkQueue(sessionId, lineId, partnerKey, partnerName, queueObj, isReplay = false, isPhoneFilter = true, voiceOverride = null) {
+        const chunks = Array.isArray(queueObj?.chunks) ? queueObj.chunks : (typeof queueObj === 'string' && queueObj ? [{ url: queueObj, promise: Promise.resolve(queueObj) }] : []);
+        if (!chunks.length) return;
+        if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || !vnCallSession.ttsEnabled || vnCallSession.status !== 'connected')) return;
+        vnCallStopLiveAudio();
+        try { halt?.(); } catch (_) { }
+        const mySeq = ++vnCallPlaySeq;
+
+        for (let idx = 0; idx < chunks.length; idx++) {
+            if (mySeq !== vnCallPlaySeq) return;
+            if (!isReplay && (!vnCallSession || vnCallSession.id !== sessionId || !vnCallSession.ttsEnabled || vnCallSession.status !== 'connected')) return;
+            const cur = chunks[idx];
+            const url = cur.url || (cur.ensure ? await cur.ensure() : (cur.promise ? await cur.promise : ''));
+            if (mySeq !== vnCallPlaySeq) return;
+            if (!url) continue;
+            // 현재 문장을 재생하는 동안 다음 문장(1개)을 백그라운드 선행 합성 → 문장 간 무지연 + Fish 동시성 과부하 방지!
+            if (idx + 1 < chunks.length && typeof chunks[idx + 1]?.ensure === 'function') {
+                void chunks[idx + 1].ensure();
+            }
+            const keepGoing = await vnCallPlaySingleChunk(sessionId, lineId, idx, partnerKey, partnerName, url, isReplay, isPhoneFilter, voiceOverride, mySeq);
+            if (!keepGoing) return;
+        }
+
+        if (mySeq === vnCallPlaySeq && vnCallSession && vnCallSession.id === sessionId) {
+            vnCallSession.speaking = false;
+            vnCallUpdateSpeakingDom(false);
+            if (isPhoneFilter && vnCallSession.pendingAutoEnd && vnCallSession.status === 'connected') {
+                vnCallSession.pendingAutoEnd = false;
+                vnCallHangup(false);
+            }
+        }
+    }
+
+    async function vnCallPlayPreparedAudio(sessionId, lineId, partnerKey, partnerName, urlOrQueue, isReplay = false, isPhoneFilter = true, voiceOverride = null, waitForEnd = false) {
+        const p = vnCallPlayChunkQueue(sessionId, lineId, partnerKey, partnerName, urlOrQueue, isReplay, isPhoneFilter, voiceOverride);
+        if (waitForEnd) await p;
     }
 
     function vnCallRefreshIfOpen() {
@@ -27734,14 +28028,137 @@ ${prodBannerHtml}
         return items;
     }
 
-    async function vnCallSpeakReply(sessionId, lineId, partnerKey, partnerName, text, isReplay = false, isUserLine = false) {
-        const uObj = isUserLine ? vnGetUserCallVoice() : null;
-        if (isUserLine && !uObj) return;
-        const spkName = isUserLine ? uObj.name : partnerName;
-        const vOver = isUserLine ? uObj.voice : null;
-        const url = await vnCallPrepareTtsUrl(sessionId, lineId, isUserLine ? '' : partnerKey, spkName, text, isReplay, vOver);
-        if (!url) return;
-        await vnCallPlayPreparedAudio(sessionId, lineId, isUserLine ? '' : partnerKey, spkName, url, isReplay, !isUserLine, vOver, false);
+    async function vnCallSpeakReply(sessionId, lineId, partnerKey, partnerName, text, isReplay = false, isUserLine = false, preTranslatedText = '') {
+        // 전화 앱에서는 응답 속도 확보를 위해 유저 입력 대사의 번역·음성 생성을 수행하지 않음
+        if (isUserLine) return;
+        const queueObj = await vnCallPrepareTtsQueue(sessionId, lineId, partnerKey, partnerName, text, isReplay, null, preTranslatedText);
+        if (!queueObj || !queueObj.firstUrl) return;
+        await vnCallPlayChunkQueue(sessionId, lineId, partnerKey, partnerName, queueObj, isReplay, true, null);
+    }
+
+    // ★ 24인 즉답 전화 수신 인사 풀 (발신 연결 시 LLM 대기 0ms · 1링 내 즉시 Fish TTS 스트리밍 연결!)
+    const VN_CALL_OPENINGS = {
+        Saki: [
+            { reply: '여보세요? 프로듀서! 마침 잘 걸었어, 무슨 일이야?', ja: '[happy][confident] もしもし？プロデューサー！ちょうどいいタイミングよ、どうしたの？', emo: 'happy.clear' },
+            { reply: '여보세요! 프로듀서, 지금 막 숨 돌리던 참이야. 무슨 일 있어?', ja: '[happy] もしもし！プロデューサー、ちょうど一息ついてたところよ。何かあったの？', emo: 'happy.subtle' },
+            { reply: '여보세요? 어, 영상통화네! 프로듀서 얼굴 잘 보여!', ja: '[happy][excited] もしもし？あっ、ビデオ通話ね！プロデューサーの顔、バッチリ見えてるわよ！', emo: 'happy.clear', video: true }
+        ],
+        Temari: [
+            { reply: '여보세요. ……무슨 용건이세요, 프로듀서?', ja: '[calm] もしもし。……何か用ですか、プロデューサー？', emo: 'neutral' },
+            { reply: '여보세요? 갑자기 전화라니…… 무슨 일 있어요?', ja: '[slightly surprised] もしもし？急に電話なんて……何かありましたか？', emo: 'confused.clear' },
+            { reply: '여보세요. ……영상통화라니, 갑자기 얼굴을 비추지 마세요.', ja: '[slightly embarrassed] もしもし。……ビデオ通話だなんて、急に顔を見せないでください。', emo: 'shy.subtle', video: true }
+        ],
+        Kotone: [
+            { reply: '여보세요~? 프로듀서님! 무슨 일이세요?', ja: '[happy] もしもしー？プロデューサーさん！どうしたんですか？', emo: 'happy.clear' },
+            { reply: '네에, 여보세요! 프로듀서님, 혹시 좋은 일거리라도 들어왔나요?', ja: '[happy][excited] はーい、もしもし！プロデューサーさん、もしかしていいお仕事でも入りました？', emo: 'happy.clear' },
+            { reply: '여보세요~? 어머, 영상통화네요! 프로듀서님 잘 보이시나요~?', ja: '[happy] もしもしー？あら、ビデオ通話ですね！プロデューサーさん、よく見えてますかー？', emo: 'happy.clear', video: true }
+        ],
+        Lilja: [
+            { reply: '여보세요? 프로듀서님, 무슨 일이신가요?', ja: '[happy][soft tone] もしもし？プロデューサーさん、どうかされましたか？', emo: 'happy.subtle' },
+            { reply: '네, 여보세요! 프로듀서님, 목소리 잘 들려요.', ja: '[happy][soft tone] はい、もしもし！プロデューサーさん、お声、ちゃんと聞こえてますよ。', emo: 'happy.clear' }
+        ],
+        Sumika: [
+            { reply: '여보세요~! P치! 갑자기 전화라니, 무슨 일이야~?', ja: '[happy][excited] もしもしー！ピーっち！急に電話なんて、どうしたのー？', emo: 'happy.clear' },
+            { reply: '야호~! P치, 나 지금 완전 한가했는데 마침 잘 걸었네!', ja: '[happy][excited] やっほー！ピーっち、あたし今ちょうど暇だったからナイスタイミングだよー！', emo: 'laugh.clear' },
+            { reply: '여보세요~! 오, 영상통화네! P치 잘 보여~!', ja: '[happy][excited] もしもしー！おっ、ビデオ通話じゃん！ピーっち、ばっちり見えてるよー！', emo: 'happy.clear', video: true }
+        ],
+        Ume: [
+            { reply: '여보세요! 프로듀서! 지금 막 기다리고 있었어!', ja: '[happy][excited] もしもし！プロデューサー！ちょうど待ってたんだよ！', emo: 'happy.clear' },
+            { reply: '여보세요! 프로듀서, 무슨 일이야? 훈련 얘기면 언제든 환영이야!', ja: '[happy][confident] もしもし！プロデューサー、どうしたの？特訓の話ならいつでも大歓迎だよ！', emo: 'determined.clear' }
+        ],
+        Hiro: [
+            { reply: '여보세요. ……프로듀서. 무슨 일이야?', ja: '[calm][soft tone] もしもし。……プロデューサー。どうしたの。', emo: 'neutral' },
+            { reply: '여보세요. ……프로듀서 목소리. 오랜만.', ja: '[relaxed][soft tone] もしもし。……プロデューサーの声。ちょっと安心した。', emo: 'happy.subtle' }
+        ],
+        China: [
+            { reply: '여보세요? 선생님, 무슨 일이신가요?', ja: '[happy] もしもし？先生、何かご用ですの？', emo: 'happy.clear' },
+            { reply: '여보세요! 선생님, 전화 주셔서 기뻐요!', ja: '[happy][delighted] もしもし！先生、お電話くださって嬉しいですわ！', emo: 'happy.clear' }
+        ],
+        Misuzu: [
+            { reply: '여보세요……? 후훗, 프로듀서시네요. 무슨 일이세요?', ja: '[relaxed][soft tone] もしもし……？ふふっ、プロデューサーですね。どうかされましたか？', emo: 'happy.subtle' },
+            { reply: '여보세요…… 지금 막 쉬려던 참이었어요. 천천히 말씀하세요.', ja: '[relaxed][soft tone] もしもし……ちょうど休もうとしていたところなんです。ゆっくりお話ししましょうね。', emo: 'neutral' },
+            { reply: '여보세요……? 후훗, 영상통화네요. 프로듀서 얼굴이 잘 보여요.', ja: '[relaxed][soft tone] もしもし……？ふふっ、ビデオ通話ですね。プロデューサーのお顔、よく見えますよ。', emo: 'happy.subtle', video: true }
+        ],
+        Kanae: [
+            { reply: '여보세요. 히와타리 카나에입니다. 무슨 용건이신가요?', ja: '[calm] もしもし。ヒワタリカナエです。どのようなご用件でしょうか。', emo: 'neutral' },
+            { reply: '여보세요, 프로듀서님. 말씀하시지요.', ja: '[calm] もしもし、プロデューサー様。お話しください。', emo: 'neutral' }
+        ],
+        Mao: [
+            { reply: '여보세요, 프로듀서! 무슨 일 있으신가요?', ja: '[confident][happy] もしもし、プロデューサー！何かありましたか？', emo: 'happy.subtle' },
+            { reply: '여보세요! 아, 프로듀서시네요. 지금 통화 괜찮아요!', ja: '[happy] もしもし！あ、プロデューサーですね。今なら大丈夫ですよ！', emo: 'happy.clear' }
+        ],
+        Rinami: [
+            { reply: '여보세요? 어머, 프로듀서. 무슨 일이세요?', ja: '[happy][soft tone] もしもし？あら、プロデューサー。どうかされましたか？', emo: 'happy.subtle' },
+            { reply: '여보세요, 프로듀서. 목소리 들으니까 반갑네요.', ja: '[happy][soft tone] もしもし、プロデューサー。お声が聞けて嬉しいです。', emo: 'happy.clear' }
+        ],
+        Sena: [
+            { reply: '여보세요? 후후, 프로듀서. 무슨 용건인가요?', ja: '[confident][calm] もしもし？ふふ、プロデューサー。何かご用かしら？', emo: 'smug.clear' },
+            { reply: '여보세요. 마침 잠깐 시간이 비었단다, 프로듀서. 말해 보렴.', ja: '[calm][confident] もしもし。ちょうど少し手が空いたところよ、プロデューサー。話してみて。', emo: 'happy.subtle' }
+        ],
+        Tsubame: [
+            { reply: '여보세요. ……네놈인가. 무슨 용건이지?', ja: '[calm][confident] もしもし。……貴様か。何の用だ？', emo: 'neutral' },
+            { reply: '여보세요. 바쁜 몸이니 용건은 간결히 말하도록.', ja: '[calm] もしもし。多忙につき、用件は簡潔に述べよ。', emo: 'neutral' }
+        ],
+        Asari: [
+            { reply: '여보세요? 아, 프로듀서. 무슨 일 있어요?', ja: '[happy][soft tone] もしもし？あ、プロデューサー。何かありましたか？', emo: 'happy.subtle' },
+            { reply: '네, 네오 아사리입니다. 프로듀서, 상담할 일이라도 있나요?', ja: '[happy][soft tone] はい、ネオアサリです。プロデューサー、何かご相談でしょうか？', emo: 'happy.clear' }
+        ],
+        Kunio: [
+            { reply: '여보세요! 오호, 프로듀서로구먼. 무슨 일인가?', ja: '[happy][confident] もしもし！おお、プロデューサーか。どうしたのじゃ？', emo: 'happy.clear' }
+        ],
+        Rinha: [
+            { reply: '여보세요. ……무슨 일이야? 용건부터 말해.', ja: '[calm][cold tone] もしもし。……何の用？手短に話して。', emo: 'neutral' },
+            { reply: '여보세요. ……너였어? 지금 한가하진 않은데, 말해 봐.', ja: '[calm][cold tone] もしもし。……あんただったの？暇じゃないけど、言ってみて。', emo: 'neutral' }
+        ],
+        Gekka: [
+            { reply: '여보세요. ……당신이 전화할 줄은 의외네. 무슨 일이야?', ja: '[calm][indifferent] もしもし。……あなたから電話なんて意外ね。何の用？', emo: 'neutral' }
+        ],
+        Shion: [
+            { reply: '여보세요? 어머, 프로듀서님. 무슨 일이신가요?', ja: '[happy][soft tone] もしもし？あら、プロデューサーさん。何かご用でしょうか？', emo: 'happy.subtle' }
+        ],
+        Nadeshiko: [
+            { reply: '여보세요? 호호, 무슨 용건이신가요?', ja: '[confident] もしもし？ほほ、何かご用ですの？', emo: 'happy.subtle' }
+        ],
+        Yu: [
+            { reply: '여보세요? 아, 프로듀서님! 무슨 일이세요?', ja: '[happy] もしもし？あ、プロデューサーさん！どうしたんですか？', emo: 'happy.clear' }
+        ],
+        Dance: [
+            { reply: '여보세요! 오, 프로듀서냐! 무슨 일이야!', ja: '[confident][excited] もしもし！おう、プロデューサーか！どうした！', emo: 'happy.clear' }
+        ],
+        Vocal: [
+            { reply: '여보세요? 어머, 프로듀서. 무슨 일이신가요?', ja: '[calm][soft tone] もしもし？あら、プロデューサー。何かご用かしら？', emo: 'happy.subtle' }
+        ],
+        Visual: [
+            { reply: '여보세요~! 프로듀서, 무슨 일이야?', ja: '[happy] もしもしー！プロデューサー、どうしたの？', emo: 'happy.clear' }
+        ]
+    };
+
+    function vnCallPickInstantOpening(charKey, isVideo) {
+        if (!vnIsProducerRole()) return null;
+        if (G.autoTranslate && (G.targetLang || 'ja') !== 'ja') return null;
+        const list = VN_CALL_OPENINGS[charKey];
+        if (!Array.isArray(list) || !list.length) return null;
+        const vidPool = isVideo ? list.filter(x => x.video) : [];
+        const basePool = list.filter(x => !x.video);
+        const pool = (isVideo && vidPool.length && Math.random() < 0.65) ? vidPool : (basePool.length ? basePool : list);
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        return pick ? { ...pick } : null;
+    }
+
+    function vnCallPrefetchContext(sess) {
+        if (!sess) return Promise.resolve();
+        if (sess._prefetchPromise) return sess._prefetchPromise;
+        const k = sess.partnerKey;
+        sess._cachedSafeMeta = sess._cachedSafeMeta || vnTalkBuildSafeSceneMeta();
+        sess._prefetchPromise = Promise.all([
+            (typeof sess._cachedRpCtx === 'string')
+                ? Promise.resolve(sess._cachedRpCtx)
+                : vnTalkGetRecentRpContext().then(v => { sess._cachedRpCtx = String(v || ''); return sess._cachedRpCtx; }).catch(() => { sess._cachedRpCtx = ''; return ''; }),
+            (typeof sess._cachedLore === 'string')
+                ? Promise.resolve(sess._cachedLore)
+                : vnTalkGetLoreSnippets([k], 1400).then(m => { sess._cachedLore = (m && m.get(k)) || ''; return sess._cachedLore; }).catch(() => { sess._cachedLore = ''; return ''; })
+        ]).catch(() => { });
+        return sess._prefetchPromise;
     }
 
     function vnCallStartSession(charKey, isVideo) {
@@ -27773,7 +28190,9 @@ ${prodBannerHtml}
         vnCallTabView = 'live';
         vnCallRefreshIfOpen();
         vnPlayStellaCallSfx('dial');
-        // 발신 중(응답 + TTS 번역·음성 준비 완료까지) 자연스럽게 발신음 반복
+        // 다음 턴(본 대화)에 쓸 RP 맥락·로어북을 비동기로 백그라운드 선로딩 (수신 대기 0ms)
+        void vnCallPrefetchContext(vnCallSession);
+        // 발신 중(응답 + TTS 준비 완료까지) 자연스럽게 발신음 반복
         vnCallDialTimer = setInterval(() => {
             if (!vnCallSession || vnCallSession.id !== sid || vnCallSession.status !== 'dialing') {
                 clearInterval(vnCallDialTimer); vnCallDialTimer = null;
@@ -27781,7 +28200,7 @@ ${prodBannerHtml}
             }
             vnPlayStellaCallSfx('dial');
         }, 2200);
-        // 즉시 첫 인사 응답 + (TTS ON 시) 번역 및 스트리밍 음성까지 준비 완료 후 통화 연결로 전환!
+        // 즉시 첫 인사 응답 + (TTS ON 시) 스트리밍 음성 준비 완료 후 통화 연결로 전환!
         void vnCallRequestReply(sid, true, dialStartMs);
     }
 
@@ -27797,88 +28216,149 @@ ${prodBannerHtml}
         try {
             const k = sess.partnerKey;
             const partnerName = sess.partnerName;
-            const userName = vnCurrentUserName || '프로듀서';
-            const activeIdolKey = vnIsProducerRole() ? vnGetActiveIdolKey() : '';
-            const safeMeta = vnTalkBuildSafeSceneMeta();
-            const recentRp = await vnTalkGetRecentRpContext();
-            const loreMap = await vnTalkGetLoreSnippets([k], 2100);
-            const lore = loreMap.get(k) || '';
-            const relDesc = vnTalkBuildRelationDesc(k, activeIdolKey, userName);
-            const personaDesc = lore
-                ? `- ${k} (${partnerName}):\n  ${relDesc}\n  [봇카드 로어북 (학년·관계·호칭·말투 최우선 준수)]:\n  ${lore.replace(/\n/g, '\n  ')}`
-                : `- ${k} (${partnerName}): ${VN_TALK_PERSONAS[k] || '자연스러운 학원 아이돌 말투'}\n  ${relDesc}`;
-
-            const callHist = sess.lines.slice(-14).map(l => `${l.speaker}: ${l.text}`).join('\n');
-            const sys = [
-                vnGetAuxGlobalFraming(),
-                '',
-                `You are the character-dialogue writer for an in-universe live ${sess.video ? 'VIDEO CALL (영상통화)' : 'VOICE CALL (음성통화)'} in Hatsuboshi Gakuen.`,
-                'Continue naturally from the recent main-story RP context and speak as if you literally just picked up your phone / are live on the call with the user.',
-                'Write natural spoken Korean dialogue ONLY (1 to 3 concise spoken sentences). Never include narration, stage directions, asterisks (*...*), parentheses actions, or Unicode emojis.',
-                `User / Protagonist: ${userName} (${vnIsProducerRole() ? 'university-division Produce Department—older than all idol-course 1st- to 3rd-year students' : `${vnGetPlayerRole().meta.en} — NOT a Producer`}).`,
-                vnGetPlayerPromptContext(),
-                'Rule 1 (Register Fidelity): Strictly follow the character\'s [봇카드 로어북] speech rules (1st-person pronouns, 반말/존댓말, forms of address) and [관계] / [호감도 태도].',
-                sess.video
-                    ? 'Rule 2 (Video Call Presence): Because this is a live VIDEO CALL, you can see the user on screen and they can see your face/expression. Choose an accurate "emo" expression tag for your live camera feed.'
-                    : 'Rule 2 (Voice Call Presence): This is a private 1:1 audio-only voice call. Respond naturally with spoken cadence, pauses, and warmth matching your bond level.'
-            ].join('\n');
-
-            const emoList = 'neutral, happy.subtle, happy.clear, happy.overflowing, laugh.clear, shy.subtle, shy.clear, love.clear, surprise.clear, confused.clear, thoughtful.clear, smug.clear, determined.clear, nervous.clear, tired.clear, sad.clear, annoyed.clear, angry.clear, jealous.clear';
-            const buildUsr = (withRp, withLore = true) => [
-                `Call Type: ${sess.video ? 'Live Video Call (영상통화)' : 'Live Voice Call (음성통화)'}`,
-                `Character:\n${withLore ? personaDesc : `- ${k} (${partnerName}): ${VN_TALK_PERSONAS[k] || ''}\n  ${relDesc}`}`,
-                `\nCampus Metadata:\n${safeMeta}`,
-                (withRp && recentRp) ? `\nRecent Main RP Context:\n${recentRp}` : '',
-                isOpening
-                    ? `\nThe user (${userName}) just called you on your phone/tablet and you just answered. Give a natural, in-character Korean phone pickup greeting (1~2 sentences).`
-                    : `\nCurrent Call Transcript:\n${callHist}\n\nRespond naturally to the user's latest spoken line on this live call.`,
-                `\nReturn ONLY a single valid JSON object (no markdown fences, no commentary):`,
-                `{"reply":"Korean spoken phone line (1~3 sentences, no narration/emojis)","emo":"one of [${emoList}]","endCall":false,"bond":2}`,
-                'Set "endCall": true ONLY if the user clearly said goodbye / asked to hang up and you are ending the call right now. Otherwise false.',
-                'bond: integer 0 to 5 (0 for opening greeting or flat line, 1-3 for normal conversation, 4-5 for warm/affectionate exchange).'
-            ].filter(Boolean).join('\n');
-
-            const reqTemp = isReroll ? 0.88 : 0.80;
-            const isBlockErr = (err) => /blocked|prohibited|safety|policy|harm|filter|content\s*filter|refus/i.test(String(err?.message || err || ''));
-            let rawOut = '';
-            try {
-                rawOut = await callLLM([{ role: 'system', content: sys }, { role: 'user', content: buildUsr(true, true) }], { maxTokens: 900, temperature: reqTemp });
-            } catch (err) {
-                if (isBlockErr(err)) {
-                    rawOut = await callLLM([{ role: 'system', content: sys }, { role: 'user', content: buildUsr(false, false) }], { maxTokens: 900, temperature: reqTemp });
-                } else {
-                    throw err;
-                }
-            }
-            if (isStale()) return;
-
-            const parsed = vnTalkSafeParseJson(rawOut);
-            let reply = String(parsed?.reply || parsed?.text || '').trim();
-            if (!reply) {
-                const plain = String(rawOut || '')
-                    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
-                    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-                    .replace(/```(?:json)?|```/gi, '')
-                    .trim();
-                if (plain && !plain.startsWith('{') && !plain.startsWith('[')) reply = plain.slice(0, 320);
-            }
-            if (!reply) reply = isOpening ? '여보세요? 무슨 일이야?' : '응, 잘 들려.';
-            reply = reply.replace(/^["“]|["”]$/g, '').trim().slice(0, 380);
-
-            const emo = String(parsed?.emo || 'neutral').trim().toLowerCase() || 'neutral';
-            const endCall = !!parsed?.endCall && !isOpening;
-            const bondDelta = (isOpening || isReroll) ? 0 : Math.max(0, Math.min(5, Math.round(Number(parsed?.bond) || 0)));
-
-            const lineId = `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             const willSpeak = sess.ttsEnabled && isTtsSystemEnabled() && hasValidKey();
 
-            // ★ TTS가 켜져 있으면 번역 + 최저 비트레이트(64kbps) 스트리밍 음성 준비가 끝난 뒤 연결/출력
-            let preloadedUrl = '';
-            if (willSpeak) {
-                preloadedUrl = await vnCallPrepareTtsUrl(sessionId, lineId, k, partnerName, reply, false);
+            let reply = '';
+            let inlineTtsRaw = '';
+            let emo = 'neutral';
+            let endCall = false;
+            let bondDelta = 0;
+
+            // ★ 1) 공식 24인 첫 수신(리롤 아님)은 LLM/번역 왕복 없이 즉답 인사 풀로 바로 Fish TTS 진입 (체감 연결 ~1초!)
+            const instantOpening = (isOpening && !isReroll) ? vnCallPickInstantOpening(k, sess.video) : null;
+            if (instantOpening) {
+                reply = instantOpening.reply;
+                inlineTtsRaw = G.autoTranslate ? (instantOpening.ja || '') : '';
+                emo = instantOpening.emo || 'neutral';
+            } else {
+                await vnCallPrefetchContext(sess);
                 if (isStale()) return;
-            } else if (isOpening && dialStartMs > 0) {
-                const remain = 750 - (Date.now() - dialStartMs);
+
+                const userName = vnCurrentUserName || '프로듀서';
+                const activeIdolKey = vnIsProducerRole() ? vnGetActiveIdolKey() : '';
+                const safeMeta = sess._cachedSafeMeta || (sess._cachedSafeMeta = vnTalkBuildSafeSceneMeta());
+                const recentRp = String(sess._cachedRpCtx || '');
+                const lore = String(sess._cachedLore || '');
+                const relDesc = vnTalkBuildRelationDesc(k, activeIdolKey, userName);
+                const personaDesc = lore
+                    ? `- ${k} (${partnerName}):\n  ${relDesc}\n  [봇카드 로어북 (학년·관계·호칭·말투 최우선 준수)]:\n  ${lore.replace(/\n/g, '\n  ')}`
+                    : `- ${k} (${partnerName}): ${VN_TALK_PERSONAS[k] || '자연스러운 학원 아이돌 말투'}\n  ${relDesc}`;
+
+                const wantSinglePassTts = willSpeak && !!G.autoTranslate;
+                const ttsTargetLang = G.targetLang === 'en' ? 'English' : (G.targetLang === 'zh' ? 'Chinese' : 'Japanese');
+                const charTtsGuide = wantSinglePassTts ? vnCallGetCharTtsGuide(k, ttsTargetLang) : '';
+                const nonProdTtsNote = (wantSinglePassTts && !vnIsProducerRole())
+                    ? `The user is NOT a Producer (${vnGetPlayerRole().meta.en}, name: ${userName}); transcribe their address faithfully in Katakana instead of プロデューサー.`
+                    : '';
+
+                const callHist = sess.lines.slice(-10).map(l => `${l.speaker}: ${l.text}`).join('\n');
+                const sys = [
+                    vnGetAuxGlobalFraming(),
+                    '',
+                    `You are the character-dialogue writer for an in-universe live ${sess.video ? 'VIDEO CALL (영상통화)' : 'VOICE CALL (음성통화)'} in Hatsuboshi Gakuen.`,
+                    'Continue naturally from the recent main-story RP context and speak as if you literally just picked up your phone / are live on the call with the user.',
+                    'Write natural spoken Korean dialogue ONLY (1 to 2 brief, snappy spoken sentences—like a real back-and-forth phone call, never a long monologue). Never include narration, stage directions, asterisks (*...*), parentheses actions, or Unicode emojis.',
+                    `User / Protagonist: ${userName} (${vnIsProducerRole() ? 'university-division Produce Department—older than all idol-course 1st- to 3rd-year students' : `${vnGetPlayerRole().meta.en} — NOT a Producer`}).`,
+                    vnGetPlayerPromptContext(),
+                    'Rule 1 (Register Fidelity): Strictly follow the character\'s [봇카드 로어북] speech rules (1st-person pronouns, 반말/존댓말, forms of address) and [관계] / [호감도 태도].',
+                    sess.video
+                        ? 'Rule 2 (Video Call Presence): Because this is a live VIDEO CALL, you can see the user on screen and they can see your face/expression. Choose an accurate "emo" expression tag for your live camera feed.'
+                        : 'Rule 2 (Voice Call Presence): This is a private 1:1 audio-only voice call. Respond naturally with spoken cadence, pauses, and warmth matching your bond level.',
+                    wantSinglePassTts ? [
+                        `Rule 3 (Single-Pass ${ttsTargetLang} Voice Line — "tts" field): Also output the EXACT same line translated into natural, speakable ${ttsTargetLang} for Fish Audio TTS in the "tts" JSON field.`,
+                        G.emotion !== false
+                            ? '- Prefix spoken sentences with concise English [emotion]/[delivery] bracket tags (e.g., [happy][soft tone], [embarrassed], [teasing tone], [whispering]). NEVER double-vocalize (do not pair [sigh] with はぁ… or [laugh]/[chuckle] with ふふっ).'
+                            : '- Do NOT include any [bracket] tags in "tts".',
+                        '- Write character names in Katakana with NO spaces/dots (e.g., プロデューサー, ハナミサキ, テマリ, コトネ, ピーっち); write "N.I.A" as "ニア"; preserve exact sentence-by-sentence register (반말↔존댓말) and intensity without sanitization.',
+                        charTtsGuide ? `- Character TTS Voice Guide:\n${charTtsGuide}` : '',
+                        nonProdTtsNote
+                    ].filter(Boolean).join('\n') : ''
+                ].filter(Boolean).join('\n');
+
+                const emoList = 'neutral, happy.subtle, happy.clear, happy.overflowing, laugh.clear, shy.subtle, shy.clear, love.clear, surprise.clear, confused.clear, thoughtful.clear, smug.clear, determined.clear, nervous.clear, tired.clear, sad.clear, annoyed.clear, angry.clear, jealous.clear';
+                const jsonSchemaLine = wantSinglePassTts
+                    ? `{"reply":"Brief Korean spoken phone line (1~2 short sentences, no narration/emojis)","tts":"Exact same line in natural speakable ${ttsTargetLang} for Fish Audio TTS${G.emotion !== false ? ' with [emotion]/[delivery] tags' : ''}","emo":"one of [${emoList}]","endCall":false,"bond":2}`
+                    : `{"reply":"Brief Korean spoken phone line (1~2 short sentences, no narration/emojis)","emo":"one of [${emoList}]","endCall":false,"bond":2}`;
+                const buildUsr = (withRp, withLore = true) => [
+                    `Call Type: ${sess.video ? 'Live Video Call (영상통화)' : 'Live Voice Call (음성통화)'}`,
+                    `Character:\n${withLore ? personaDesc : `- ${k} (${partnerName}): ${VN_TALK_PERSONAS[k] || ''}\n  ${relDesc}`}`,
+                    `\nCampus Metadata:\n${safeMeta}`,
+                    (withRp && recentRp) ? `\nRecent Main RP Context:\n${recentRp.slice(isOpening ? -800 : -1400)}` : '',
+                    isOpening
+                        ? `\nThe user (${userName}) just called you on your phone/tablet and you just answered. Give a natural, in-character Korean phone pickup greeting (1~2 sentences).`
+                        : `\nCurrent Call Transcript:\n${callHist}\n\nRespond naturally to the user's latest spoken line on this live call.`,
+                    `\nReturn ONLY a single valid JSON object (no markdown fences, no commentary):`,
+                    jsonSchemaLine,
+                    'Set "endCall": true ONLY if the user clearly said goodbye / asked to hang up and you are ending the call right now. Otherwise false.',
+                    'bond: integer 0 to 5 (0 for opening greeting or flat line, 1-3 for normal conversation, 4-5 for warm/affectionate exchange).'
+                ].filter(Boolean).join('\n');
+
+                vnCallSetStage(sessionId, '💭 응답 생성 중…');
+                const tLlmStart = Date.now();
+                const reqTemp = isReroll ? 0.88 : 0.80;
+                // ★ 글로벌 RP 프리셋(.risup)의 장문 템플릿·숨은 CoT·prefill을 건너뛰어 JSON 속도·안정성 확보, maxTokens 2048로 사고 토큰 절단 방지
+                const callOpts = { maxTokens: 2048, temperature: reqTemp, fastCall: true, skipGlobalPrompt: true };
+                const isBlockErr = (err) => /blocked|prohibited|safety|policy|harm|filter|content\s*filter|refus/i.test(String(err?.message || err || ''));
+                let rawOut = '';
+                try {
+                    rawOut = await callLLM([{ role: 'system', content: sys }, { role: 'user', content: buildUsr(true, true) }], callOpts);
+                } catch (err) {
+                    if (isBlockErr(err)) {
+                        rawOut = await callLLM([{ role: 'system', content: sys }, { role: 'user', content: buildUsr(false, false) }], callOpts);
+                    } else {
+                        throw err;
+                    }
+                }
+                if (isStale()) return;
+                sess._lastLlmMs = Date.now() - tLlmStart;
+
+                const parsed = vnTalkSafeParseJson(rawOut);
+                reply = String(parsed?.reply || parsed?.text || '').trim();
+                if (!reply) {
+                    const plain = String(rawOut || '')
+                        .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+                        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+                        .replace(/```(?:json)?|```/gi, '')
+                        .trim();
+                    if (plain && !plain.startsWith('{') && !plain.startsWith('[')) reply = plain.slice(0, 320);
+                }
+                if (!reply) reply = isOpening ? '여보세요? 무슨 일이야?' : '응, 잘 들려.';
+                reply = reply.replace(/^["“]|["”]$/g, '').trim().slice(0, 380);
+
+                inlineTtsRaw = wantSinglePassTts ? String(parsed?.tts || parsed?.ja || '').replace(/^["“]|["”]$/g, '').trim().slice(0, 560) : '';
+                emo = String(parsed?.emo || 'neutral').trim().toLowerCase() || 'neutral';
+                endCall = !!parsed?.endCall && !isOpening;
+                bondDelta = (isOpening || isReroll) ? 0 : Math.max(0, Math.min(5, Math.round(Number(parsed?.bond) || 0)));
+            }
+            if (instantOpening) sess._lastLlmMs = 0;
+
+            const lineId = `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const lineObj = { id: lineId, fromUser: false, speaker: partnerName, text: reply, ttsText: inlineTtsRaw || '', emo };
+
+            // ★ 이미 통화 연결된 상태(2턴째 이후)라면 LLM 답장이 끝나자마자 말풍선·표정을 즉시 표시하고, 이어서 음성 준비!
+            let linePushedEarly = false;
+            if (!isOpening && sess.status === 'connected') {
+                sess.emo = emo;
+                sess.lines.push(lineObj);
+                if (sess.lines.length > 60) sess.lines = sess.lines.slice(-60);
+                if (bondDelta > 0) vnAddBond(k, bondDelta);
+                linePushedEarly = true;
+                if (willSpeak) sess.busyStage = '🔊 음성 생성 중…';
+                vnCallRefreshIfOpen();
+                const earlyLogEl = document.getElementById('hb-callapp-log');
+                if (earlyLogEl) earlyLogEl.scrollTop = earlyLogEl.scrollHeight;
+            }
+
+            // ★ TTS가 켜져 있으면 단일 패스 선번역 + 1-in-flight 파이프라인 스트리밍(첫 문장 준비 즉시 재생!)
+            let preloadedQueue = null;
+            if (willSpeak) {
+                preloadedQueue = await vnCallPrepareTtsQueue(sessionId, lineId, k, partnerName, reply, false, null, inlineTtsRaw);
+                if (isStale()) return;
+                if (preloadedQueue?.speakText) lineObj.ttsText = preloadedQueue.speakText;
+            }
+            if (isOpening && dialStartMs > 0) {
+                const minRingMs = willSpeak ? 450 : 650;
+                const remain = minRingMs - (Date.now() - dialStartMs);
                 if (remain > 0) {
                     await new Promise(r => setTimeout(r, remain));
                     if (isStale()) return;
@@ -27910,29 +28390,48 @@ ${prodBannerHtml}
                 }, 1000);
             }
 
-            sess.emo = emo;
-            sess.lines.push({ id: lineId, fromUser: false, speaker: partnerName, text: reply, emo });
-            if (sess.lines.length > 60) sess.lines = sess.lines.slice(-60);
+            if (!linePushedEarly) {
+                sess.emo = emo;
+                sess.lines.push(lineObj);
+                if (sess.lines.length > 60) sess.lines = sess.lines.slice(-60);
+                if (bondDelta > 0) vnAddBond(k, bondDelta);
+            }
             sess.busy = false;
-            if (bondDelta > 0) vnAddBond(k, bondDelta);
+            sess.busyStage = '';
+
+            // ★ 구간별 응답 속도 진단 기록 (LLM vs 번역 폴백 vs Fish TTS 병목 즉시 판별)
+            try {
+                const llmSec = ((sess._lastLlmMs || 0) / 1000).toFixed(1);
+                const trSec = ((preloadedQueue?.trMs || 0) / 1000).toFixed(1);
+                const ttsSec = ((preloadedQueue?.ttsMs || 0) / 1000).toFixed(1);
+                const provLbl = (G.llmProvider || 'risu') === 'risu' ? `risu/${G.llmRisuMode === 'model' ? '메인' : '보조'}` : (G.llmProvider || 'api');
+                const ttsMdl = G.provider === 'openrouter' ? (G.openRouterModel || 'openrouter') : (G.apiModel || 's3-pro-free');
+                const ttsPart = willSpeak
+                    ? (preloadedQueue?.firstUrl ? ` · TTS ${ttsSec}s(${ttsMdl})` : ` · TTS 실패(${sess.lastTtsError || ttsMdl})`)
+                    : '';
+                sess.lastTiming = instantOpening
+                    ? (preloadedQueue?.firstUrl ? `즉답 · TTS ${ttsSec}s (${ttsMdl})` : `즉답 · TTS 실패(${sess.lastTtsError || ttsMdl})`)
+                    : `LLM ${llmSec}s(${provLbl})${preloadedQueue?.usedFallback ? ` · 번역 ${trSec}s` : ''}${ttsPart}`;
+                console.info('[HB-Call Timing]', sess.lastTiming, { inlineTts: !!inlineTtsRaw });
+            } catch (_) { }
 
             if (endCall) {
-                if (preloadedUrl) sess.pendingAutoEnd = true;
+                if (preloadedQueue?.firstUrl) sess.pendingAutoEnd = true;
                 else setTimeout(() => { if (vnCallSession?.id === sessionId && vnCallSession.status === 'connected') vnCallHangup(false); }, 900);
             }
 
             vnCallRefreshIfOpen();
             const logEl = document.getElementById('hb-callapp-log');
             if (logEl) logEl.scrollTop = logEl.scrollHeight;
-            if (preloadedUrl) {
+            if (preloadedQueue?.firstUrl) {
                 if (justConnected) {
                     setTimeout(() => {
                         if (vnCallSession?.id === sessionId && vnCallSession.status === 'connected') {
-                            void vnCallPlayPreparedAudio(sessionId, lineId, k, partnerName, preloadedUrl, false);
+                            void vnCallPlayChunkQueue(sessionId, lineId, k, partnerName, preloadedQueue, false, true, null);
                         }
                     }, 180);
                 } else {
-                    void vnCallPlayPreparedAudio(sessionId, lineId, k, partnerName, preloadedUrl, false);
+                    void vnCallPlayChunkQueue(sessionId, lineId, k, partnerName, preloadedQueue, false, true, null);
                 }
             }
         } catch (err) {
@@ -27942,10 +28441,12 @@ ${prodBannerHtml}
                     clearInterval(vnCallDialTimer); clearTimeout(vnCallDialTimer); vnCallDialTimer = null;
                     sess.status = 'ended';
                     sess.busy = false;
+                    sess.busyStage = '';
                     vnPlayStellaCallSfx('hangup');
                     vnShowToast('⚠️ 통화 연결에 실패했어요. 다시 걸어 주세요.');
                 } else {
                     sess.busy = false;
+                    sess.busyStage = '';
                     vnShowToast('⚠️ 통화 연결 응답에 실패했어요. 다시 말해 주세요.');
                 }
                 vnCallRefreshIfOpen();
@@ -27975,17 +28476,8 @@ ${prodBannerHtml}
         const logEl = document.getElementById('hb-callapp-log');
         if (logEl) logEl.scrollTop = logEl.scrollHeight;
 
-        // ★ 유저 TTS 음성이 설정되어 있으면 최저 퀄리티·스트리밍으로 유저 음성을 재생하면서 상대방 응답도 병렬 준비!
-        let userSpeechDone = null;
-        const uVoiceObj = (sess.ttsEnabled && isTtsSystemEnabled() && hasValidKey()) ? vnGetUserCallVoice() : null;
-        if (uVoiceObj) {
-            userSpeechDone = (async () => {
-                const uUrl = await vnCallPrepareTtsUrl(sess.id, userLineId, '', uVoiceObj.name, cleanText, false, uVoiceObj.voice);
-                if (!uUrl || !vnCallSession || vnCallSession.id !== sess.id || vnCallSession.status !== 'connected' || !vnCallSession.ttsEnabled) return;
-                await vnCallPlayPreparedAudio(sess.id, userLineId, '', uVoiceObj.name, uUrl, false, false, uVoiceObj.voice, true);
-            })().catch(() => { });
-        }
-        void vnCallRequestReply(sess.id, false, 0, false, userSpeechDone);
+        // ★ 유저 입력 대사는 번역·음성 생성을 생략하고 즉시 상대방 응답을 요청 (지연 최소화)
+        void vnCallRequestReply(sess.id, false, 0, false, null);
     }
 
     function vnCallRerollLast() {
@@ -27994,11 +28486,7 @@ ${prodBannerHtml}
         vnCallStopLiveAudio();
         while (sess.lines.length > 0 && !sess.lines[sess.lines.length - 1].fromUser) {
             const popped = sess.lines.pop();
-            if (popped?.id && vnCallAudioCache.has(popped.id)) {
-                const oldUrl = vnCallAudioCache.get(popped.id);
-                vnCallAudioCache.delete(popped.id);
-                try { if (typeof oldUrl === 'string' && oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl); } catch (_) { }
-            }
+            if (popped?.id) vnCallRevokeCachedLine(popped.id);
         }
         const prevChar = [...sess.lines].reverse().find(l => l && !l.fromUser && l.emo);
         sess.emo = prevChar?.emo || 'neutral';
@@ -28081,16 +28569,15 @@ ${prodBannerHtml}
             const isConn = s.status === 'connected';
             const isEnd = s.status === 'ended';
             const statusLbl = isDial ? (s.video ? '📹 영상 통화 발신 중…' : '📞 발신 중…')
-                : (isConn ? (s.video ? '📹 영상 통화 중' : '📞 음성 통화 중')
+                : (isConn ? (s.busy && s.busyStage ? s.busyStage : (s.video ? '📹 영상 통화 중' : '📞 음성 통화 중'))
                     : (s.video ? '📹 영상 통화 종료' : '📞 통화 종료'));
             const avUrl = avMap[s.partnerKey] || '';
             const spUrl = s.video ? vnGetCallStandingUrl(s.partnerKey, s.emo) : '';
             const canTts = isTtsSystemEnabled() && hasValidKey();
-            const hasUserTts = canTts && !!vnGetUserCallVoice();
             const logHtml = s.lines.length ? s.lines.map(l => {
                 const isMe = !!l.fromUser;
-                const replayBtn = ((!isMe && canTts) || (isMe && hasUserTts))
-                    ? `<button type="button" class="hb-callapp-replay" data-call-replay="${esc(l.id)}" title="${isMe ? '내 음성 다시 듣기' : '수화기 음성 다시 듣기'}">🔊</button>`
+                const replayBtn = (!isMe && canTts)
+                    ? `<button type="button" class="hb-callapp-replay" data-call-replay="${esc(l.id)}" title="수화기 음성 다시 듣기">🔊</button>`
                     : '';
                 return `<div class="hb-callapp-msg ${isMe ? 'is-me' : 'is-other'}">
                   <div class="hb-callapp-msg-spk">${esc(l.speaker)}</div>
@@ -28138,7 +28625,7 @@ ${prodBannerHtml}
   </div>` : (isConn ? `
   ${rpSyncDrawer}
   <div class="hb-callapp-compose">
-    <input type="text" class="hb-callapp-input" id="hb-callapp-input" placeholder="${s.busy ? `${esc(s.partnerName)}이(가) 말하는 중…` : '통화로 말할 내용을 입력하세요...'}" value="${esc(vnCallInputDraft)}" ${s.busy ? 'disabled' : ''}>
+    <input type="text" class="hb-callapp-input" id="hb-callapp-input" placeholder="${s.busy ? esc(s.busyStage || `${s.partnerName}이(가) 말하는 중…`) : '통화로 말할 내용을 입력하세요...'}" value="${esc(vnCallInputDraft)}" ${s.busy ? 'disabled' : ''}>
     <button type="button" class="hb-callapp-send" id="hb-callapp-send" ${s.busy ? 'disabled' : ''}>말하기</button>
   </div>
   <div class="hb-callapp-ctrl-row">
@@ -28162,11 +28649,12 @@ ${prodBannerHtml}
 <div class="hb-callapp-wrap is-live">
   <div class="hb-callapp-live-top">
     <button type="button" class="hb-callapp-btn" id="hb-callapp-back-list">◀ 목록</button>
-    <span class="hb-call-pill" style="${isEnd ? 'border-color:rgba(148,163,184,0.4);color:#cbd5e1;' : ''}">
-      ${isEnd ? '' : '<span class="hb-call-dot"></span>'}${statusLbl}
+    <span class="hb-call-pill" title="${esc(s.lastTiming || '')}" style="${isEnd ? 'border-color:rgba(148,163,184,0.4);color:#cbd5e1;' : ''}">
+      ${isEnd ? '' : '<span class="hb-call-dot"></span>'}<span id="hb-callapp-stage-pill">${statusLbl}</span>
     </span>
     <span class="hb-callapp-timer" id="hb-callapp-timer">${isDial ? '00:00' : vnCallFmtSec(s.durationSec)}</span>
   </div>
+  ${s.lastTiming ? `<div style="font-size:10px;color:#94a3b8;text-align:center;margin:-4px 0 4px;letter-spacing:0.01em;opacity:0.85;">⚡ ${esc(s.lastTiming)}</div>` : ''}
   ${stageHtml}
   <div class="hb-callapp-log" id="hb-callapp-log">${logHtml}</div>
   <div class="hb-callapp-bottom">${bottomHtml}</div>
@@ -28321,7 +28809,7 @@ ${prodBannerHtml}
                 const lid = btn.getAttribute('data-call-replay');
                 const sess = vnCallSession;
                 const ln = sess?.lines?.find(x => x && x.id === lid);
-                if (ln && sess) void vnCallSpeakReply(sess.id, ln.id, sess.partnerKey, sess.partnerName, ln.text, true, !!ln.fromUser);
+                if (ln && !ln.fromUser && sess) void vnCallSpeakReply(sess.id, ln.id, sess.partnerKey, sess.partnerName, ln.text, true, false, ln.ttsText || '');
             });
         });
         document.getElementById('hb-callapp-sync-open')?.addEventListener('click', () => {
@@ -28987,6 +29475,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     background: rgba(6, 8, 16, 0.56);
     opacity: 0; pointer-events: none;
     transition: opacity 0.28s ease;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
 }
 #hb-vn-nvl-layer.active {
     opacity: 1;
@@ -29242,6 +29732,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     pointer-events: none;
     visibility: hidden;
     overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
 }
 #hb-vn-stella-tablet.is-visible {
     visibility: visible;
@@ -29262,6 +29753,19 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         transform 0.42s cubic-bezier(.22, 1, .36, 1);
     pointer-events: auto;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+    outline: none;
+}
+#hb-vn-stella-tablet .hb-st-chassis *,
+#hb-vn-stella-call .hb-sc-chassis * {
+    -webkit-tap-highlight-color: transparent;
+}
+#hb-vn-stella-tablet .hb-st-chassis input,
+#hb-vn-stella-tablet .hb-st-chassis textarea,
+#hb-vn-stella-call .hb-sc-chassis input,
+#hb-vn-stella-call .hb-sc-chassis textarea {
+    user-select: text; -webkit-user-select: text;
 }
 #hb-vn-stella-tablet.is-lifted .hb-st-chassis {
     right: 50%;
@@ -29291,6 +29795,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 }
 #hb-vn-stella-tablet .hb-tab-screen {
     position: relative;
+}
+#hb-vn-stella-tablet .hb-tab-screen::after,
+#hb-vn-stella-call .hb-tab-screen::after {
+    content: '';
+    position: absolute; inset: 0; z-index: 11;
+    background: rgba(6, 8, 16, 0);
+    pointer-events: none;
+    transition: background 0.28s ease;
 }
 #hb-vn-stella-tablet .hb-st-veil {
     position: absolute; inset: 0; z-index: 12;
@@ -29406,11 +29918,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     #hb-vn-stella-tablet.is-lifted .hb-st-chassis {
         transform: translateY(0) !important;
     }
-    /* 모바일에서 서술/대사 등장 시 하단으로 완전히 내려서 가림 */
+    /* 모바일에서 서술/대사 등장 시 태블릿을 내리지 않고 그대로 띄운 채 상단 필터만 더 어둡게 처리 */
     #hb-vn-stella-tablet.is-lifted.is-with-dialog .hb-st-chassis,
     #hb-vn-stella-tablet.is-lifted.is-with-dialog.is-with-nvl .hb-st-chassis {
-        transform: translateY(108%) !important;
+        transform: translateY(0) !important;
         pointer-events: none !important;
+    }
+    #hb-vn-stella-tablet.is-lifted.is-with-dialog .hb-tab-screen::after {
+        background: rgba(6, 8, 16, 0.46);
+    }
+    #hb-vn-stella-tablet.is-lifted.is-with-dialog.is-with-nvl .hb-tab-screen::after {
+        background: rgba(6, 8, 16, 0.34);
     }
     #hb-vn-stella-tablet.is-lowering .hb-st-chassis,
     #hb-vn-stella-tablet.is-lowering.is-with-dialog .hb-st-chassis {
@@ -29424,6 +29942,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     pointer-events: none;
     visibility: hidden;
     overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
 }
 #hb-vn-stella-call.is-visible { visibility: visible; }
 #hb-vn-stella-call .hb-sc-chassis {
@@ -29442,6 +29961,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         transform 0.42s cubic-bezier(.22, 1, .36, 1);
     pointer-events: auto;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+    outline: none;
 }
 #hb-vn-stella-call.is-lifted .hb-sc-chassis {
     right: 50%;
@@ -29652,7 +30174,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     #hb-vn-stella-call.is-lifted .hb-sc-chassis { transform: translateY(0) !important; }
     #hb-vn-stella-call.is-lifted.is-with-dialog .hb-sc-chassis,
     #hb-vn-stella-call.is-lifted.is-with-dialog.is-with-nvl .hb-sc-chassis {
-        transform: translateY(108%) !important; pointer-events: none !important;
+        transform: translateY(0) !important; pointer-events: none !important;
+    }
+    #hb-vn-stella-call.is-lifted.is-with-dialog .hb-tab-screen::after {
+        background: rgba(6, 8, 16, 0.46);
+    }
+    #hb-vn-stella-call.is-lifted.is-with-dialog.is-with-nvl .hb-tab-screen::after {
+        background: rgba(6, 8, 16, 0.34);
     }
     #hb-vn-stella-call.is-lowering .hb-sc-chassis,
     #hb-vn-stella-call.is-lowering.is-with-dialog .hb-sc-chassis { transform: translateY(108%) !important; }
@@ -37499,28 +38027,10 @@ ${ringActsHtml}
         if (!allowHost && !vnActive) return;
 
         const remotePlugin = typeof meta.plugin === 'string' ? meta.plugin.trim() : '';
-        const remoteCard = typeof meta.card === 'string' ? meta.card.trim() : '';
+        const remoteCard = '';
         const hasPluginUpd = !!(remotePlugin && vnCompareSemver(remotePlugin, VERSION) > 0);
-
-        let localCard = '';
-        let onHatsuboshi = false;
-        try {
-            onHatsuboshi = await isHatsuboshiCard();
-            if (onHatsuboshi) {
-                const ch = await api.getCharacter();
-                let rawVer = String(
-                    ch?.characterVersion || ch?.character_version ||
-                    ch?.data?.character_version || ch?.data?.characterVersion || ''
-                ).trim();
-                if (!rawVer) {
-                    const cn = String(ch?.creatorNotes || ch?.creator_notes || ch?.data?.creator_notes || '');
-                    const vm = cn.match(/\b[vV]?(\d+\.\d+(?:\.\d+)*)\b/);
-                    if (vm) rawVer = vm[1];
-                }
-                localCard = rawVer.replace(/^[vV]\s*/, '').trim();
-            }
-        } catch (_) { }
-        const hasCardUpd = !!(onHatsuboshi && remoteCard && /^\d+\.\d+/.test(localCard) && vnCompareSemver(remoteCard, localCard) > 0);
+        // 봇 카드 업데이트 토스트 알림 비활성화 (플러그인 업데이트만 안내)
+        const hasCardUpd = false;
 
         if (!hasPluginUpd && !hasCardUpd) {
             if (allowHost) void vnRemoveHostUpdateToast();
