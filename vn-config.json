@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-28.3",
+  "version": "2026-12-28.4",
   "updatedAt": "2026-12-28",
   "balance": {
     "trainOutingBond": 25,
@@ -2137,6 +2137,17 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.4.3",
+        "date": "2026-12-28",
+        "title": "유저 페르소나 보이스 자동 할당 차단 및 잔여 자동 배정 정리",
+        "items": [
+          "autoAssignUnregisteredVoices()가 화자 스캔 전에 await vnResolveUserName() 및 {{user}} 치환을 먼저 수행하도록 수정해 초기화 타이밍 레이스 제거",
+          "isAutoVoiceExcluded()에 {{user}}/{user}/me/player/플레이어, 커스텀 유저 페르소나(key·label·aliases), 다중 단어 이름 토큰 제외 규칙 추가",
+          "vnPurgeExcludedAutoVoices() 추가로 이미 자동 배정된 유저 항목을 이름 확인·턴 준비·설정창 목록 진입 시 자동 삭제 및 캐시 초기화",
+          "getVoice()가 제외 대상에는 autoVoices를 적용하지 않도록 차단(수동 등록 B.chars는 유지)하고, vnGetUserCallVoice()도 isAutoAssigned 항목을 무시하도록 수정"
+        ]
+      },
       {
         "version": "V1.7.4.2",
         "date": "2026-12-28",

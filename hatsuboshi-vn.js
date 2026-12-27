@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.2
+//@version 1.7.4.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.2). 모바일 설정창 전체 화면 덮어쓰기 버그 수정 및 safe-area 여백 보강. 전화 앱 고속화, 모바일 태블릿 터치 하이라이트 제거·서술 딤 오버레이, 일반 채팅 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.3). 유저 페르소나 보이스 자동 할당 차단 및 잔여 자동 배정 정리, 모바일 설정창 전체 화면 핫픽스, 전화 앱 고속화, 모바일 태블릿 서술 딤, 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.2";
+    const VERSION = "1.7.4.3";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.2";
+    const APP_LABEL = "하츠보시 VN 1.7.4.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -3811,7 +3811,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const autoMap = (typeof vnBondState !== 'undefined' && vnBondState && vnBondState.autoVoices && typeof vnBondState.autoVoices === 'object')
             ? vnBondState.autoVoices
             : null;
-        if (autoMap) {
+        if (autoMap && !isAutoVoiceExcluded(name)) {
             const buildAuto = (k, rec) => {
                 const v = {
                     modelId: String(rec.modelId).trim(),
@@ -3901,23 +3901,66 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     }
 
     function isAutoVoiceExcluded(name) {
-        const raw = cName(name).trim();
+        const rawOrig = String(name || '').trim();
+        if (!rawOrig) return true;
+        if (/^\{\{\s*user\s*\}\}$/i.test(rawOrig) || /^\{user\}$/i.test(rawOrig)) return true;
+        const raw = cName(rawOrig).trim();
         if (!raw) return true;
         if (/^[#\[<]/.test(raw)) return true;
         if (/^(볼륨|챕터|volume|chapter)\s*\d*/i.test(raw)) return true;
         const low = raw.toLowerCase();
         const banned = new Set([
             '나레이터', '지문', 'narrator', 'narration', 'system', '시스템',
-            '유저', 'user', '나', '프로듀서', 'producer', 'p',
+            '유저', 'user', '{{user}}', '{user}', '나', 'me', 'player', '플레이어',
+            '프로듀서', 'producer', 'p',
             'bgm', 'bg', 'sfx', 'choice', 'choise', '선택지', 'bond', 'commu_clear',
             'exit', '퇴장', 'chatindex', '볼륨', '챕터', 'volume', 'chapter',
             '응답', 'scene', 'location', 'time', 'date', 'weather', 'status', 'stat',
             'ooc', 'note', 'summary', 'info'
         ]);
         if (banned.has(low)) return true;
-        const uName = (typeof vnCurrentUserName === 'string' ? cName(vnCurrentUserName).trim().toLowerCase() : '');
-        if (uName && low === uName) return true;
+        const matchUserToken = (candidate) => {
+            const cleaned = cName(String(candidate || '')).trim().toLowerCase();
+            if (!cleaned) return false;
+            if (low === cleaned) return true;
+            const parts = cleaned.split(/\s+/).filter(p => p.length >= 2);
+            if (parts.length >= 2 && parts.includes(low)) return true;
+            return false;
+        };
+        if (typeof vnCurrentUserName === 'string' && matchUserToken(vnCurrentUserName)) return true;
+        try {
+            if (typeof vnGetCustomChars === 'function') {
+                for (const cc of vnGetCustomChars()) {
+                    if (!cc || !cc.isUserPersona) continue;
+                    if (matchUserToken(cc.key) || matchUserToken(cc.label)) return true;
+                    const aliases = String(cc.aliases || '').split(',').map(s => s.trim()).filter(Boolean);
+                    for (const al of aliases) {
+                        if (matchUserToken(al)) return true;
+                    }
+                }
+            }
+        } catch (_) { }
         return false;
+    }
+
+    function vnPurgeExcludedAutoVoices(save = false) {
+        try {
+            if (typeof vnBondState !== 'object' || !vnBondState || !vnBondState.autoVoices || typeof vnBondState.autoVoices !== 'object') return false;
+            let changed = false;
+            for (const k of Object.keys(vnBondState.autoVoices)) {
+                if (isAutoVoiceExcluded(k)) {
+                    delete vnBondState.autoVoices[k];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                try { dropVoiceCache(); } catch (_) { }
+                if (save && typeof vnSaveBondState === 'function') void vnSaveBondState();
+            }
+            return changed;
+        } catch (_) {
+            return false;
+        }
     }
 
     const _autoVoiceInflight = new Map();
@@ -3930,9 +3973,21 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (!vnBondState.autoVoices || typeof vnBondState.autoVoices !== 'object' || Array.isArray(vnBondState.autoVoices)) {
             vnBondState.autoVoices = {};
         }
+        if (typeof vnResolveUserName === 'function') {
+            try {
+                await vnResolveUserName(
+                    false,
+                    snapshot && typeof snapshot.ci === 'number' && typeof snapshot.chi === 'number'
+                        ? { ci: snapshot.ci, chi: snapshot.chi, getChat: async () => snapshot.chat }
+                        : null
+                );
+            } catch (_) { }
+        }
+        vnPurgeExcludedAutoVoices(true);
 
         // 스테이지 태그·추론 블록·마크다운 헤더를 먼저 제거한 뒤 화자 스캔
         const sanitizedRaw = stripLightboardData(String(rawText))
+            .replace(/\{\{\s*user\s*\}\}/gi, (typeof vnCurrentUserName === 'string' && vnCurrentUserName.trim()) ? vnCurrentUserName.trim() : '유저')
             .replace(/<(think|thinking|thought|analysis)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
             .replace(/<div\s+class=["']gaku-illust["'][^>]*>[\s\S]*?<\/div>/gi, '')
             .replace(/\[\^[A-Za-z]+\.[A-Za-z]+\^\]/g, '')
@@ -11896,12 +11951,8 @@ ${dbgOn ? `
         const renderAutoVoicesList = () => {
             const box = document.getElementById("s-autovoice-list");
             if (!box) return;
+            if (typeof vnPurgeExcludedAutoVoices === 'function') vnPurgeExcludedAutoVoices(true);
             const autoMap = (vnBondState && vnBondState.autoVoices && typeof vnBondState.autoVoices === 'object') ? vnBondState.autoVoices : {};
-            let pruned = false;
-            for (const k of Object.keys(autoMap)) {
-                if (isAutoVoiceExcluded(k)) { delete autoMap[k]; pruned = true; }
-            }
-            if (pruned) { try { dropVoiceCache(); void vnSaveBondState(); } catch (_) { } }
             const keys = Object.keys(autoMap);
             if (!keys.length) {
                 box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:10px;">아직 이 채팅방에 자동 배정된 NPC가 없습니다.</div>';
@@ -23646,6 +23697,7 @@ ${prodBannerHtml}
         vnCurrentUserPersona = resolvedPersona.slice(0, 400);
         if (resolvedName) {
             vnCurrentUserName = resolvedName;
+            if (typeof vnPurgeExcludedAutoVoices === 'function') vnPurgeExcludedAutoVoices(true);
             return resolvedName;
         }
         return vnCurrentUserName || '프로듀서';
@@ -24157,6 +24209,17 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.3',
+                date: '2026-12-28',
+                title: '유저 페르소나 보이스 자동 할당 차단 및 잔여 자동 배정 정리',
+                items: [
+                    'autoAssignUnregisteredVoices()가 화자 스캔 전에 await vnResolveUserName() 및 {{user}} 치환을 먼저 수행하도록 수정해 초기화 타이밍 레이스 제거',
+                    'isAutoVoiceExcluded()에 {{user}}/{user}/me/player/플레이어, 커스텀 유저 페르소나(key·label·aliases), 다중 단어 이름 토큰 제외 규칙 추가',
+                    'vnPurgeExcludedAutoVoices() 추가로 이미 자동 배정된 유저 항목을 이름 확인·턴 준비·설정창 목록 진입 시 자동 삭제 및 캐시 초기화',
+                    'getVoice()가 제외 대상에는 autoVoices를 적용하지 않도록 차단(수동 등록 B.chars는 유지)하고, vnGetUserCallVoice()도 isAutoAssigned 항목을 무시하도록 수정'
+                ]
+            },
             {
                 version: 'V1.7.4.2',
                 date: '2026-12-28',
@@ -27761,7 +27824,7 @@ ${prodBannerHtml}
             ].filter((x, i, a) => x && a.indexOf(x) === i);
             for (const nm of candidates) {
                 const v = (typeof getVoice === 'function') ? getVoice(nm) : null;
-                if (v && v.hasOwnModel && v.modelId) {
+                if (v && v.hasOwnModel && !v.isAutoAssigned && v.modelId) {
                     return { name: nm, voice: v };
                 }
             }

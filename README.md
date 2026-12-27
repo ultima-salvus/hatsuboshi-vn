@@ -18,6 +18,13 @@
 
 ## 📋 업데이트 로그
 
+### 플러그인 V1.7.4.3 (2026-12-28)
+- **🎙️ 유저 페르소나 보이스 자동 할당 차단 & 잔여 자동 배정 정리**:
+  - `autoAssignUnregisteredVoices()`가 화자 스캔 전에 `await vnResolveUserName()` 및 `{{user}}` 치환을 먼저 수행하도록 수정해 초기화 타이밍 레이스 제거
+  - `isAutoVoiceExcluded()`에 `{{user}}`/`{user}`/`me`/`player`/`플레이어`, 커스텀 유저 페르소나(`key`·`label`·`aliases`), 다중 단어 이름 토큰 제외 규칙 추가
+  - `vnPurgeExcludedAutoVoices()`로 이미 자동 배정된 유저 항목을 자동 삭제·캐시 초기화 (일반 NPC 자동 배정은 유지)
+  - `getVoice()`가 제외 대상에는 `autoVoices`를 적용하지 않도록 차단(수동 등록 `B.chars`는 유지)하고, `vnGetUserCallVoice()`도 `isAutoAssigned` 항목을 무시하도록 수정
+
 ### 플러그인 V1.7.4.2 (2026-12-28)
 - **📱 모바일 설정창 전체 화면 핫픽스**:
   - 모바일(`@media(max-width:760px)`)에서 예전 `98vw × 94dvh` / `border-radius: 14px` 규칙이 `.ft-box.ft-settings-box.ft-s2`를 덮어써 우하단에 회색 여백이 남던 문제 수정 (오디오 쉘에만 유지)
