@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-26.3",
-  "updatedAt": "2026-12-26",
+  "version": "2026-12-28.1",
+  "updatedAt": "2026-12-28",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2077,8 +2077,18 @@
   },
   "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
-    "cardVersion": "1.1.1",
+    "cardVersion": "1.2.0",
     "card": [
+      {
+        "version": "V1.2.0",
+        "date": "2026-12-28",
+        "title": "스텔라 톡·전화(음성/영상) 본문 태그 규격 · 페르소나 이름표 · 사키 반말 보정",
+        "items": [
+          "본문 <stella-talk>(사진 첨부 포함) 및 <stella-call>(음성·영상 통화/착신·발신·종료) 출력 규칙과 module.risum 표시 정규식(대사창 선행 + <cbs> 유저 인식) 추가",
+          "본문 일반 대사창·스텔라 톡·전화 유저 이름표가 실제 페르소나 이름({{user}})으로 표시되도록 교정 및 오프닝 타이틀 버전 표기를 V1.2.0으로 갱신",
+          "하나미 사키 로어북의 프로듀서 대상 말투를 당당한 반말로 교정"
+        ]
+      },
       {
         "version": "V1.1.1",
         "date": "2026-12-26",
@@ -2127,6 +2137,19 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.4.0",
+        "date": "2026-12-28",
+        "title": "본문 스텔라 톡·전화(음성/영상) 연동 · 달력 공휴일/기간/자동 기념일 · 조명/다크모드/최적화/시간 연동",
+        "items": [
+          "본문 <stella-talk> 프로듀서 태블릿 오버레이(서술 전환·사진 자동/수동 인화·본문 사진 동기화·리롤 즉시 갱신·단톡 자동 생성·본문↔스텔라 톡 시간 실시간 동기화) 및 PC·모바일 통합 저사양 렌더링 토글(기본 OFF) 추가",
+          "신규 [📞 전화] 앱 및 본문 <stella-call> 연동 — 수화기 밴드패스 TTS(최저 비트레이트·스트리밍·유저 음성 지원), 얼굴 클로즈업 영상통화, 리롤, 연락처 조건 등록(담당·교직원·트레이너 기본/RP 교환 등록), VN 착신 받기·끊기 인터랙션, 본문 통화 기록 자동 저장",
+          "배경 조명 스탠딩 연동 실내/실외/소등(dark) 분리 보완, 스탠딩 점프 하단 잘림 개선, 전 설정 업데이트/카드 교체 영구 유지 및 런타임 RPC·메모리·월드맵 R2 경량화(-549 KB) 최적화",
+          "태블릿 [🗓️ 달력] 일본 공휴일·하츠보시 학원 개교 기념일(5/16)·기간 일정/기념일·본문 기반 자동 기념일 등록 추가 및 잠금화면 날짜·프로듀스 노트/캘린더 다크모드 전면 보강",
+          "아르곤 삽화 공식 지원, 일반 채팅 메시지·통화 24인/유저 이름표 컬러 통일, 스텔라 톡 사진 중앙 크롭 및 NAI 네거티브 nsfw 제거",
+          "R2 동적 배경 7곳 추가(73곳 · 1,670장: 쇼핑몰 완결·오락실·영화관·카페·패밀리/고급 레스토랑·수족관 풀세트 + 신사 5/20), 유저 페르소나 이름 동기화 및 봇카드 V1.2.0 메타데이터 동기화"
+        ]
+      },
       {
         "version": "V1.7.3.3",
         "date": "2026-12-26",
