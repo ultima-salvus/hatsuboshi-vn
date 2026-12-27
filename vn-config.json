@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-28.2",
+  "version": "2026-12-28.3",
   "updatedAt": "2026-12-28",
   "balance": {
     "trainOutingBond": 25,
@@ -2137,6 +2137,16 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.4.2",
+        "date": "2026-12-28",
+        "title": "모바일 설정창 전체 화면 핫픽스",
+        "items": [
+          "모바일(@media max-width:760px)에서 예전 98vw × 94dvh / border-radius: 14px 규칙이 .ft-box.ft-settings-box.ft-s2를 덮어쓰던 문제 수정 (오디오 쉘에만 유지)",
+          "모바일 설정창 상단 탭 바·하단 스크롤 영역에 env(safe-area-inset-top/bottom) 여백 추가",
+          "CSS 최하단(모바일·다크모드 규칙 뒤)에 PC·모바일 라이트/다크 공통 100% × 100% 완전 전체 화면 최종 고정 규칙 추가"
+        ]
+      },
       {
         "version": "V1.7.4.1",
         "date": "2026-12-28",

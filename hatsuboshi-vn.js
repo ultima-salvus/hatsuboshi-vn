@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.1
+//@version 1.7.4.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.1). 전화 앱 고속화(24인 즉답·단일 패스 선번역·단일 스트리밍), 모바일 태블릿 터치 하이라이트 제거·서술 딤 오버레이, PC·모바일 설정창 전체화면, 일반 채팅 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.2). 모바일 설정창 전체 화면 덮어쓰기 버그 수정 및 safe-area 여백 보강. 전화 앱 고속화, 모바일 태블릿 터치 하이라이트 제거·서술 딤 오버레이, 일반 채팅 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.1";
+    const VERSION = "1.7.4.2";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.1";
+    const APP_LABEL = "하츠보시 VN 1.7.4.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -8104,7 +8104,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     .ft-s2 :is([style*="color:#9fb4c6"],[style*="color:#91a9be"],[style*="color:#a5c9e6"],[style*="color:#9bc5e6"],[style*="color:#89b4fa"],[style*="color:#a6adc8"],[style*="color:#bac2de"]){color:#5e6a7e!important}
     @media(max-width:760px){
       .ft-ov{padding:6px!important}
-      .ft-box.ft-settings-box.ft-s2,.ft-box.ft-audio-shell.ft-s2{
+      .ft-box.ft-audio-shell.ft-s2{
         width:98vw!important;max-width:100%!important;height:94dvh!important;max-height:94dvh!important;border-radius:14px!important
       }
       .ft-settings-box.ft-s2 .ft-detective-workspace{
@@ -8112,7 +8112,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
       }
       .ft-settings-box.ft-s2 .ft-quick-nav{
         display:flex!important;flex-direction:row!important;align-items:center!important;flex-wrap:nowrap!important;
-        overflow-x:auto!important;overflow-y:hidden!important;gap:6px!important;padding:8px 10px!important;
+        overflow-x:auto!important;overflow-y:hidden!important;gap:6px!important;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px!important;
         border-right:0!important;border-bottom:1px solid var(--s2-line)!important;height:auto!important;min-height:0!important;
         -webkit-overflow-scrolling:touch;scrollbar-width:none
       }
@@ -8145,7 +8145,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
       }
       .ft-settings-box.ft-s2 .ft-detective-page-head h3{font-size:17px!important}
       .ft-settings-box.ft-s2 .ft-detective-page-head p{font-size:12px!important;white-space:normal!important;word-break:keep-all!important}
-      .ft-settings-box.ft-s2 .ft-scroll.ft-detective-content:not(:has(>.ft-audio-embedded.active)){padding:10px 12px 20px!important}
+      .ft-settings-box.ft-s2 .ft-scroll.ft-detective-content:not(:has(>.ft-audio-embedded.active)){padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px))!important}
       .ft-settings-box.ft-s2 .ft-detective-panel:not(.ft-audio-embedded)>div:not(.ft-detective-plain),
       .ft-settings-box.ft-s2 .ft-detective-panel:not(.ft-audio-embedded)>details,
       .ft-settings-box.ft-s2 .ft-detective-panel #s-section-api,
@@ -8269,6 +8269,23 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     :is(html.hb-dark,body.hb-dark) .ft-remote-sync-btn{background:rgba(255,140,56,.16)!important;color:#fdba74!important;border-color:rgba(255,140,56,.42)!important}
     :is(html.hb-dark,body.hb-dark) .ft-tts-sys-toggle[data-on="1"]{background:rgba(16,185,129,.18)!important;color:#6ee7b7!important;border-color:rgba(16,185,129,.42)!important}
     :is(html.hb-dark,body.hb-dark) .ft-tts-sys-toggle[data-on="0"]{background:rgba(148,163,184,.14)!important;color:#cbd5e1!important;border-color:rgba(148,163,184,.32)!important}
+
+    /* PC · 모바일(라이트/다크 공통) 설정창 완전 전체 화면 최종 고정 */
+    .ft-ov:has(.ft-detective-shell),
+    .ft-ov:has(.ft-settings-box),
+    :is(html.hb-dark,body.hb-dark) .ft-ov:has(.ft-detective-shell),
+    :is(html.hb-dark,body.hb-dark) .ft-ov:has(.ft-settings-box){
+      padding:0!important;margin:0!important;width:100%!important;height:100%!important;
+      align-items:stretch!important;justify-content:stretch!important;
+    }
+    .ft-box.ft-settings-box.ft-detective-shell,
+    .ft-box.ft-settings-box.ft-detective-shell.ft-s2,
+    :is(html.hb-dark,body.hb-dark) .ft-box.ft-settings-box.ft-detective-shell,
+    :is(html.hb-dark,body.hb-dark) .ft-box.ft-settings-box.ft-detective-shell.ft-s2{
+      width:100%!important;max-width:none!important;
+      height:100%!important;max-height:none!important;
+      border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;
+    }
 
 `;
     function shell(inner, width, kind = '') {
@@ -24140,6 +24157,16 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.2',
+                date: '2026-12-28',
+                title: '모바일 설정창 전체 화면 핫픽스',
+                items: [
+                    '모바일(@media max-width:760px)에서 예전 98vw × 94dvh / border-radius: 14px 규칙이 .ft-box.ft-settings-box.ft-s2를 덮어쓰던 문제 수정 (오디오 쉘에만 유지)',
+                    '모바일 설정창 상단 탭 바·하단 스크롤 영역에 env(safe-area-inset-top/bottom) 여백 추가',
+                    'CSS 최하단(모바일·다크모드 규칙 뒤)에 PC·모바일 라이트/다크 공통 100% × 100% 완전 전체 화면 최종 고정 규칙 추가'
+                ]
+            },
             {
                 version: 'V1.7.4.1',
                 date: '2026-12-28',
