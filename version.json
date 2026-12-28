@@ -1,13 +1,12 @@
 {
-  "plugin": "1.7.4.4",
+  "plugin": "1.7.4.5",
   "card": "",
-  "note": "스탠딩 스튜디오 .risum 로어북 자동 생성·커스텀 스탠딩 VN 호환 패치, 월드맵 7곳 추가·R2 완료 배경 79곳 배지 해제, 신규 실내/노천탕 조명 보정 및 잠금화면 유령 알림 정리",
+  "note": "업데이트·재기동 시 커스텀 캐릭터 보이스 증발 원천 차단 및 자동 복구 (미로드 B 덮어쓰기 가드·다중 스토리지 합집합 병합·커스텀 보이스 전용 백업·즉시 저장 보강)",
   "changes": [
-    "스탠딩 스튜디오 .risum 자동 로어북 포함: 추출 시 보유 씬 목록 기반 [스탠딩 가이드] 로어북 1건 자동 생성 (항목 0개 누락 해소)",
-    "커스텀 스탠딩 VN 호환 보강: 커스텀 캐릭터 미등록 ID의 [^CharID.emo^] 태그 즉시 인식·화자 하이라이트, 영문/숫자/밑줄 ID 및 .png 폴백 지원",
-    "월드맵 신규 7곳 등록(주택가 집 5곳·도심 노래방/넷카페) 및 R2 완료 배경 6곳(bar·izakaya·ryokan 3종·netcafe, 총 79곳) 배경 예정 배지 해제",
-    "신규 장소 스탠딩 조명 연동 교정: home-*·karaoke 실내, netcafe 밀실 간접조명, ryokan-onsen 야외 노천탕 분류 반영",
-    "태블릿 잠금화면 삭제된 방/유령 스텔라 톡 알림 자동 정리 및 발신자 아바타·이름표 표시 보정"
+    "saveCfg() 미로드 B 덮어쓰기 차단: 홈/플러그인 화면 재기동 직후 현재 봇의 B가 로드되기 전에는 기본 24인(B_DEF)으로 저장소를 덮어쓰지 않도록 가드 추가",
+    "전역 설정(G)과 보이스(B) 저장 분리: _lastSavedBotSig로 실제 B 변경 시에만 타임스탬프 갱신·동기화",
+    "loadCfg() 다중 계층 합집합 병합: 로컬·캐노니컬·기기 동기화·구버전 스토리지(api._getPluginStorage)·커스텀 보이스 전용 백업(hbtts_b1_custom_chars_bak_v1) 대조로 미삭제 커스텀 보이스 자동 보존·복구",
+    "명시 삭제 툼스톤(_deletedChars) 도입, 캐릭터 추가/이름 변경/삭제/불러오기 직후 즉시 saveCfg() 실행 및 openVnStage() ensureCfg() 선로드 보강"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193567318"

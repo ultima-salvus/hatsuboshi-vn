@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.4
+//@version 1.7.4.5
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.4). 스탠딩 스튜디오 .risum 스탠딩 가이드 로어북 자동 생성 및 미등록 커스텀 캐릭터 [^Char.emo^] VN 즉시 인식·PNG 폴백, 월드맵 신규 7곳(주택가 집 5곳·노래방·넷카페) 및 R2 완료 79곳 배경 예정 배지 해제, 실내/밀실/노천탕 스탠딩 조명 보정, 잠금화면 유령 알림 자동 정리.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.5). 업데이트/재기동 시 커스텀 캐릭터 보이스 증발 원천 차단(미로드 B 덮어쓰기 가드·다중 스토리지 합집합 병합·전용 백업·이름 변경 즉시 저장), 스탠딩 스튜디오 로어북 자동 생성, 월드맵 7곳 및 R2 79곳 배지 해제.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.4";
+    const VERSION = "1.7.4.5";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.4";
+    const APP_LABEL = "하츠보시 VN 1.7.4.5";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -354,6 +354,7 @@
         temperature: 0.7,
         topP: 0.7,
         seed: "",
+        _deletedChars: {},
         chars: JSON.parse(JSON.stringify(DEFAULT_HATSUBOSHI_CHARS))
     });
     let B = B_DEF();
@@ -878,10 +879,82 @@
     const HBTTS_G_SYNC_KEY = "hbtts_g1_sync_v1";
     const HBTTS_B_CANON_KEY = "hbtts_b1_hatsuboshi_canonical";
     const HBTTS_B_SYNC_KEY = "hbtts_b1_sync_v1";
+    const HBTTS_B_CUSTOM_BAK_KEY = "hbtts_b1_custom_chars_bak_v1";
     let _cfgLoaded = false;
+    let _botCfgLoadedFor = null;
+    let _lastSavedBotSig = "";
     let _cfgLoadPromise = null;
     let _cfgSaveChain = Promise.resolve();
     let _cfgSavePending = 0;
+
+    function _parseStoredObj(raw) {
+        if (!raw) return null;
+        if (typeof raw === 'string') {
+            try {
+                const p = JSON.parse(raw);
+                return (p && typeof p === 'object') ? p : null;
+            } catch (_) { return null; }
+        }
+        return (typeof raw === 'object') ? raw : null;
+    }
+
+    function _extractCustomBotChars(charsObj) {
+        const out = {};
+        if (!charsObj || typeof charsObj !== 'object') return out;
+        for (const [k, v] of Object.entries(charsObj)) {
+            if (!k || !v || typeof v !== 'object') continue;
+            const def = Object.prototype.hasOwnProperty.call(DEFAULT_HATSUBOSHI_CHARS, k) ? DEFAULT_HATSUBOSHI_CHARS[k] : null;
+            if (!def) {
+                out[k] = JSON.parse(JSON.stringify(v));
+            } else if (String(v.modelId || '').trim() && String(v.modelId || '').trim() !== String(def.modelId || '').trim()) {
+                out[k] = JSON.parse(JSON.stringify(v));
+            }
+        }
+        return out;
+    }
+
+    function _mergeDeletedMaps(...maps) {
+        const out = {};
+        for (const m of maps) {
+            if (!m || typeof m !== 'object') continue;
+            for (const [k, ts] of Object.entries(m)) {
+                const n = Number(ts || 0);
+                if (k && n > Number(out[k] || 0)) out[k] = n;
+            }
+        }
+        return out;
+    }
+
+    function _mergeBotCharMaps(primaryChars, secondaryChars, deletedMap) {
+        const merged = (primaryChars && typeof primaryChars === 'object') ? JSON.parse(JSON.stringify(primaryChars)) : {};
+        if (!secondaryChars || typeof secondaryChars !== 'object') return merged;
+        for (const [k, v] of Object.entries(secondaryChars)) {
+            if (!k || !v || typeof v !== 'object') continue;
+            const delTs = deletedMap ? Number(deletedMap[k] || 0) : 0;
+            if (!(k in merged)) {
+                if (delTs > 0) continue;
+                merged[k] = JSON.parse(JSON.stringify(v));
+            } else if (!String(merged[k]?.modelId || '').trim() && String(v.modelId || '').trim()) {
+                merged[k] = { ...merged[k], modelId: String(v.modelId).trim() };
+            }
+        }
+        return merged;
+    }
+
+    function _computeBotSig(botObj) {
+        try {
+            return JSON.stringify({
+                modelId: botObj?.modelId || '',
+                volume: botObj?.volume ?? 100,
+                speed: botObj?.speed ?? 1,
+                temperature: botObj?.temperature ?? 0.7,
+                topP: botObj?.topP ?? 0.7,
+                seed: botObj?.seed || '',
+                chars: botObj?.chars || {},
+                _deletedChars: botObj?._deletedChars || {}
+            });
+        } catch (_) { return ''; }
+    }
 
     function _stripGSecretsForSync(gObj) {
         const clone = JSON.parse(JSON.stringify(gObj || {}));
@@ -1116,80 +1189,142 @@
             } catch (error) { logError("[프리셋 5.35 누락 보정]",error); }
         }
 
+        _cfgLoaded = true;
         const f = await botKey(true);
         B = B_DEF();
         charId = f.id;
+        _botCfgLoadedFor = null;
+        _lastSavedBotSig = "";
         if (!f.id) return;
         try {
             // The public storage API is authoritative: it is also the one whose
-            // successful write the UI reports as "auto-saved". Older private-API
-            // data is only used for migration, never to override newer edits.
+            // successful write the UI reports as "auto-saved". All backup/sync/legacy
+            // sources are read and union-merged so custom voices are never lost on update.
             const isHb = await isHatsuboshiCard().catch(() => isHatsuboshiCardCached());
             const keys = ["hbtts_b1_" + f.id, "hbtts_b0_" + f.id];
             if (f.legacy && f.legacy !== f.id) {
                 keys.push("hbtts_b1_" + f.legacy, "hbtts_b0_" + f.legacy);
             }
-            let b = null;
-            let bFromFallback = false;
+            let localPrimary = null;
             for (const key of keys) {
-                b = await st.getItem(key);
-                if (b) break;
+                const raw = _parseStoredObj(await st.getItem(key));
+                if (raw) { localPrimary = raw; break; }
             }
-            if (!b && typeof api._getPluginStorage === 'function') {
+            let legacyPriv = null;
+            if (typeof api._getPluginStorage === 'function') {
                 for (const key of keys) {
                     try {
-                        const legacy = await api._getPluginStorage(key);
-                        if (legacy) {
-                            b = typeof legacy === 'string' ? JSON.parse(legacy) : legacy;
-                            break;
-                        }
-                    } catch (error) { logError('[TTS 구버전 설정 조회]',error); }
+                        const raw = _parseStoredObj(await api._getPluginStorage(key));
+                        if (raw) { legacyPriv = raw; break; }
+                    } catch (error) { logError('[TTS 구버전 설정 조회]', error); }
                 }
             }
-            // ★ 봇 카드 업데이트(chaId 변경) / 재설치 시에도 기존 하츠보시 보이스 설정 자동 승계!
-            if (!b && isHb) {
-                const canon = await st.getItem(HBTTS_B_CANON_KEY);
-                if (canon) {
-                    b = typeof canon === 'string' ? JSON.parse(canon) : canon;
-                    bFromFallback = true;
-                }
-            }
-            const bSync = isHb ? await _readPluginSyncItem(HBTTS_B_SYNC_KEY) : null;
-            if (!b && bSync && typeof bSync === 'object') {
-                b = bSync;
-                bFromFallback = true;
-            } else if (b && bSync && typeof bSync === 'object' && Number(bSync._cfgUpdatedAt || 0) > Number(b._cfgUpdatedAt || 0)) {
-                b = bSync;
-                bFromFallback = true;
-            }
-            if (typeof b === 'string') { try { b = JSON.parse(b); } catch (_) { b = null; } }
+            const canon = isHb ? _parseStoredObj(await st.getItem(HBTTS_B_CANON_KEY)) : null;
+            const bSync = isHb ? _parseStoredObj(await _readPluginSyncItem(HBTTS_B_SYNC_KEY)) : null;
+            const customBakLocal = _parseStoredObj(await st.getItem(HBTTS_B_CUSTOM_BAK_KEY));
+            const customBakSync = isHb ? _parseStoredObj(await _readPluginSyncItem(HBTTS_B_CUSTOM_BAK_KEY)) : null;
 
-            if (b && typeof b === 'object') {
-                const savedChars = b.chars || b.characterSettings || {};
-                const hasSavedChars = savedChars && Object.keys(savedChars).length > 0;
+            const candidates = [
+                { tag: 'local', obj: localPrimary },
+                { tag: 'canon', obj: canon },
+                { tag: 'sync', obj: bSync },
+                { tag: 'legacy', obj: legacyPriv }
+            ].filter(x => x.obj && typeof x.obj === 'object');
+
+            let winner = null;
+            let winnerTag = '';
+            for (const cand of candidates) {
+                if (!winner) {
+                    winner = cand.obj;
+                    winnerTag = cand.tag;
+                    continue;
+                }
+                const wAt = Number(winner._cfgUpdatedAt || 0);
+                const cAt = Number(cand.obj._cfgUpdatedAt || 0);
+                if (cAt > wAt) {
+                    winner = cand.obj;
+                    winnerTag = cand.tag;
+                }
+            }
+
+            const winnerCharsRaw = (winner && (winner.chars || winner.characterSettings)) || null;
+            const hasWinnerChars = !!(winnerCharsRaw && Object.keys(winnerCharsRaw).length > 0);
+            const mergedDeleted = _mergeDeletedMaps(
+                localPrimary?._deletedChars,
+                canon?._deletedChars,
+                bSync?._deletedChars,
+                legacyPriv?._deletedChars,
+                customBakLocal?.deletedChars,
+                customBakSync?.deletedChars
+            );
+            // 최신 winner에 이미 다시 존재하는 키는 삭제 툼스톤 해제
+            if (hasWinnerChars) {
+                for (const k of Object.keys(winnerCharsRaw)) {
+                    if (mergedDeleted[k]) delete mergedDeleted[k];
+                }
+            }
+
+            let mergedChars = hasWinnerChars
+                ? JSON.parse(JSON.stringify(winnerCharsRaw))
+                : JSON.parse(JSON.stringify(DEFAULT_HATSUBOSHI_CHARS));
+
+            // ★ 모든 저장 계층(로컬·캐노니컬·동기화·구버전·커스텀 전용 백업)에서 미삭제 커스텀 캐릭터 보이스 합집합 보존!
+            const secondaryCharMaps = [
+                localPrimary?.chars || localPrimary?.characterSettings,
+                canon?.chars || canon?.characterSettings,
+                bSync?.chars || bSync?.characterSettings,
+                legacyPriv?.chars || legacyPriv?.characterSettings,
+                customBakLocal?.chars,
+                customBakSync?.chars
+            ];
+            for (const sec of secondaryCharMaps) {
+                if (sec && typeof sec === 'object') {
+                    mergedChars = _mergeBotCharMaps(mergedChars, sec, mergedDeleted);
+                }
+            }
+            // 기본 24인 중 명시 삭제되지 않은 항목 보강
+            mergedChars = _mergeBotCharMaps(mergedChars, DEFAULT_HATSUBOSHI_CHARS, mergedDeleted);
+
+            const beforeWinnerCount = hasWinnerChars ? Object.keys(winnerCharsRaw).length : 0;
+            const recoveredCustom = Object.keys(mergedChars).length > beforeWinnerCount;
+
+            if (winner || Object.keys(_extractCustomBotChars(mergedChars)).length > 0) {
                 B = {
-                    modelId: b.modelId || "",
-                    volume: b.volume != null ? b.volume : (b.globalVolume != null ? b.globalVolume : 100),
-                    speed: b.speed != null ? b.speed : (b.globalSpeed != null ? b.globalSpeed : 1),
-                    temperature: b.temperature != null ? b.temperature : (b.globalTemperature != null ? b.globalTemperature : 0.7),
-                    topP: b.topP != null ? b.topP : (b.globalTopP != null ? b.globalTopP : 0.7),
-                    seed: b.seed || b.globalSeed || "",
-                    _cfgUpdatedAt: Number(b._cfgUpdatedAt || 0),
-                    chars: hasSavedChars ? JSON.parse(JSON.stringify(savedChars)) : JSON.parse(JSON.stringify(DEFAULT_HATSUBOSHI_CHARS))
+                    modelId: winner?.modelId || "",
+                    volume: winner?.volume != null ? winner.volume : (winner?.globalVolume != null ? winner.globalVolume : 100),
+                    speed: winner?.speed != null ? winner.speed : (winner?.globalSpeed != null ? winner.globalSpeed : 1),
+                    temperature: winner?.temperature != null ? winner.temperature : (winner?.globalTemperature != null ? winner.globalTemperature : 0.7),
+                    topP: winner?.topP != null ? winner.topP : (winner?.globalTopP != null ? winner.globalTopP : 0.7),
+                    seed: winner?.seed || winner?.globalSeed || "",
+                    _cfgUpdatedAt: Number(winner?._cfgUpdatedAt || 0),
+                    _deletedChars: mergedDeleted,
+                    chars: mergedChars
                 };
-                if (bFromFallback) {
-                    const bSnap = JSON.parse(JSON.stringify(B));
-                    await st.setItem("hbtts_b1_" + f.id, bSnap);
-                    if (isHb) await st.setItem(HBTTS_B_CANON_KEY, bSnap);
-                } else if (isHb && !bSync) {
-                    if (!B._cfgUpdatedAt) B._cfgUpdatedAt = Date.now();
-                    const bSnap = JSON.parse(JSON.stringify(B));
-                    void st.setItem(HBTTS_B_CANON_KEY, bSnap).catch(() => { });
-                    void _writePluginSyncItem(HBTTS_B_SYNC_KEY, bSnap);
+            } else {
+                B = B_DEF();
+            }
+
+            _botCfgLoadedFor = f.id;
+            _lastSavedBotSig = _computeBotSig(B);
+
+            const customOnly = _extractCustomBotChars(B.chars);
+            const hasCustom = Object.keys(customOnly).length > 0;
+            if ((winnerTag && winnerTag !== 'local') || recoveredCustom || (isHb && !bSync) || (hasCustom && (!customBakLocal || !customBakSync))) {
+                if (!B._cfgUpdatedAt) B._cfgUpdatedAt = Date.now();
+                const bSnap = JSON.parse(JSON.stringify(B));
+                await st.setItem("hbtts_b1_" + f.id, bSnap);
+                if (isHb) {
+                    await st.setItem(HBTTS_B_CANON_KEY, bSnap);
+                    await _writePluginSyncItem(HBTTS_B_SYNC_KEY, bSnap);
+                }
+                if (hasCustom) {
+                    const bakPayload = { updatedAt: B._cfgUpdatedAt || Date.now(), chars: customOnly, deletedChars: B._deletedChars || {} };
+                    await st.setItem(HBTTS_B_CUSTOM_BAK_KEY, bakPayload);
+                    if (isHb) await _writePluginSyncItem(HBTTS_B_CUSTOM_BAK_KEY, bakPayload);
                 }
             }
             G.mode = "plain";
-        } catch (e) { logError('[TTS 캐릭터 설정 불러오기]',e); }
+        } catch (e) { logError('[TTS 캐릭터 설정 불러오기]', e); }
         finally { _cfgLoaded = true; }
         })();
         try {
@@ -1209,8 +1344,8 @@
             // 초기 로드가 완료되지 않은 상태에서 기본값(G_DEF)으로 기존 저장본 덮어쓰기 원천 차단
             if (!_cfgLoaded) {
                 try {
-                    const existingG = await st.getItem("hbtts_g1");
-                    if (existingG && typeof existingG === 'object') {
+                    const existingG = _parseStoredObj(await st.getItem("hbtts_g1"));
+                    if (existingG) {
                         G = _normalizeGObject({ ...existingG, ...G }, existingG);
                     }
                 } catch (_) { }
@@ -1219,23 +1354,55 @@
             const f = await botKey();
             const nowTs = Date.now();
             G._cfgUpdatedAt = nowTs;
-            B._cfgUpdatedAt = nowTs;
             if (typeof _hbLineTtsEpoch === "number") _hbLineTtsEpoch++;
             const globalSnapshot = JSON.parse(JSON.stringify(G));
-            const botSnapshot = JSON.parse(JSON.stringify(B));
             await st.setItem("hbtts_g1", globalSnapshot);
             await st.setItem(HBTTS_G_BAK_KEY, globalSnapshot);
             await _writePluginSyncItem(HBTTS_G_SYNC_KEY, _stripGSecretsForSync(globalSnapshot));
             if (!f.id) return;
+
+            // ★ 핵심 가드: 현재 봇(f.id)의 B가 아직 스토리지에서 로드되지 않은 상태(홈/플러그인 화면 재기동 직후 등)에서는
+            // 기본값(B_DEF)으로 기존 커스텀 캐릭터 보이스 저장본을 절대 덮어쓰지 않는다!
+            if (_botCfgLoadedFor !== f.id) return;
+
             charId = f.id;
+            const curBotSig = _computeBotSig(B);
+            const botChanged = !!(curBotSig && curBotSig !== _lastSavedBotSig);
+            if (!botChanged) return;
+
+            // ★ 저장 직전 안전 합집합: 명시적 삭제(_deletedChars)가 없는 기존 커스텀 보이스 누락 방지
+            try {
+                const delMap = (B._deletedChars && typeof B._deletedChars === 'object') ? B._deletedChars : {};
+                const prevLocal = _parseStoredObj(await st.getItem("hbtts_b1_" + f.id));
+                const prevBak = _parseStoredObj(await st.getItem(HBTTS_B_CUSTOM_BAK_KEY));
+                if (prevLocal?.chars) {
+                    const prevCustom = _extractCustomBotChars(prevLocal.chars);
+                    B.chars = _mergeBotCharMaps(B.chars, prevCustom, delMap);
+                }
+                if (prevBak?.chars) {
+                    B.chars = _mergeBotCharMaps(B.chars, prevBak.chars, delMap);
+                }
+            } catch (_) { }
+
+            B._cfgUpdatedAt = nowTs;
+            const botSnapshot = JSON.parse(JSON.stringify(B));
             // Save to the same source loadCfg reads first. Never report success
             // before this write completes; the optional legacy mirror is best-effort.
             await st.setItem("hbtts_b1_" + f.id, botSnapshot);
             const isHb = isHatsuboshiCardCached() || await isHatsuboshiCard().catch(() => false);
+            const customOnly = _extractCustomBotChars(B.chars);
+            const customBakPayload = { updatedAt: nowTs, chars: customOnly, deletedChars: B._deletedChars || {} };
+            if (Object.keys(customOnly).length > 0 || Object.keys(B._deletedChars || {}).length > 0) {
+                await st.setItem(HBTTS_B_CUSTOM_BAK_KEY, customBakPayload);
+            }
             if (isHb) {
                 await st.setItem(HBTTS_B_CANON_KEY, botSnapshot);
                 await _writePluginSyncItem(HBTTS_B_SYNC_KEY, botSnapshot);
+                if (Object.keys(customOnly).length > 0 || Object.keys(B._deletedChars || {}).length > 0) {
+                    await _writePluginSyncItem(HBTTS_B_CUSTOM_BAK_KEY, customBakPayload);
+                }
             }
+            _lastSavedBotSig = _computeBotSig(B);
             if (typeof api._setPluginStorage === 'function') {
                 try { await api._setPluginStorage("hbtts_b1_" + f.id, JSON.stringify(botSnapshot)); }
                 catch (e) { logError('[TTS 구버전 저장소 동기화 실패]', e); }
@@ -11787,8 +11954,12 @@ ${dbgOn ? `
                         else newChars[key] = B.chars[key];
                     }
                     B.chars = newChars;
+                    if (!B._deletedChars || typeof B._deletedChars !== 'object') B._deletedChars = {};
+                    B._deletedChars[n] = Date.now();
+                    delete B._deletedChars[newVal];
                     if (_openCard === n) _openCard = newVal;
                     chBox.innerHTML = charRows(); filterVoiceRows();
+                    void saveCfg();
                 } else {
                     t.value = n;
                 }
@@ -11819,7 +11990,10 @@ ${dbgOn ? `
                 await playSamplePreview(id,b);
             } else if (k === "del") {
                 delete B.chars[n];
+                if (!B._deletedChars || typeof B._deletedChars !== 'object') B._deletedChars = {};
+                B._deletedChars[n] = Date.now();
                 chBox.innerHTML = charRows(); filterVoiceRows();
+                void saveCfg();
             } else if (k === "up" || k === "dn") {
                 const keys = Object.keys(B.chars);
                 const idx = keys.indexOf(n);
@@ -11868,7 +12042,9 @@ ${dbgOn ? `
                             const firstKey = Object.keys(data)[0];
                             if (firstKey && data[firstKey]) {
                                 B.chars[n] = { modelId: "", volume: 100, speed: 1, temperature: .7, topP: .7, seed: "", extractDialogue: false, splitNarration: false, ...data[firstKey] };
+                                if (B._deletedChars && B._deletedChars[n]) delete B._deletedChars[n];
                                 chBox.innerHTML = charRows(); filterVoiceRows();
+                                void saveCfg();
                             }
                         } catch (e) { }
                     };
@@ -11944,8 +12120,11 @@ ${dbgOn ? `
         document.getElementById("s-add").addEventListener("click", () => {
             const n = prompt("캐릭터 이름 (이모지 제외, 예: Leziel)");
             if (n && n.trim() && !B.chars[n.trim()]) {
-                B.chars[n.trim()] = { modelId: "", volume: 100, speed: 1, temperature: .7, topP: .7, seed: "", extractDialogue: false, splitNarration: false };
+                const nm = n.trim();
+                B.chars[nm] = { modelId: "", volume: 100, speed: 1, temperature: .7, topP: .7, seed: "", extractDialogue: false, splitNarration: false };
+                if (B._deletedChars && B._deletedChars[nm]) delete B._deletedChars[nm];
                 chBox.innerHTML = charRows(); filterVoiceRows();
+                void saveCfg();
             }
         });
 
@@ -24337,6 +24516,17 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.5',
+                date: '2026-12-29',
+                title: '업데이트·재기동 시 커스텀 캐릭터 보이스 증발 원천 차단 및 자동 복구',
+                items: [
+                    'saveCfg() 핵심 가드 추가: 홈/플러그인 화면 재기동 직후처럼 현재 봇의 B가 아직 스토리지에서 로드되지 않은 상태(_botCfgLoadedFor !== f.id)에서는 기본 24인(B_DEF)으로 저장소를 절대 덮어쓰지 않도록 차단',
+                    '전역 설정(G)만 바꿀 때 B._cfgUpdatedAt을 불필요하게 갱신·동기화하던 버그 수정(_lastSavedBotSig 변경 감지 시에만 B 저장)',
+                    'loadCfg() 다중 계층 합집합 병합: 로컬·캐노니컬·기기 간 동기화·구버전 스토리지(api._getPluginStorage)·커스텀 보이스 전용 백업(hbtts_b1_custom_chars_bak_v1)을 모두 대조해 미삭제 커스텀 캐릭터 보이스 자동 보존·복구',
+                    '명시적 삭제 툼스톤(_deletedChars) 도입 및 캐릭터 추가/이름 변경/삭제/불러오기 시 즉시 saveCfg() 실행 + openVnStage() 진입 시 ensureCfg() 선로드 보강'
+                ]
+            },
             {
                 version: 'V1.7.4.4',
                 date: '2026-12-29',
@@ -38362,6 +38552,7 @@ ${ringActsHtml}
             api.alertNormal('하츠보시 학원 캐릭터 카드 전용 플러그인입니다.');
             return;
         }
+        try { await ensureCfg(); } catch (_) { }
         vnClearTimers();
         try { vnClearVisualFxTimers(); } catch (_) { }
         vnActive = true;
