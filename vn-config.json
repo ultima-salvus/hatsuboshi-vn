@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-28.4",
-  "updatedAt": "2026-12-28",
+  "version": "2026-12-29.1",
+  "updatedAt": "2026-12-29",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2137,6 +2137,18 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.4.4",
+        "date": "2026-12-29",
+        "title": "스탠딩 스튜디오 로어북 자동 포함·모듈 스탠딩 호환 패치 · 월드맵 7곳/R2 배경 79곳 확장 · 잠금화면 유령 알림 정리",
+        "items": [
+          "페르소나 스탠딩 스튜디오 .risum 추출 시 실제 포함된 씬 목록 기반 [스탠딩 가이드] 로어북을 자동 생성해 포함 (항목 0개 누락 해소 및 프로필 템플릿 보강)",
+          "VN 파서 및 일반 채팅 스탠딩 표시 보정: 커스텀 캐릭터 미등록 ID의 [^CharID.emo^] 태그도 유효한 스탠딩 감정이면 즉시 인식·화자 하이라이트, 영문/숫자/밑줄 ID 및 .png 폴백 지원",
+          "월드맵 신규 장소 7곳 등록(시가지 주택가 home-entrance/living/room/bath/rest · 도심 번화가 karaoke/netcafe) 및 R2 업로드 완료 배경 6곳(bar·izakaya·ryokan-recep·ryokan-room·ryokan-onsen·netcafe, 총 79곳) 배경 예정 배지 해제",
+          "신규 장소 스탠딩 조명 연동(vnClassifyBgEnv) 교정: home-* 5곳·karaoke 실내, netcafe 밀실 간접조명 무드, ryokan-onsen 야외 노천탕 분류 적용",
+          "태블릿 잠금화면 삭제된 방/유령 스텔라 톡 알림 자동 정리(vnTalkPruneOrphanNotifs) 및 알림 발신자 아바타·이름표 표시 보정"
+        ]
+      },
       {
         "version": "V1.7.4.3",
         "date": "2026-12-28",

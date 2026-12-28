@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.3
+//@version 1.7.4.4
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.3). 유저 페르소나 보이스 자동 할당 차단 및 잔여 자동 배정 정리, 모바일 설정창 전체 화면 핫픽스, 전화 앱 고속화, 모바일 태블릿 서술 딤, 구버전 스텔라 톡 배지 자동 복구, 봇 카드 업데이트 토스트 비활성화.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.4). 스탠딩 스튜디오 .risum 스탠딩 가이드 로어북 자동 생성 및 미등록 커스텀 캐릭터 [^Char.emo^] VN 즉시 인식·PNG 폴백, 월드맵 신규 7곳(주택가 집 5곳·노래방·넷카페) 및 R2 완료 79곳 배경 예정 배지 해제, 실내/밀실/노천탕 스탠딩 조명 보정, 잠금화면 유령 알림 자동 정리.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.3";
+    const VERSION = "1.7.4.4";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.3";
+    const APP_LABEL = "하츠보시 VN 1.7.4.4";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -7005,7 +7005,13 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             /\[\^([A-Za-z0-9_-]+)\.([a-zA-Z0-9_.-]+?)(?:\.(webp|png))?\^\]/gi,
             (full, charName, emoPart, ext) => {
                 if (VN_R2_EMO_CHAR_SET.has(String(charName || '').toLowerCase())) return full;
-                const useExt = ext ? ext.toLowerCase() : 'webp';
+                let useExt = ext ? ext.toLowerCase() : 'webp';
+                if (!ext && typeof vnAssetPathMap !== 'undefined' && vnAssetPathMap) {
+                    const baseLow = `${charName}.${emoPart}`.toLowerCase();
+                    if (!vnAssetPathMap.has(`${baseLow}.webp`) && vnAssetPathMap.has(`${baseLow}.png`)) {
+                        useExt = 'png';
+                    }
+                }
                 const fname = `${charName}.${emoPart}.${useExt}`;
                 if (!vnIsCustomStandingSrc(`{{raw::${fname}}}`)) return full;
                 return `<details class="gaku-illust-fold"><summary class="gaku-illust-peek"><img src="{{raw::${fname}}}"></summary><span class="gaku-illust-sp"></span></details>`;
@@ -15818,7 +15824,12 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 { id: 'jogging', name: '조깅 코스·주택가', x: 22, y: 17, color: '#22c55e', rooms: [
                     { loc: 'gaku-running', name: '외곽 조깅 코스' },
                     { loc: 'city-resistreet', name: '도시 주택가' },
-                    { loc: 'park', name: '도시 공원' }
+                    { loc: 'park', name: '도시 공원' },
+                    { loc: 'home-entrance', name: '집 현관' },
+                    { loc: 'home-living', name: '집 거실' },
+                    { loc: 'home-room', name: '집 안방' },
+                    { loc: 'home-bath', name: '집 욕실' },
+                    { loc: 'home-rest', name: '집 화장실' }
                 ] },
                 { id: 'shopping', name: '상점가·아케이드', x: 25, y: 50, color: '#ff7a1a', rooms: [
                     { loc: 'shopping-dist', name: '상점가 아케이드' },
@@ -15832,6 +15843,8 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     { loc: 'shoppingmall', name: '대형 쇼핑몰' },
                     { loc: 'arcade', name: '게임 오락실' },
                     { loc: 'theater', name: '영화관' },
+                    { loc: 'karaoke', name: '노래방' },
+                    { loc: 'netcafe', name: '넷카페 / PC방' },
                     { loc: 'coffeeshop', name: '카페' },
                     { loc: 'rstrn-famiresu', name: '패밀리 레스토랑' },
                     { loc: 'rstrn-fancy', name: '고급 레스토랑' },
@@ -16183,10 +16196,11 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
     function vnTalkBuildNotifHtml(notif) {
         if (!notif) return '';
         const avMap = vnGetCharAvatarMap();
-        const senderLbl = notif.senderName || vnGetCharLabel(notif.sender || 'Saki');
+        const fallbackKey = notif.sender || (notif.roomName ? (vnResolveCharKey(notif.roomName) || '') : '');
+        const senderLbl = notif.senderName || (fallbackKey ? vnGetCharLabel(fallbackKey) : (notif.roomName || '스텔라 톡'));
         const titleLine = notif.isGroup ? `${notif.roomName || senderLbl}` : senderLbl;
-        const bodyLine = notif.isGroup ? `${senderLbl}: ${notif.preview}` : notif.preview;
-        const avUrl = avMap[notif.sender] || '';
+        const bodyLine = (notif.isGroup && senderLbl) ? `${senderLbl}: ${notif.preview}` : notif.preview;
+        const avUrl = (fallbackKey && avMap[fallbackKey]) ? avMap[fallbackKey] : '';
         const avInner = avUrl
             ? `<img src="${avUrl}" alt="${esc(senderLbl)}">`
             : `<span>${esc(senderLbl.slice(0, 1))}</span>`;
@@ -16233,8 +16247,32 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         if (t.notifications.length !== prevLen) void vnSaveBondState();
     }
 
+    function vnTalkPruneOrphanNotifs(save = false) {
+        const t = vnGetTalkState();
+        if (!Array.isArray(t.notifications) || !t.notifications.length) return false;
+        const prevLen = t.notifications.length;
+        t.notifications = t.notifications.filter(n => {
+            if (!n || !n.roomId) return false;
+            return !!vnFindTalkRoomMeta(n.roomId);
+        });
+        if (vnTabActiveToast && (!vnTabActiveToast.roomId || !vnFindTalkRoomMeta(vnTabActiveToast.roomId))) {
+            vnTabActiveToast = null;
+            clearTimeout(vnTabActiveToastTimer);
+        }
+        const changed = t.notifications.length !== prevLen;
+        if (changed && save) void vnSaveBondState();
+        return changed;
+    }
+
     function vnTalkOpenRoomFromNotif(roomId) {
-        if (!roomId || !vnFindTalkRoomMeta(roomId)) return;
+        if (!roomId) return;
+        if (!vnFindTalkRoomMeta(roomId)) {
+            vnTalkClearRoomNotifs(roomId);
+            vnTalkPruneOrphanNotifs(true);
+            if (typeof vnShowToast === 'function') vnShowToast('삭제된 대화방의 알림을 정리했어요.');
+            vnTalkRefreshIfOpen();
+            return;
+        }
         vnTabScreen = 'talk';
         vnTalkView = 'room';
         vnTalkActiveRoomId = roomId;
@@ -16251,20 +16289,22 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         vnTalkRefreshIfOpen();
     }
 
-    function vnTalkPushNotification({ roomId, roomName, isGroup, sender, text, stamp, time, silentToast = false }) {
+    function vnTalkPushNotification({ roomId, roomName, isGroup, sender, text, stamp, time, rpTurnSig = '', silentToast = false }) {
         const t = vnGetTalkState();
         const rawPrev = vnTalkMsgPreview({ text, stamp });
         const preview = vnTalkTruncate15(rawPrev || '새 메시지');
-        const senderName = vnGetCharLabel(sender || 'Saki');
+        const resolvedSender = sender || (roomName ? (vnResolveCharKey(roomName) || '') : '');
+        const senderName = resolvedSender ? vnGetCharLabel(resolvedSender) : (roomName || '스텔라 톡');
         const notif = {
             id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             roomId,
             roomName: roomName || senderName,
             isGroup: !!isGroup,
-            sender: sender || 'Saki',
+            sender: resolvedSender,
             senderName,
             preview,
-            time: time || vnTalkFormatTime()
+            time: time || vnTalkFormatTime(),
+            ...(rpTurnSig ? { rpTurnSig: String(rpTurnSig) } : {})
         };
         t.notifications = [notif, ...t.notifications.filter(n => n && n.roomId !== roomId)].slice(0, 6);
         void vnSaveBondState();
@@ -17286,11 +17326,13 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                     rd.lastAt = kept.length ? (Number(kept[kept.length - 1]?.ts) || rd.lastAt || 0) : 0;
                 }
             }
+            const deletedRoomIds = new Set();
             if (Array.isArray(tState.customGroups) && tState.customGroups.length) {
                 tState.customGroups = tState.customGroups.filter(cg => {
                     if (cg && cg.createdByRpTurnSig === turnSig) {
                         const rd = roomMap[cg.id];
                         if (!rd || !Array.isArray(rd.messages) || rd.messages.length === 0) {
+                            deletedRoomIds.add(cg.id);
                             delete roomMap[cg.id];
                             removedAny = true;
                             return false;
@@ -17300,8 +17342,14 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                 });
             }
             if (Array.isArray(tState.notifications) && tState.notifications.length) {
-                tState.notifications = tState.notifications.filter(n => !(n && n.rpTurnSig === turnSig));
+                tState.notifications = tState.notifications.filter(n => {
+                    if (!n) return false;
+                    if (n.rpTurnSig && n.rpTurnSig === turnSig) return false;
+                    if (n.roomId && deletedRoomIds.has(n.roomId)) return false;
+                    return true;
+                });
             }
+            vnTalkPruneOrphanNotifs(false);
         }
 
         // 리롤 후 새 본문에 스텔라 톡이 아예 없어진 경우: 삭제만 반영하고 종료
@@ -17405,12 +17453,25 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             if (ev.roomRaw) {
                 const roomName = String(ev.roomRaw).trim();
                 roomMeta = findGroupRoom(roomName);
+                if (!roomMeta && roomName) {
+                    const rk = roomName.toLowerCase();
+                    const initMembers = [...(roomMembersMap.get(rk) || [])];
+                    if (senderKey && !initMembers.includes(senderKey)) initMembers.push(senderKey);
+                    // roomName이 단일 캐릭터 이름이고 다른 멤버가 없으면 가짜 단톡방 대신 1:1 DM으로 라우팅!
+                    const singleCharKey = vnResolveCharKey(roomName) || (vnHasCharKey(roomName) ? roomName : '');
+                    const onlySingleChar = !!singleCharKey && (initMembers.length === 0 || (initMembers.length === 1 && initMembers[0] === singleCharKey));
+                    if (onlySingleChar) {
+                        roomMeta = rooms.find(r => r.id === `dm_${singleCharKey}`) || vnFindTalkRoomMeta(`dm_${singleCharKey}`);
+                        if (!fromUser && !senderKey) senderKey = singleCharKey;
+                    }
+                }
                 // 기존에 없던 새 단톡방이면 태블릿 OS 스텔라 톡 customGroups에 자동 생성!
                 if (!roomMeta && roomName) {
                     const rk = roomName.toLowerCase();
                     const initMembers = [...(roomMembersMap.get(rk) || [])];
                     if (senderKey && !initMembers.includes(senderKey)) initMembers.push(senderKey);
-                    const members = initMembers.length ? initMembers : ['Saki'];
+                    if (!initMembers.length) continue;
+                    const members = initMembers;
                     const gid = `grp_rp_${nowMs}_${i}_${Math.random().toString(36).slice(2, 5)}`;
                     const newCg = { id: gid, name: roomName, members: [...members], createdByRpTurnSig: turnSig };
                     if (!Array.isArray(tState.customGroups)) tState.customGroups = [];
@@ -17419,7 +17480,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
                         id: gid,
                         type: 'group',
                         name: roomName,
-                        avatarKey: members[0] || 'Saki',
+                        avatarKey: members[0] || '',
                         members: [...members],
                         isCustom: true
                     };
@@ -22071,6 +22132,62 @@ ${prodBannerHtml}
         return { ext: parsed.ext, bytes: parsed.bytes };
     }
 
+    function vnStudioBuildGuideLoreEntry(cid, displayName, sceneIds) {
+        const dn = String(displayName || cid).trim();
+        const ids = Array.isArray(sceneIds) ? sceneIds.filter(Boolean) : [];
+        if (!ids.length) return null;
+        const hasNeutral = ids.includes('neutral');
+        const famMap = new Map();
+        const singles = [];
+        for (const sid of ids) {
+            if (sid === 'neutral') continue;
+            const dot = sid.indexOf('.');
+            if (dot > 0) {
+                const fam = sid.slice(0, dot);
+                const lvl = sid.slice(dot + 1);
+                if (!famMap.has(fam)) famMap.set(fam, []);
+                famMap.get(fam).push(lvl);
+            } else {
+                singles.push(sid);
+            }
+        }
+        const full3 = [];
+        const partial = [];
+        for (const [fam, lvls] of famMap.entries()) {
+            const set = new Set(lvls);
+            if (set.has('subtle') && set.has('clear') && set.has('overflowing') && set.size === 3) {
+                full3.push(fam);
+            } else {
+                partial.push(`${fam}.(${lvls.join('|')})`);
+            }
+        }
+        const lines = [
+            `[Standing Asset Guide: ${dn} (${cid})]`,
+            `- Whenever ${dn} is physically present in the scene and speaks or changes expression, output their standing image tag on its own line immediately above their dialogue.`,
+            `- Format: ${hasNeutral ? `[^${cid}.neutral^] or ` : ''}[^${cid}.<Emotion>.<Level>^]`,
+            `- CRITICAL: NEVER output standing tags during remote <stella-talk> or <stella-call> messages when ${dn} is not physically present.`,
+            `- Example:`,
+            `[^${cid}.${ids.includes('happy.clear') ? 'happy.clear' : ids[0]}^]`,
+            `[${dn}: "..."]`
+        ];
+        if (hasNeutral) lines.push(`- Neutral: neutral`);
+        if (full3.length) lines.push(`- Emotions (each supports .subtle / .clear / .overflowing): ${full3.join(', ')}`);
+        if (partial.length) lines.push(`- Additional Emotions: ${partial.join(', ')}`);
+        if (singles.length) lines.push(`- Single Tags: ${singles.join(', ')}`);
+        const keyList = Array.from(new Set([dn, cid].filter(Boolean))).join(', ');
+        return {
+            key: keyList,
+            secondkey: '',
+            insertorder: 120,
+            comment: `[스탠딩 가이드] ${dn} (${cid})`,
+            content: lines.join('\n'),
+            mode: 'normal',
+            alwaysActive: false,
+            selective: false,
+            useRegex: false
+        };
+    }
+
     async function vnStudioExportRisum(charIds, onProgress) {
         if (!charIds || !charIds.length) throw new Error('내보낼 캐릭터를 선택해 주세요.');
         const allProjs = await vnStudioListProjects();
@@ -22089,6 +22206,7 @@ ${prodBannerHtml}
         for (const { cid, p, imgs } of charImgsList) {
             ids.push(cid);
             names.push(p.displayName || cid);
+            const exportedSceneIds = [];
             for (const rec of imgs) {
                 const conv = await vnStudioDataUrlToWebpOrPng(rec.dataUrl);
                 processed++;
@@ -22096,21 +22214,31 @@ ${prodBannerHtml}
                 if (!conv.bytes.length) continue;
                 assetsMeta.push([`${cid}.${rec.sceneId}.${conv.ext}`, '', conv.ext]);
                 assetBlobs.push(conv.bytes);
+                exportedSceneIds.push(rec.sceneId);
             }
+            let hasGuideLore = false;
             for (const lb of (Array.isArray(p.lorebook) ? p.lorebook : [])) {
                 const content = String(lb?.content || '').trim();
                 if (!content) continue;
+                const comment = String(lb.comment || `${p.displayName || cid} 설정`).trim();
+                if (/\[스탠딩\s*가이드\]|Standing Asset Guide/i.test(comment) || /\[Standing Asset Guide:/i.test(content)) {
+                    hasGuideLore = true;
+                }
                 lorebook.push({
                     key: String(lb.key || `${p.displayName || cid}, ${cid}`).trim(),
                     secondkey: '',
                     insertorder: Number(lb.insertorder) || 100,
-                    comment: String(lb.comment || `${p.displayName || cid} 설정`).trim(),
+                    comment,
                     content,
                     mode: 'normal',
                     alwaysActive: !!lb.alwaysActive,
                     selective: false,
                     useRegex: false
                 });
+            }
+            if (exportedSceneIds.length && !hasGuideLore) {
+                const guideEntry = vnStudioBuildGuideLoreEntry(cid, p.displayName || cid, exportedSceneIds);
+                if (guideEntry) lorebook.push(guideEntry);
             }
         }
         if (!assetsMeta.length && !lorebook.length) throw new Error('패키징할 이미지나 로어북이 없습니다.');
@@ -22530,7 +22658,7 @@ ${prodBannerHtml}
             vnStudioSaveDraftFromDOM();
             const dn = st.draft.displayName || '이름';
             const cid = st.draft.charId || 'CharID';
-            st.draft.lorebook.push({ comment: `${dn} 프로필`, key: `${dn}, ${cid}`, insertorder: 100, alwaysActive: false, content: `# ${dn} (${cid})\n- **소속/역할**: \n- **외모**: \n- **성격**: \n- **말투**: \n- **관계/배경**: \n- **스탠딩 태그**: [^${cid}.감정^]` });
+            st.draft.lorebook.push({ comment: `${dn} 프로필`, key: `${dn}, ${cid}`, insertorder: 100, alwaysActive: false, content: `# ${dn} (${cid})\n- **소속/역할**: \n- **외모**: \n- **성격**: \n- **말투**: \n- **관계/배경**: \n- **스탠딩 태그**: 대사 직전 단독 줄에 [^${cid}.neutral^] 또는 [^${cid}.감정.subtle|clear|overflowing^] 출력 (상세 감정 목록은 자동 포함되는 스탠딩 가이드 참조)` });
             vnStudioRender();
         });
         container.querySelectorAll('[data-st-lb-f]').forEach(el => el.addEventListener('input', () => {
@@ -23240,7 +23368,7 @@ ${prodBannerHtml}
         uw: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion']),
         nd: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion'])
     };
-    const VN_R2_BG_LOCS = new Set(["aquarium", "arcade", "beach-sand", "boutique", "city-resistreet", "city-street", "cityscape", "club-entrance", "club-room", "cntry-resistreet", "cntry-street", "coastline", "coffeeshop", "conveni", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "mt-top", "mt-trail", "nia-stg", "park", "restroom", "rstrn-famiresu", "rstrn-fancy", "rstrn-street", "shopping-dist", "shoppingmall", "shower", "shrine", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "supermarket", "theater", "toilet"]);
+    const VN_R2_BG_LOCS = new Set(["aquarium", "arcade", "bar", "beach-sand", "boutique", "city-resistreet", "city-street", "cityscape", "club-entrance", "club-room", "cntry-resistreet", "cntry-street", "coastline", "coffeeshop", "conveni", "domi-corridor", "domi-entrance", "domi-lounge", "domi-room", "gaku-auditorium", "gaku-auditorium-out", "gaku-cafeteria", "gaku-classroom", "gaku-corridor", "gaku-council", "gaku-entrance", "gaku-gate", "gaku-ground", "gaku-gym", "gaku-gym-eqr", "gaku-infirmary", "gaku-innercourt", "gaku-innercourtstg", "gaku-outsidestg", "gaku-park", "gaku-parkstg", "gaku-pool", "gaku-produce", "gaku-rooftop", "gaku-running", "gaku-snackbar", "greenroom", "izakaya", "krmt-china", "krmt-corridor", "krmt-garden", "krmt-gate", "krmt-guest", "krmt-master", "mt-top", "mt-trail", "netcafe", "nia-stg", "park", "restroom", "rstrn-famiresu", "rstrn-fancy", "rstrn-street", "ryokan-onsen", "ryokan-recep", "ryokan-room", "shopping-dist", "shoppingmall", "shower", "shrine", "special-corridor", "special-dance", "special-studio", "special-visual", "special-vocal", "stdm-backstage", "stdm-corridor", "stdm-crowd-g", "stdm-crowd-hg", "stdm-outside", "stdm-stg", "supermarket", "theater", "toilet"]);
     const VN_R2_BG_TIMES = new Set(['mrng', 'noon', 'even', 'nght', 'dark']);
     const VN_R2_BG_WEATHERS = new Set(['cl', 'cd', 'rn', 'ts', 'sn']);
     const VN_R2_CARD_UI_MAP = {"bg.jpg":"bg.jpg","bg":"bg.jpg","china episode.png":"china-episode.png","china episode":"china-episode.png","china-episode.png":"china-episode.png","china sprite.png":"china-sprite.png","china sprite":"china-sprite.png","china-sprite.png":"china-sprite.png","free start.png":"free-start.png","free start":"free-start.png","free-start.png":"free-start.png","hiro episode.png":"hiro-episode.png","hiro episode":"hiro-episode.png","hiro-episode.png":"hiro-episode.png","hiro sprite.png":"hiro-sprite.png","hiro sprite":"hiro-sprite.png","hiro-sprite.png":"hiro-sprite.png","juo sena sprite.png":"juo-sena-sprite.png","juo sena sprite":"juo-sena-sprite.png","juo-sena-sprite.png":"juo-sena-sprite.png","kanae episode.png":"kanae-episode.png","kanae episode":"kanae-episode.png","kanae-episode.png":"kanae-episode.png","kanae sprite.png":"kanae-sprite.png","kanae sprite":"kanae-sprite.png","kanae-sprite.png":"kanae-sprite.png","kotone episode.png":"kotone-episode.png","kotone episode":"kotone-episode.png","kotone-episode.png":"kotone-episode.png","kotone sprite.png":"kotone-sprite.png","kotone sprite":"kotone-sprite.png","kotone-sprite.png":"kotone-sprite.png","lilja episode.png":"lilja-episode.png","lilja episode":"lilja-episode.png","lilja-episode.png":"lilja-episode.png","lilja sprite.png":"lilja-sprite.png","lilja sprite":"lilja-sprite.png","lilja-sprite.png":"lilja-sprite.png","mao episode.png":"mao-episode.png","mao episode":"mao-episode.png","mao-episode.png":"mao-episode.png","mao sprite.png":"mao-sprite.png","mao sprite":"mao-sprite.png","mao-sprite.png":"mao-sprite.png","misuzu episode.png":"misuzu-episode.png","misuzu episode":"misuzu-episode.png","misuzu-episode.png":"misuzu-episode.png","misuzu, sprite.png":"misuzu-sprite.png","misuzu, sprite":"misuzu-sprite.png","misuzu-sprite.png":"misuzu-sprite.png","rinami episode.png":"rinami-episode.png","rinami episode":"rinami-episode.png","rinami-episode.png":"rinami-episode.png","rinami sprite.png":"rinami-sprite.png","rinami sprite":"rinami-sprite.png","rinami-sprite.png":"rinami-sprite.png","saki episode.png":"saki-episode.png","saki episode":"saki-episode.png","saki-episode.png":"saki-episode.png","saki sprite.png":"saki-sprite.png","saki sprite":"saki-sprite.png","saki-sprite.png":"saki-sprite.png","sena episode.png":"sena-episode.png","sena episode":"sena-episode.png","sena-episode.png":"sena-episode.png","sumika episode.png":"sumika-episode.png","sumika episode":"sumika-episode.png","sumika-episode.png":"sumika-episode.png","sumika sprite.png":"sumika-sprite.png","sumika sprite":"sumika-sprite.png","sumika-sprite.png":"sumika-sprite.png","temari episode.png":"temari-episode.png","temari episode":"temari-episode.png","temari-episode.png":"temari-episode.png","temari sprite.png":"temari-sprite.png","temari sprite":"temari-sprite.png","temari-sprite.png":"temari-sprite.png","tsubame episode.png":"tsubame-episode.png","tsubame episode":"tsubame-episode.png","tsubame-episode.png":"tsubame-episode.png","tsubame sprite.png":"tsubame-sprite.png","tsubame sprite":"tsubame-sprite.png","tsubame-sprite.png":"tsubame-sprite.png","ume episode.png":"ume-episode.png","ume episode":"ume-episode.png","ume-episode.png":"ume-episode.png","ume sprite.png":"ume-sprite.png","ume sprite":"ume-sprite.png","ume-sprite.png":"ume-sprite.png","fms-thumb-c1.webp":"fms-thumb-c1.webp","fms-thumb-c1":"fms-thumb-c1.webp","fms-thumb-c2.webp":"fms-thumb-c2.webp","fms-thumb-c2":"fms-thumb-c2.webp","fms-thumb-c3.webp":"fms-thumb-c3.webp","fms-thumb-c3":"fms-thumb-c3.webp","fms-thumb-free.webp":"fms-thumb-free.webp","fms-thumb-free":"fms-thumb-free.webp","fms-bg-gaku-park.webp":"fms-bg-gaku-park.webp","fms-bg-gaku-park":"fms-bg-gaku-park.webp","fms-bg-special-vocal.webp":"fms-bg-special-vocal.webp","fms-bg-special-vocal":"fms-bg-special-vocal.webp","fms-bg-city-street.webp":"fms-bg-city-street.webp","fms-bg-city-street":"fms-bg-city-street.webp","fms-bg-gaku-entrance.webp":"fms-bg-gaku-entrance.webp","fms-bg-gaku-entrance":"fms-bg-gaku-entrance.webp","fms-bg-gaku-ground.webp":"fms-bg-gaku-ground.webp","fms-bg-gaku-ground":"fms-bg-gaku-ground.webp","fms-bg-gaku-auditorium-out.webp":"fms-bg-gaku-auditorium-out.webp","fms-bg-gaku-auditorium-out":"fms-bg-gaku-auditorium-out.webp","fms-bg-gaku-corridor-noon.webp":"fms-bg-gaku-corridor-noon.webp","fms-bg-gaku-corridor-noon":"fms-bg-gaku-corridor-noon.webp","fms-bg-krmt-china.webp":"fms-bg-krmt-china.webp","fms-bg-krmt-china":"fms-bg-krmt-china.webp","fms-bg-club-room.webp":"fms-bg-club-room.webp","fms-bg-club-room":"fms-bg-club-room.webp","fms-bg-gaku-produce.webp":"fms-bg-gaku-produce.webp","fms-bg-gaku-produce":"fms-bg-gaku-produce.webp","fms-bg-domi-entrance.webp":"fms-bg-domi-entrance.webp","fms-bg-domi-entrance":"fms-bg-domi-entrance.webp","fms-bg-gaku-corridor-even.webp":"fms-bg-gaku-corridor-even.webp","fms-bg-gaku-corridor-even":"fms-bg-gaku-corridor-even.webp","fms-bg-gaku-council.webp":"fms-bg-gaku-council.webp","fms-bg-gaku-council":"fms-bg-gaku-council.webp","fms-bg-gaku-innercourt.webp":"fms-bg-gaku-innercourt.webp","fms-bg-gaku-innercourt":"fms-bg-gaku-innercourt.webp","hb-rk-a.webp":"hb-rk-a.webp","hb-rk-a":"hb-rk-a.webp","hb-rk-ap.webp":"hb-rk-ap.webp","hb-rk-ap":"hb-rk-ap.webp","hb-rk-b.webp":"hb-rk-b.webp","hb-rk-b":"hb-rk-b.webp","hb-rk-bp.webp":"hb-rk-bp.webp","hb-rk-bp":"hb-rk-bp.webp","hb-rk-c.webp":"hb-rk-c.webp","hb-rk-c":"hb-rk-c.webp","hb-rk-cp.webp":"hb-rk-cp.webp","hb-rk-cp":"hb-rk-cp.webp","hb-rk-d.webp":"hb-rk-d.webp","hb-rk-d":"hb-rk-d.webp","hb-rk-e.webp":"hb-rk-e.webp","hb-rk-e":"hb-rk-e.webp","hb-rk-f.webp":"hb-rk-f.webp","hb-rk-f":"hb-rk-f.webp","hb-rk-s.webp":"hb-rk-s.webp","hb-rk-s":"hb-rk-s.webp","kunio.webp":"kunio.webp","kunio":"kunio.webp","hb-title-logo.webp":"hb-title-logo.webp","hb-title-logo":"hb-title-logo.webp"};
@@ -23562,7 +23690,7 @@ ${prodBannerHtml}
             // 폴백: 해당 스탠딩 표정이 없으면 같은 캐릭터 neutral 시도 (CG / 에셋 메이드 / 인레이 제외!)
             if (!u && !cgNames.has(name) && !/^inlay::/i.test(name) && !/\.__am__\./i.test(name)) {
                 const ck = vnClassifyAsset(name).charKey;
-                if (ck) u = await vnResolveAssetUrl(`${ck}.neutral.webp`) || await vnResolveAssetUrl(`${ck}.neutral.neutral.webp`);
+                if (ck) u = await vnResolveAssetUrl(`${ck}.neutral.webp`) || await vnResolveAssetUrl(`${ck}.neutral.png`) || await vnResolveAssetUrl(`${ck}.neutral.neutral.webp`);
             }
             if (u) resolved.set(name, u);
         }));
@@ -24209,6 +24337,18 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.4',
+                date: '2026-12-29',
+                title: '스탠딩 스튜디오 로어북 자동 포함·모듈 스탠딩 호환 패치 · 월드맵 7곳/R2 배경 79곳 확장 · 잠금화면 유령 알림 정리',
+                items: [
+                    '페르소나 스탠딩 스튜디오 .risum 추출 시 실제 포함된 씬 목록 기반 [스탠딩 가이드] 로어북을 자동 생성해 포함 (항목 0개 누락 해소 및 프로필 템플릿 보강)',
+                    'VN 파서 및 일반 채팅 스탠딩 표시 보정: 커스텀 캐릭터 미등록 ID의 [^CharID.emo^] 태그도 유효한 스탠딩 감정이면 즉시 인식·화자 하이라이트, 영문/숫자/밑줄 ID 및 .png 폴백 지원',
+                    '월드맵 신규 장소 7곳 등록(시가지 주택가 home-entrance/living/room/bath/rest · 도심 번화가 karaoke/netcafe) 및 R2 업로드 완료 배경 6곳(bar·izakaya·ryokan-recep·ryokan-room·ryokan-onsen·netcafe, 총 79곳) 배경 예정 배지 해제',
+                    '신규 장소 스탠딩 조명 연동(vnClassifyBgEnv) 교정: home-* 5곳·karaoke 실내, netcafe 밀실 간접조명 무드, ryokan-onsen 야외 노천탕 분류 적용',
+                    '태블릿 잠금화면 삭제된 방/유령 스텔라 톡 알림 자동 정리(vnTalkPruneOrphanNotifs) 및 알림 발신자 아바타·이름표 표시 보정'
+                ]
+            },
             {
                 version: 'V1.7.4.3',
                 date: '2026-12-28',
@@ -25578,18 +25718,22 @@ ${prodBannerHtml}
                     .trim();
                 if (!workLine.replace(/<[^>]+>/g, '').trim()) continue;
             }
-            const gokuM = line.match(/^\[\^([A-Za-z]+(?:\.[A-Za-z]+){1,3})(?:\.(?:webp|png))?\^\]$/i);
+            const gokuM = workLine.match(/\[\^([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){1,3})(?:\.(?:webp|png))?\^\]/i);
             if (gokuM) {
                 const assetName = gokuM[1];
                 const info = vnClassifyAsset(assetName);
-                if (info.charKey && (VN_R2_CHAR_CASING[String(info.charKey).toLowerCase()] || vnResolveCharKey(assetName.split('.')[0]))) {
+                const cidLow = String(info.charKey || '').toLowerCase();
+                const isKnownChar = !!(VN_R2_CHAR_CASING[cidLow] || vnResolveCharKey(assetName.split('.')[0]));
+                const isValidStandingTag = !!(info.charKey && info.kind === 'standing' && VN_STANDING_EMOTIONS.has(info.emotion));
+                if (info.charKey && (isKnownChar || isValidStandingTag)) {
                     if (pendingAsset) {
                         applyStanding(pendingAsset.info, pendingAsset.url, steps.length, '', i);
                         pendingAsset = null;
                     }
                     const url = takeHarvestedUrl(assetName);
                     pendingAsset = { info, url };
-                    continue;
+                    workLine = workLine.replace(/\[\^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){1,3}(?:\.(?:webp|png))?\^\]/gi, '').trim();
+                    if (!workLine.replace(/<[^>]+>/g, '').trim()) continue;
                 }
             }
 
@@ -25606,7 +25750,9 @@ ${prodBannerHtml}
                         (bodyRaw.startsWith('‘') && bodyRaw.endsWith('’')) ||
                         (bodyRaw.startsWith('(') && bodyRaw.endsWith(')'))
                     );
+                    let appliedAssetKey = null;
                     if (pendingAsset) {
+                        appliedAssetKey = pendingAsset.info?.charKey || null;
                         const prevNarr = (steps.length > 0 && steps[steps.length - 1]?.plain) ? steps[steps.length - 1].plain : '';
                         applyStanding(pendingAsset.info, pendingAsset.url, steps.length, `${prevNarr}\n${bodyRaw}`, i);
                         pendingAsset = null;
@@ -25622,7 +25768,6 @@ ${prodBannerHtml}
                         const ex = slots.find(s => s.charKey === spkKey);
                         if (ex) ex.lastTouched = steps.length;
                     }
-                    if (spkKey) pruneIdleSlots(steps.length, spkKey);
                     const fullPlain = resolveRubyForSpeech(bodyRaw)
                         .replace(/<[^>]+>/g, '')
                         .replace(/^["“'‘(]+|["”'’)]+$/g, '')
@@ -25631,6 +25776,8 @@ ${prodBannerHtml}
                         (vnCurrentUserName && speaker.toLowerCase() === vnCurrentUserName.trim().toLowerCase()) ||
                         /^(?:프로듀서|producer|プロデューサー|p|유저|user|\{\{user\}\})$/i.test(speaker)
                     ));
+                    const effectiveSpkKey = spkKey || (!isUserSpeaker ? appliedAssetKey : null);
+                    if (effectiveSpkKey) pruneIdleSlots(steps.length, effectiveSpkKey);
                     if (isUserSpeaker && !isThought && /당신을\s*프로듀스\s*하게\s*해\s*주세요/.test(fullPlain)) {
                         if (typeof vnIsProducerRole === 'function' && !vnIsProducerRole()) vnSetPlayerRole('producer');
                         const prev = steps[steps.length - 1];
@@ -25656,13 +25803,13 @@ ${prodBannerHtml}
                         continue;
                     }
                     const dlgPages = vnSplitDialogueToPages(bodyRaw, isThought);
-                    const dlgGroupId = `dlg_${steps.length}_${spkKey || speaker}`;
+                    const dlgGroupId = `dlg_${steps.length}_${effectiveSpkKey || speaker}`;
                     for (let pi = 0; pi < dlgPages.length; pi++) {
                         const pg = dlgPages[pi];
                         steps.push({
                             kind: 'dialogue',
                             speaker,
-                            speakerKey: spkKey,
+                            speakerKey: effectiveSpkKey,
                             isThought,
                             plain: pg.plain,
                             fullPlain,
@@ -31832,12 +31979,14 @@ u[data-rt]::after {
 /* iOS 글래스모피즘 스텔라 톡 알림 카드 (잠금 화면 스택 & 인-태블릿 상단 토스트) */
 .hb-tab-lock-notifs {
     position: relative; z-index: 4;
-    width: 100%; max-height: 230px; overflow-y: auto;
+    width: 100%; max-height: 236px; overflow-y: auto;
+    scrollbar-width: none; -ms-overflow-style: none;
     display: flex; flex-direction: column; gap: 8px;
     margin: auto 0 12px; padding: 2px 0; box-sizing: border-box;
 }
+.hb-tab-lock-notifs::-webkit-scrollbar { display: none; }
 .hb-tab-notif-card {
-    appearance: none; width: 100%; box-sizing: border-box;
+    appearance: none; width: 100%; flex-shrink: 0; box-sizing: border-box;
     display: flex; align-items: center; gap: 11px;
     padding: 10px 13px; border-radius: 18px;
     background: rgba(24, 32, 48, 0.56);
@@ -33184,12 +33333,13 @@ textarea.hb-talk-input {
         nght: { m: [0.98, 0.96, 0.93, 0.010, 0.006, 0.002], s: [22, 18, 16, 0.40] },
         dark: { m: [0.64, 0.72, 0.89, 0.015, 0.030, 0.068], s: [6, 10, 26, 0.55] }
     };
-    // 밀폐·특수 무드 실내 (바·영화관·수족관·오락실·귀신의 집 등)
+    // 밀폐·특수 무드 실내 (바·영화관·수족관·오락실·넷카페·귀신의 집 등)
     const VN_LIT_CLOSED_MOOD = {
         aquarium: { m: [0.84, 0.93, 1.03, 0.002, 0.014, 0.034], s: [8, 24, 42, 0.46] },
         bar:      { m: [0.92, 0.88, 0.84, 0.014, 0.008, 0.004], s: [26, 16, 14, 0.46] },
         theater:  { m: [0.85, 0.87, 0.93, 0.004, 0.008, 0.018], s: [10, 12, 24, 0.48] },
         arcade:   { m: [0.94, 0.92, 0.98, 0.012, 0.006, 0.022], s: [18, 12, 32, 0.44] },
+        netcafe:  { m: [0.91, 0.93, 0.99, 0.008, 0.010, 0.020], s: [12, 16, 28, 0.45] },
         'amuse-hh': { m: [0.74, 0.79, 0.88, 0.008, 0.014, 0.028], s: [8, 10, 22, 0.52] }
     };
     const VN_LIT_WEATHER_MODS = {
@@ -33208,13 +33358,13 @@ textarea.hb-talk-input {
         'starry', 'starry-ss', 'stdm-outside', 'rstrn-street',
         'amuse-entrance', 'amuse-inside', 'amuse-rc', 'amuse-fw', 'amuse-mgr',
         'shrine', 'park', 'mtr-platform', 'bus-stop', 'parkinglot',
-        'krmt-gate', 'krmt-garden'
+        'krmt-gate', 'krmt-garden', 'ryokan-onsen'
     ]);
     const VN_BG_CLOSED_LOCS = new Set([
         'gaku-auditorium', 'special-studio', 'restroom', 'toilet', 'shower',
         'nia-stg', 'stdm-stg', 'stdm-backstage', 'stdm-corridor', 'greenroom',
         'stdm-crowd-g', 'stdm-crowd-hg', 'arcade', 'theater', 'aquarium',
-        'bar', 'amuse-hh', 'elevator'
+        'bar', 'netcafe', 'amuse-hh', 'elevator'
     ]);
     const VN_BG_INDOOR_LOCS = new Set([
         'gaku-classroom', 'gaku-produce', 'gaku-council', 'gaku-corridor', 'gaku-cafeteria',
@@ -33222,8 +33372,10 @@ textarea.hb-talk-input {
         'domi-room', 'domi-corridor', 'domi-lounge', 'club-room',
         'special-corridor', 'special-vocal', 'special-dance', 'special-visual',
         'rstrn-famiresu', 'rstrn-fancy', 'coffeeshop', 'shoppingmall', 'boutique',
-        'supermarket', 'conveni', 'izakaya', 'bshtl-recep', 'bshtl-room',
-        'lvhtl-recep', 'lvhtl-room', 'ryokan-recep', 'ryokan-room', 'ryokan-onsen',
+        'supermarket', 'conveni', 'izakaya', 'karaoke',
+        'home-entrance', 'home-living', 'home-room', 'home-bath', 'home-rest',
+        'bshtl-recep', 'bshtl-room', 'lvhtl-recep', 'lvhtl-room',
+        'ryokan-recep', 'ryokan-room',
         'mtr-station', 'mtr-train', 'bus-inside', 'car', 'airport', 'plane',
         'krmt-corridor', 'krmt-china', 'krmt-master', 'krmt-guest'
     ]);
@@ -33233,9 +33385,9 @@ textarea.hb-talk-input {
         if (VN_BG_OUTDOOR_LOCS.has(loc)) return 'outdoor';
         if (VN_BG_CLOSED_LOCS.has(loc)) return 'indoor_closed';
         if (VN_BG_INDOOR_LOCS.has(loc)) return 'indoor_window';
-        if (/(?:^|-)(?:toilet|restroom|shower|elevator|studio|theater|bar|aquarium|arcade|backstage|greenroom|auditorium)(?:$|-)/i.test(loc)) return 'indoor_closed';
-        if (/(?:^|-)(?:out|outside|street|resistreet|park|garden|gate|rooftop|ground|beach|coast|mt|trail|top|cityscape|starry|running|dist|platform|stop|parking|shrine|court|stg)(?:$|-)/i.test(loc)) return 'outdoor';
-        if (/(?:^|-)(?:room|classroom|corridor|hall|lounge|office|council|produce|cafeteria|cafe|coffee|shop|mall|store|boutique|market|conveni|infirmary|gym|rstrn|htl|ryokan|izakaya|train|bus|car|plane|airport|station|recep|club|domi|krmt|special|gaku)(?:$|-)/i.test(loc)) return 'indoor_window';
+        if (/(?:^|-)(?:toilet|restroom|shower|elevator|studio|theater|bar|netcafe|aquarium|arcade|backstage|greenroom|auditorium)(?:$|-)/i.test(loc)) return 'indoor_closed';
+        if (/(?:^|-)(?:out|outside|street|resistreet|park|garden|gate|rooftop|ground|beach|coast|mt|trail|top|cityscape|starry|running|dist|platform|stop|parking|shrine|court|stg|onsen)(?:$|-)/i.test(loc)) return 'outdoor';
+        if (/(?:^|-)(?:room|classroom|corridor|hall|lounge|office|council|produce|cafeteria|cafe|coffee|shop|mall|store|boutique|market|conveni|infirmary|gym|rstrn|htl|ryokan|izakaya|karaoke|home|train|bus|car|plane|airport|station|recep|club|domi|krmt|special|gaku)(?:$|-)/i.test(loc)) return 'indoor_window';
         return 'outdoor';
     }
     function vnComputeStandingLighting(bgCode, levelKey) {
@@ -36225,7 +36377,9 @@ ${ringActsHtml}
     <div class="hb-tab-date-sub">${esc(lockSubLine)}</div>
   </div>
   ${(() => {
-      const notifs = vnIsStellaTalkEnabled() ? (vnGetTalkState().notifications || []).slice(0, 4) : [];
+      if (!vnIsStellaTalkEnabled()) return '';
+      vnTalkPruneOrphanNotifs(true);
+      const notifs = (vnGetTalkState().notifications || []).slice(0, 3);
       if (!notifs.length) return '';
       return `<div class="hb-tab-lock-notifs">${notifs.map(n => vnTalkBuildNotifHtml(n)).join('')}</div>`;
   })()}

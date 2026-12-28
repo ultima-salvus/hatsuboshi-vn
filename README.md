@@ -18,6 +18,17 @@
 
 ## 📋 업데이트 로그
 
+### 플러그인 V1.7.4.4 (2026-12-29)
+- **🎨 스탠딩 스튜디오 `.risum` 로어북 자동 포함 & 커스텀 스탠딩 VN 호환 보강**:
+  - `.risum` 추출 시 실제 포함된 씬 목록을 기반으로 **`[스탠딩 가이드] {이름} ({ID})`** 로어북(`키워드: 이름, ID`)을 자동 생성·탑재해 로어북 0건 누락 해소 및 프로필 템플릿 개선
+  - VN 파서 및 일반 채팅 표시 보정에서 **커스텀 캐릭터 미등록 ID**의 `[^CharID.emo^]` 태그도 유효한 스탠딩 감정이면 즉시 인식·화자 하이라이트되도록 개선 (영문/숫자/밑줄 ID 및 `.png` 폴백 지원)
+- **🗺️ 월드맵 신규 7곳 등록 · R2 완료 배경 79곳 배지 해제 · 조명 연동 교정**:
+  - 시가지 `조깅 코스·주택가`에 `home-entrance` / `home-living` / `home-room` / `home-bath` / `home-rest` 5곳, `도심 번화가·쇼핑몰`에 `karaoke` / `netcafe` 2곳 추가
+  - R2 업로드 완료된 `bar` · `izakaya` · `ryokan-recep` · `ryokan-room` · `ryokan-onsen` · `netcafe` 6곳(`VN_R2_BG_LOCS` 총 79곳)의 `배경 예정` 배지 해제 (`stdm-outside`·`stdm-crowd-hg` 1.7m POV/팬덤 리메이크 포함)
+  - 스탠딩 조명 연동(`vnClassifyBgEnv`)에 `home-*`·`karaoke`(실내), `netcafe`(밀실 간접조명), `ryokan-onsen`(야외 노천탕) 분류 반영
+- **🔔 태블릿 잠금화면 유령 알림 정리**:
+  - 삭제·존재하지 않는 채팅방의 잔여 스텔라 톡 알림을 자동 정리(`vnTalkPruneOrphanNotifs`)하고 발신자 아바타·이름표 표시 보정
+
 ### 플러그인 V1.7.4.3 (2026-12-28)
 - **🎙️ 유저 페르소나 보이스 자동 할당 차단 & 잔여 자동 배정 정리**:
   - `autoAssignUnregisteredVoices()`가 화자 스캔 전에 `await vnResolveUserName()` 및 `{{user}}` 치환을 먼저 수행하도록 수정해 초기화 타이밍 레이스 제거
