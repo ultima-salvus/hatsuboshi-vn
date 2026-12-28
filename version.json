@@ -1,12 +1,11 @@
 {
-  "plugin": "1.7.4.5",
+  "plugin": "1.7.4.6",
   "card": "",
-  "note": "업데이트·재기동 시 커스텀 캐릭터 보이스 증발 원천 차단 및 자동 복구 (미로드 B 덮어쓰기 가드·다중 스토리지 합집합 병합·커스텀 보이스 전용 백업·즉시 저장 보강)",
+  "note": "저장된 TTS 음성 캐시·이전 설정에서 유실된 커스텀 캐릭터 보이스 modelId를 찾아 복원하는 [🔍 캐시 복구] 버튼 추가 (커스텀 보이스 4중 보호 포함)",
   "changes": [
-    "saveCfg() 미로드 B 덮어쓰기 차단: 홈/플러그인 화면 재기동 직후 현재 봇의 B가 로드되기 전에는 기본 24인(B_DEF)으로 저장소를 덮어쓰지 않도록 가드 추가",
-    "전역 설정(G)과 보이스(B) 저장 분리: _lastSavedBotSig로 실제 B 변경 시에만 타임스탬프 갱신·동기화",
-    "loadCfg() 다중 계층 합집합 병합: 로컬·캐노니컬·기기 동기화·구버전 스토리지(api._getPluginStorage)·커스텀 보이스 전용 백업(hbtts_b1_custom_chars_bak_v1) 대조로 미삭제 커스텀 보이스 자동 보존·복구",
-    "명시 삭제 툼스톤(_deletedChars) 도입, 캐릭터 추가/이름 변경/삭제/불러오기 직후 즉시 saveCfg() 실행 및 openVnStage() ensureCfg() 선로드 보강"
+    "사운드 설정 → 캐릭터별 목소리 상단에 [🔍 캐시 복구] 버튼 추가",
+    "저장된 TTS 음성 캐시(s2dtts_meta_*), 채팅 캐시 버킷, 이전 봇 설정 키(hbtts_b1_*/hbtts_b0_*)를 전수 스캔해 커스텀 화자 modelId 자동 추출·복구",
+    "업데이트·재기동 시 커스텀 보이스 증발 원천 차단(미로드 B 가드·다중 스토리지 합집합 병합·전용 백업) 유지"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193567318"

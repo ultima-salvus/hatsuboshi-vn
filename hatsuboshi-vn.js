@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.5
+//@version 1.7.4.6
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.5). 업데이트/재기동 시 커스텀 캐릭터 보이스 증발 원천 차단(미로드 B 덮어쓰기 가드·다중 스토리지 합집합 병합·전용 백업·이름 변경 즉시 저장), 스탠딩 스튜디오 로어북 자동 생성, 월드맵 7곳 및 R2 79곳 배지 해제.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.6). 저장된 음성 캐시(s2dtts_meta_*)·이전 스토리지에서 유실된 커스텀 캐릭터 보이스 modelId 1클릭 자동 복구 버튼 추가, 커스텀 보이스 4중 보호 및 합집합 병합.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.5";
+    const VERSION = "1.7.4.6";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.5";
+    const APP_LABEL = "하츠보시 VN 1.7.4.6";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -11614,9 +11614,10 @@ ${dbgOn ? `
   </div></div>
 
 <!-- 캐릭터별 목소리 설정 -->
-<div id="s-section-voices" style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;">
+<div id="s-section-voices" style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;flex-wrap:wrap;gap:6px;">
   <h3 class="ft-h3" style="color:#a6e3a1;margin:0;">캐릭터별 목소리</h3>
-  <div style="display:flex; gap:4px;">
+  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+    <button class="ft-mini" id="s-recover-voices" style="background:#a6e3a1;color:#11111b;padding:0 8px;height:22px;font-weight:800;" title="저장된 TTS 음성 캐시 및 이전 설정에서 커스텀 캐릭터 보이스 modelId를 검색해 복구합니다">🔍 캐시 복구</button>
     <button class="ft-mini" id="s-export-chars" style="background:#45475a;color:#cdd6f4;padding:0 7px;height:22px;" title="캐릭터 전체 JSON 내보내기">다운로드</button>
     <button class="ft-mini" id="s-import-chars" style="background:#45475a;color:#cdd6f4;padding:0 7px;height:22px;" title="캐릭터 JSON 불러오기">업로드</button>
     <button class="ft-mini" id="s-add-lore" style="background:#f5c2e7;color:#11111b;padding:0 9px;height:22px;">로어북에서 선택</button>
@@ -12116,6 +12117,158 @@ ${dbgOn ? `
         });
 
         function CSS_esc(s) { return String(s).replace(/"/g, '\"'); }
+
+        document.getElementById("s-recover-voices")?.addEventListener("click", async () => {
+            const btn = document.getElementById("s-recover-voices");
+            if (btn) { btn.disabled = true; btn.textContent = "⏳ 검색 중…"; }
+            try {
+                const st = await storeApi();
+                const defAliases = new Set();
+                const defModelIds = new Set();
+                for (const [k, v] of Object.entries(DEFAULT_HATSUBOSHI_CHARS || {})) {
+                    if (v?.modelId) defModelIds.add(String(v.modelId).trim());
+                    for (const part of String(k).split(',')) {
+                        const tok = cName(part).trim().toLowerCase();
+                        if (tok) defAliases.add(tok);
+                    }
+                }
+                const existingAliases = new Map(); // lower token -> { key, modelId }
+                for (const [k, v] of Object.entries(B.chars || {})) {
+                    const mid = String(v?.modelId || '').trim();
+                    for (const part of String(k).split(',')) {
+                        const tok = cName(part).trim().toLowerCase();
+                        if (tok) existingAliases.set(tok, { key: k, modelId: mid });
+                    }
+                }
+                const narratorId = String(B.modelId || '').trim();
+                const skipSpk = new Set(['', '나레이션', '나레이터', 'narrator', 'narration', '지문', 'system', '시스템', '화자']);
+                const found = new Map(); // spkKey -> { spk, modelId, count, source, fullObj? }
+
+                const recordCandidate = (spkRaw, modelIdRaw, source, fullObj = null) => {
+                    const spk = String(spkRaw || '').trim();
+                    const mid = String(modelIdRaw || '').trim();
+                    if (!spk || !mid) return;
+                    const low = cName(spk).trim().toLowerCase();
+                    if (!low || skipSpk.has(low)) return;
+                    if (narratorId && mid === narratorId && defAliases.has(low)) return;
+                    if (defAliases.has(low) && defModelIds.has(mid)) return;
+                    const ex = existingAliases.get(low);
+                    if (ex && ex.modelId === mid) return;
+                    const key = `${low}::${mid}`;
+                    const prev = found.get(key);
+                    if (prev) {
+                        prev.count++;
+                        if (fullObj && !prev.fullObj) prev.fullObj = fullObj;
+                    } else {
+                        found.set(key, { spk, low, modelId: mid, count: 1, source, fullObj, existingKey: ex ? ex.key : '' });
+                    }
+                };
+
+                // 1) 저장된 TTS 음성 캐시 메타(s2dtts_meta_*) 전수 스캔
+                const storeKeys = new Set();
+                try {
+                    const idx = await loadStoreIndex();
+                    if (idx) {
+                        for (const k of Object.keys(idx.turns || {})) storeKeys.add(k);
+                        for (const k of Object.keys(idx.trans || {})) storeKeys.add(k);
+                        for (const v of Object.values(idx.audio || {})) {
+                            if (v?.[2]) storeKeys.add(v[2]);
+                        }
+                    }
+                } catch (_) { }
+                for (const sk of storeKeys) {
+                    try {
+                        const rows = await st.getItem('s2dtts_meta_' + sk);
+                        if (!Array.isArray(rows)) continue;
+                        for (const r of rows) {
+                            if (r && r.spk && r.modelId) recordCandidate(r.spk, r.modelId, '음성 캐시');
+                        }
+                    } catch (_) { }
+                }
+
+                // 2) 현재 채팅 임베디드 TTS 버킷 스캔
+                try {
+                    const buckets = await readChatTtsBuckets();
+                    if (buckets?.meta && typeof buckets.meta === 'object') {
+                        for (const rows of Object.values(buckets.meta)) {
+                            if (!Array.isArray(rows)) continue;
+                            for (const r of rows) {
+                                if (r && r.spk && r.modelId) recordCandidate(r.spk, r.modelId, '채팅 캐시');
+                            }
+                        }
+                    }
+                } catch (_) { }
+
+                // 3) 로컬 스토리지의 다른 봇 키(hbtts_b1_*, hbtts_b0_*, 구버전/백업 키) 스캔
+                try {
+                    const allKeys = typeof st.keys === 'function' ? await st.keys() : [];
+                    if (Array.isArray(allKeys)) {
+                        for (const k of allKeys) {
+                            if (typeof k !== 'string') continue;
+                            if (!/^(?:hbtts_b[01]_|hbtts_b1_custom_chars_bak)/i.test(k)) continue;
+                            const obj = _parseStoredObj(await st.getItem(k));
+                            const chMap = obj?.chars || obj?.characterSettings;
+                            if (!chMap || typeof chMap !== 'object') continue;
+                            for (const [ck, cv] of Object.entries(chMap)) {
+                                if (cv && typeof cv === 'object' && cv.modelId) {
+                                    recordCandidate(ck, cv.modelId, '이전 설정', cv);
+                                }
+                            }
+                        }
+                    }
+                } catch (_) { }
+
+                // 화자별로 가장 많이 사용된 modelId 우선 정렬
+                const bySpk = new Map();
+                for (const item of found.values()) {
+                    const cur = bySpk.get(item.low);
+                    if (!cur || item.count > cur.count || (item.fullObj && !cur.fullObj)) {
+                        bySpk.set(item.low, item);
+                    }
+                }
+                const list = [...bySpk.values()].sort((a, b) => b.count - a.count);
+                if (!list.length) {
+                    alert("음성 캐시와 이전 설정에서 복구할 커스텀 캐릭터 보이스를 찾지 못했습니다.\n(TTS로 한 번도 생성하지 않았거나 캐시가 비어 있는 경우 복구할 기록이 남아 있지 않습니다.)");
+                    return;
+                }
+                const previewLines = list.map(x => `• ${x.spk} → ${x.modelId} (${x.source}, ${x.count}회)`).join('\n');
+                if (!confirm(`음성 캐시/이전 설정에서 ${list.length}명의 보이스를 찾았습니다!\n\n${previewLines}\n\n캐릭터별 목소리 목록에 바로 복구할까요?`)) {
+                    return;
+                }
+                let restored = 0;
+                for (const item of list) {
+                    const targetKey = item.existingKey || item.spk;
+                    if (B.chars[targetKey]) {
+                        B.chars[targetKey].modelId = item.modelId;
+                    } else if (item.fullObj) {
+                        B.chars[targetKey] = {
+                            modelId: item.modelId,
+                            volume: 100, speed: 1, temperature: .7, topP: .7, seed: "",
+                            extractDialogue: false, splitNarration: false,
+                            ...JSON.parse(JSON.stringify(item.fullObj))
+                        };
+                    } else {
+                        B.chars[targetKey] = {
+                            modelId: item.modelId,
+                            volume: 100, speed: 1, temperature: .7, topP: .7, seed: "",
+                            extractDialogue: false, splitNarration: false
+                        };
+                    }
+                    if (B._deletedChars && B._deletedChars[targetKey]) delete B._deletedChars[targetKey];
+                    restored++;
+                }
+                dropVoiceCache();
+                chBox.innerHTML = charRows();
+                filterVoiceRows();
+                await saveCfg();
+                alert(`✅ ${restored}명의 커스텀 캐릭터 보이스를 복구해 저장했습니다!`);
+            } catch (e) {
+                logError('[음성 캐시 보이스 복구 실패]', e);
+                alert('복구 중 오류가 발생했습니다: ' + (e?.message || e));
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "🔍 캐시 복구"; }
+            }
+        });
 
         document.getElementById("s-add").addEventListener("click", () => {
             const n = prompt("캐릭터 이름 (이모지 제외, 예: Leziel)");
@@ -24516,6 +24669,15 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.6',
+                date: '2026-12-29',
+                title: '음성 캐시·이전 설정 기반 커스텀 캐릭터 보이스 1클릭 자동 복구 추가',
+                items: [
+                    '사운드 설정 → 캐릭터별 목소리 상단에 [🔍 캐시 복구] 버튼 추가',
+                    '저장된 TTS 음성 캐시(s2dtts_meta_*), 채팅 임베디드 TTS 버킷, 로컬 스토리지 이전 봇 설정 키(hbtts_b1_*/hbtts_b0_*)를 전수 스캔해 유실된 커스텀 화자의 Fish Audio modelId를 자동 추출·복원'
+                ]
+            },
             {
                 version: 'V1.7.4.5',
                 date: '2026-12-29',
