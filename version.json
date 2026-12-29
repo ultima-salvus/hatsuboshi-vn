@@ -1,11 +1,11 @@
 {
-  "plugin": "1.7.4.6",
+  "plugin": "1.7.4.7",
   "card": "",
-  "note": "저장된 TTS 음성 캐시·이전 설정에서 유실된 커스텀 캐릭터 보이스 modelId를 찾아 복원하는 [🔍 캐시 복구] 버튼 추가 (커스텀 보이스 4중 보호 포함)",
+  "note": "19인 캐주얼 사복 의상(.cs) 스탠딩 에셋 R2 연동·보조 모델 프롬프트·구버전 카드 일반 채팅 자동 치환 지원",
   "changes": [
-    "사운드 설정 → 캐릭터별 목소리 상단에 [🔍 캐시 복구] 버튼 추가",
-    "저장된 TTS 음성 캐시(s2dtts_meta_*), 채팅 캐시 버킷, 이전 봇 설정 키(hbtts_b1_*/hbtts_b0_*)를 전수 스캔해 커스텀 화자 modelId 자동 추출·복구",
-    "업데이트·재기동 시 커스텀 보이스 증발 원천 차단(미로드 B 가드·다중 스토리지 합집합 병합·전용 백업) 유지"
+    "19인 캐주얼 사복 의상(.cs · 겟카 및 트레이너 3인 제외, 1,387장) R2 /emo/ 연동 및 VN_R2_OUTFIT_WHITELIST 등록",
+    "보조 모델 스탠딩 프롬프트에 외출/데이트/사복 상황 .cs 자동 선택 지침 추가",
+    "구버전 봇카드 일반 채팅에서 {{raw::Char.(cs|nd|uw|tr).emo.webp}} 미치환 태그를 R2 URL로 자동 복구하는 폴백 추가"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
   "cardUrl": "https://arca.live/b/characterai/193567318"

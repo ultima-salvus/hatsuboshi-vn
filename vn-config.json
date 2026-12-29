@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-29.3",
+  "version": "2026-12-29.4",
   "updatedAt": "2026-12-29",
   "balance": {
     "trainOutingBond": 25,
@@ -2137,6 +2137,15 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V1.7.4.7",
+        "date": "2026-12-29",
+        "title": "19인 캐주얼 사복 의상(.cs) 스탠딩 에셋 R2 연동",
+        "items": [
+          "VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트에 19인 캐주얼 사복(.cs · 겟카 및 트레이너 3인 제외, 총 1,387장) 공식 지원 추가",
+          "일반 채팅 표시 보정(vnFixCustomStandingDisplay)에 구버전 봇카드용 {{raw::Char.(cs|nd|uw|tr).emo.webp}} R2 자동 치환 폴백 추가"
+        ]
+      },
       {
         "version": "V1.7.4.6",
         "date": "2026-12-29",

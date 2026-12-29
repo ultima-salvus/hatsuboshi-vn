@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN
 //@api 3.0
-//@version 1.7.4.6
+//@version 1.7.4.7
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.6). 저장된 음성 캐시(s2dtts_meta_*)·이전 스토리지에서 유실된 커스텀 캐릭터 보이스 modelId 1클릭 자동 복구 버튼 추가, 커스텀 보이스 4중 보호 및 합집합 병합.
+//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.7). 19인 캐주얼 사복 의상(.cs) R2 스탠딩·보조 모델 프롬프트·구버전 카드 일반 채팅 자동 복구 지원, 음성 캐시 보이스 1클릭 복구 및 4중 보호.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.6";
+    const VERSION = "1.7.4.7";
     const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.6";
+    const APP_LABEL = "하츠보시 VN 1.7.4.7";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -6007,7 +6007,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const parts = lastRef.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
         if (parts.length >= 2) {
             const p1 = parts[1].trim().toLowerCase();
-            const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd')) ? parts[2].trim().toLowerCase() : p1;
+            const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd' || p1 === 'cs')) ? parts[2].trim().toLowerCase() : p1;
             if (VN_NSFW_ACTIONS.has(emo)) return true;
         }
         return false;
@@ -7161,12 +7161,20 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const parts = assetName.replace(/\.(?:webp|png|jpe?g|gif)$/i, '').split('.');
         if (parts.length < 2) return false;
         const p1 = parts[1].trim().toLowerCase();
-        const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd')) ? parts[2].trim().toLowerCase() : p1;
+        const emo = (parts.length >= 3 && (p1 === 'tr' || p1 === 'uw' || p1 === 'nd' || p1 === 'cs')) ? parts[2].trim().toLowerCase() : p1;
         return VN_STANDING_EMOTIONS.has(emo) && !VN_NSFW_ACTIONS.has(emo);
     }
     function vnFixCustomStandingDisplay(content) {
         let out = String(content || '');
         if (!out) return out;
+        // 0-a) 구버전 카드에서 미치환된 {{raw::Char.(cs|nd|uw|tr).emo.webp}}를 R2 /emo/ URL로 자동 치환
+        out = out.replace(
+            /src=(["'])\{\{(?:raw|img|image)::([A-Za-z]+\.(?:cs|nd|uw|tr)\.(?:neutral|[a-z]+\.(?:subtle|clear|overflowing))\.webp)\}\}\1/gi,
+            (full, q, fname) => {
+                const resolved = (typeof vnResolveR2Url === 'function') ? vnResolveR2Url(fname) : '';
+                return resolved ? `src=${q}${resolved}${q}` : full;
+            }
+        );
         // 0) 모듈 editdisplay 정규식이 돌기 전에 비-R2 [^Char.emo^] 스탠딩 태그를 먼저 접기 태그로 변환
         out = out.replace(
             /\[\^([A-Za-z0-9_-]+)\.([a-zA-Z0-9_.-]+?)(?:\.(webp|png))?\^\]/gi,
@@ -20512,7 +20520,7 @@ ${prodBannerHtml}
                 'Choose the most fitting emotion, intensity, and outfit for each numbered line from the context and dialogue.',
                 `Allowed emotions (e): ${emoList}`,
                 'Allowed levels (l): subtle, clear, overflowing (ignored when e is "neutral").',
-                'Optional outfit (o): omit for default/everyday/uniform clothes; "tr" for training wear during lessons/practice/workout (17 idols only, NOT Yu/Asari/Gekka/Vocal/Dance/Visual); "uw" ONLY when explicitly in underwear/changing/bedtime/light intimate scenes (NOT Gekka/Vocal/Dance/Visual); "nd" ONLY when explicitly completely nude/undressed/bath/deep intimate scenes (NOT Gekka/Vocal/Dance/Visual). Keep a character\'s previous active outfit until they change clothes.',
+                'Optional outfit (o): omit for default/uniform clothes; "cs" for casual/private everyday clothes during off-campus outings, dates, shopping, weekends, off-duty/home (19 chars: 17 idols + Yu + Asari, NOT Gekka/Vocal/Dance/Visual); "tr" for training wear during lessons/practice/workout (17 idols only, NOT Yu/Asari/Gekka/Vocal/Dance/Visual); "uw" ONLY when explicitly in underwear/changing/bedtime/light intimate scenes (NOT Gekka/Vocal/Dance/Visual); "nd" ONLY when explicitly completely nude/undressed/bath/deep intimate scenes (NOT Gekka/Vocal/Dance/Visual). Keep a character\'s previous active outfit until they change clothes.',
                 'Return ONLY a valid JSON array with no prose or markdown fences: [{"i":0,"e":"happy","l":"clear"},{"i":1,"e":"shy","l":"subtle","o":"tr"}]',
                 'You may omit a line only if the character should definitely stay on their previous sprite.'
             ].join('\n');
@@ -23694,9 +23702,10 @@ ${prodBannerHtml}
         'jealous', 'cozy'
     ]);
     const VN_R2_EMO_LEVELS = new Set(['subtle', 'clear', 'overflowing']);
-    const VN_R2_OUTFIT_CODES = new Set(['tr', 'uw', 'nd']);
+    const VN_R2_OUTFIT_CODES = new Set(['tr', 'uw', 'nd', 'cs']);
     const VN_R2_OUTFIT_WHITELIST = {
         tr: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'rinami', 'mao', 'sena', 'tsubame', 'rinha', 'nadeshiko', 'shion']),
+        cs: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion']),
         uw: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion']),
         nd: new Set(['saki', 'temari', 'kotone', 'sumika', 'lilja', 'hiro', 'china', 'kanae', 'ume', 'misuzu', 'yu', 'rinami', 'mao', 'sena', 'tsubame', 'asari', 'rinha', 'nadeshiko', 'shion'])
     };
@@ -24669,6 +24678,15 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'V1.7.4.7',
+                date: '2026-12-29',
+                title: '19인 캐주얼 사복 의상(.cs) 스탠딩 에셋 R2 연동',
+                items: [
+                    'VN_R2_OUTFIT_CODES·화이트리스트·보조 모델 스탠딩 프롬프트에 19인 캐주얼 사복(.cs · 겟카 및 트레이너 3인 제외, 총 1,387장) 공식 지원 추가',
+                    '일반 채팅 표시 보정(vnFixCustomStandingDisplay)에 구버전 봇카드용 {{raw::Char.(cs|nd|uw|tr).emo.webp}} R2 자동 치환 폴백 추가'
+                ]
+            },
             {
                 version: 'V1.7.4.6',
                 date: '2026-12-29',
