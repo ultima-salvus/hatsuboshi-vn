@@ -24618,8 +24618,18 @@ ${prodBannerHtml}
     };
 
     const VN_CHANGELOG_DATA = {
-        cardVersion: '1.2.0',
+        cardVersion: '1.2.1',
         card: [
+            {
+                version: 'V1.2.1',
+                date: '2026-12-29',
+                title: '19인 캐주얼 사복 의상(.cs) · 신규 배경 7곳 & 녹음실/다도부 글노덮 반영',
+                items: [
+                    '감정 에셋 가이드 로어북 및 내장 R2 치환/폴백 정규식에 19인 캐주얼 사복 의상(.cs · 겟카 및 트레이너 3인 제외) 공식 추가',
+                    '글로벌 노트 배경 목록에 신규 7곳(home-entrance/living/room/bath/rest · karaoke · netcafe) 추가 및 special-studio(녹음실)·club-room(다도부) 설명 교체',
+                    '오프닝 타이틀 및 카드 버전 메타데이터를 V1.2.1로 갱신'
+                ]
+            },
             {
                 version: 'V1.2.0',
                 date: '2026-12-27',
