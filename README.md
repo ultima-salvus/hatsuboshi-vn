@@ -1,23 +1,42 @@
-# 🌟 하츠보시 VN (`Hatsuboshi.VN`)
+# 🌟 하츠보시 학원 V2 (`Hatsuboshi.VN` / `Hatsuboshi.Lite`)
 
-**학원 아이돌마스터 — 하츠보시 학원** 캐릭터 카드 전용 RisuAI Plugin API v3 **비주얼 노벨(VN) + 24인 TTS 올인원 플러그인** 및 공식 배포 저장소입니다.
+**학원 아이돌마스터 — 하츠보시 학원** V2 듀얼 에디션(**V2 M@X** · **V2 LiTE**) 공식 봇카드 · RisuAI Plugin API v3 플러그인 · 브라우저 A to Z 매뉴얼 배포 저장소입니다.
 
-- **플러그인 식별자**: `Hatsuboshi.VN`
-- **자동 업데이트 URL**: `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js`
-- **봇 카드 & 에셋 모듈 다운로드 (GitHub Releases)**: https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest
-- **아카라이브 배포글**: https://arca.live/b/characterai/193567318
+- **📘 브라우저용 A to Z 완전 가이드**: https://ultima-salvus.github.io/hatsuboshi-vn/
+- **V2 M@X 플러그인 (`Hatsuboshi.VN` · `VMP.2.0.0`) 자동 업데이트 URL**:
+  `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js`
+- **V2 LiTE 플러그인 (`Hatsuboshi.Lite` · `VLP.2.0.0`) 자동 업데이트 URL**:
+  `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js`
 
 ---
 
-## 📦 다운로드 구성 (Releases)
-- **캐릭터 카드**: `하츠보시 학원 V1.2.1.jpeg`
-- **SFW 초경량 이미지 모듈**: `[에셋 모듈] 하츠보시 SFW 이미지 (플러그인 미사용·초경량).risum`
-- **상호작용·NSFW 모듈**: `[v3.b3 상호작용·NSFW 모듈] 하츠보시 학원.charx`
-- **통합 VN+TTS 플러그인**: `hatsuboshi-vn.js` (RisuAI 자동 업데이트 지원)
+## 📦 V2 다운로드 구성
+
+| 에디션 | 봇 카드 | 전용 플러그인 | 특징 |
+|---|---|---|---|
+| **V2 M@X** (풀 VN 패키지) | `하츠보시 학원 V2 M@X VM.2.0.0.jpeg` | `hatsuboshi-vn.js` (`VMP.2.0.0`) | 풀스크린 VN · 태블릿 OS 6종 · 34곡 BGM · 3종 월드맵 · 외부 CG · 풀 TTS · 스탠딩 스튜디오 |
+| **V2 LiTE** (일반 채팅 경량) | `하츠보시 학원 V2 LiTE VL.2.0.0.jpeg` | `hatsuboshi-lite.js` (`VLP.2.0.0`) | 글로벌 노트 **토큰 41% 절감** · 35개 로어북 100% 동일 · 스크롤 중앙 연동 R2 배경 · M@X 동일 풀 TTS & 스튜디오 · 카드 단독 5종 의상 지원 |
+
+- **동시 설치 자동 판별 가드**: M@X와 LiTE 플러그인을 둘 다 활성화해 두어도 각자 맞는 카드(`VM` / `VL`)에서만 자동 실행되며, 다른 작품 봇에서는 둘 다 자동 휴면됩니다.
+- **원격 스트리밍 매니페스트**: `prompts-config.json` · `vn-config.json` · `tts-prompt.json` (신규 R2 배경·의상 자동 반영)
 
 ---
 
 ## 📋 업데이트 로그
+
+### V2.0.0 듀얼 에디션 — M@X (`VM.2.0.0` / `VMP.2.0.0`) · LiTE (`VL.2.0.0` / `VLP.2.0.0`) (2026-12-30)
+- **✨ V2 듀얼 에디션 전면 개편 & 신규 표지 적용**:
+  - 풀 VN 패키지 **`하츠보시 학원 V2 M@X`**(`VM.2.0.0` · `hatsuboshi-vn.js`)와 일반 채팅 경량판 **`하츠보시 학원 V2 LiTE`**(`VL.2.0.0` · `hatsuboshi-lite.js`)로 분리 출시
+  - 두 에디션 전용 신규 하츠보시 학원 V2 M@X / LiTE 표지 일러스트 적용 (별도 SFW 모듈 불필요 — 두 카드 모두 5종 의상 단독 구동)
+- **⚡ V2 LiTE (`VL.2.0.0` / `VLP.2.0.0`) 신규 출시**:
+  - 35개 세계관·캐릭터 로어북은 100% 유지하면서 일반 채팅에 쓰이지 않는 VN·BGM·태블릿·선택지 지침을 제거해 **글로벌 노트 토큰 41% 절감**
+  - 채팅 스크롤 중앙 위치의 장면 태그에 맞춰 RisuAI 네이티브 배경 레이어에서 R2 2K 배경을 크로스페이드 전환(설정창 `동적 배경` 탭에서 어둡기·블러·ON/OFF 조절)
+  - M@X의 풀 TTS 엔진(Fish Audio `s3-pro-free` 기본 무료 · 5종 LLM 일본어 번역 · 24인+커스텀 보이스 · 캐시 복구) · 커스텀 캐릭터 · 73종 스탠딩 스튜디오 · 2단계 퍼메 선택기(일반 채팅 직행) 그대로 탑재
+- **☁️ 원격 에셋 커맨드·글로벌 노트 스트리밍 (`prompts-config.json`)**:
+  - `beforeRequest` 훅으로 신규 R2 배경·의상 목록을 자동 주입(버전 핀 캐싱으로 LLM 프롬프트 캐싱 보존 · 오프라인 시 봇카드 내장값 안전 폴백)
+- **🛡️ 동시 설치 자동 판별 가드 & 📘 브라우저 A to Z 가이드 (`index.html`)**:
+  - M@X · LiTE 동시 활성화 시 각 카드(`VM` / `VL`)에 맞는 플러그인만 자동 실행되도록 상호 배제 가드 추가
+  - GitHub Pages용 인터랙티브 A to Z 완전 매뉴얼(`index.html`) 동봉
 
 ### 플러그인 V1.7.4.7 · 봇 카드 V1.2.1 (2026-12-29)
 - **👗 19인 캐주얼 사복 의상(`.cs`) 스탠딩 에셋 R2 연동**:

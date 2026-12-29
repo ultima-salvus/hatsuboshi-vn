@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
-//@display-name 하츠보시 VN
+//@display-name 하츠보시 VN M@X
 //@api 3.0
-//@version 1.7.4.7
+//@version 2.0.0
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 비주얼 노벨(VN) + TTS 올인원 플러그인 (1.7.4.7). 19인 캐주얼 사복 의상(.cs) R2 스탠딩·보조 모델 프롬프트·구버전 카드 일반 채팅 자동 복구 지원, 음성 캐시 보이스 1클릭 복구 및 4중 보호.
+//@description 하츠보시 학원 V2 M@X 비주얼 노벨(VN) + TTS 올인원 플러그인 (VMP.2.0.0). GitHub 원격 에셋 커맨드·글로벌 노트 스트리밍(beforeRequest 캐시 주입 · 오프라인 폴백), 19인 캐주얼 사복 의상(.cs) R2 스탠딩 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "1.7.4.7";
-    const APP_NAME = "하츠보시 VN";
-    const APP_LABEL = "하츠보시 VN 1.7.4.7";
+    const VERSION = "VMP.2.0.0";
+    const APP_NAME = "하츠보시 VN M@X";
+    const APP_LABEL = "하츠보시 VN M@X VMP.2.0.0";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -810,6 +810,9 @@
     function checkIsHatsuboshiCharObj(c) {
         if (!c || typeof c !== "object") return false;
         const name = String(c.name || c.data?.name || "");
+        const ver = String(c.character_version || c.data?.character_version || "").trim();
+        // LiTE 에디션(VL.* / LiTE)에서는 M@X 플러그인을 자동 휴면시켜 충돌 방지
+        if (/^VL\./i.test(ver) || /\bLiTE\b/i.test(name)) return false;
         if (/하츠보시\s*학원|初星学園|hatsuboshi\s*gakuen/i.test(name)) return true;
         const bgHtml = String(c.backgroundHTML || c.data?.extensions?.risuai?.backgroundHTML || "");
         if (bgHtml.includes("gaku-vn-box") || bgHtml.includes("hb-title-screen")) return true;
@@ -1853,6 +1856,116 @@ Placement examples only—do not copy the example dialogue:
             return { ok: false, error: String(e?.message || e) };
         }
     }
+
+    /* ── 원격 에셋 커맨드 · 글로벌 노트 스트리밍 (beforeRequest 캐시 주입) ── */
+    const VN_REMOTE_PROMPTS_URL = 'https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/prompts-config.json';
+    const VN_REMOTE_PROMPTS_CACHE_KEY = 'hb_vn_remote_prompts_v1';
+    const VN_REMOTE_PROMPTS_ENABLED_KEY = 'hb_vn_remote_prompts_enabled_v1';
+    const VN_REMOTE_PROMPTS_TTL_MS = 60 * 60 * 1000;
+    let vnRemotePrompts = (() => {
+        try {
+            const raw = localStorage.getItem(VN_REMOTE_PROMPTS_CACHE_KEY);
+            if (!raw) return null;
+            const d = JSON.parse(raw);
+            if (d && typeof d === 'object' && !Array.isArray(d)) return d;
+        } catch (_) { }
+        return null;
+    })();
+    function vnIsRemotePromptsEnabled() {
+        try {
+            const v = localStorage.getItem(VN_REMOTE_PROMPTS_ENABLED_KEY);
+            return v === null ? true : (v !== '0' && v !== 'false');
+        } catch (_) { return true; }
+    }
+    function vnSetRemotePromptsEnabled(flag) {
+        try { localStorage.setItem(VN_REMOTE_PROMPTS_ENABLED_KEY, flag ? '1' : '0'); } catch (_) { }
+    }
+    async function vnSyncRemotePrompts(force = false) {
+        if (!force && vnRemotePrompts?.fetchedAt && (Date.now() - vnRemotePrompts.fetchedAt < VN_REMOTE_PROMPTS_TTL_MS)) {
+            return { ok: true, cached: true, version: vnRemotePrompts.version || 'remote' };
+        }
+        try {
+            const url = `${VN_REMOTE_PROMPTS_URL}?t=${Math.floor(Date.now() / 60000)}`;
+            const fn = (typeof api?.nativeFetch === 'function') ? api.nativeFetch : fetch;
+            const res = await fn(url, { method: 'GET' });
+            if (!res || !res.ok) return { ok: false, status: res?.status || 0 };
+            const text = typeof res.text === 'function' ? await res.text() : '';
+            const data = JSON.parse(text);
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                return { ok: false, error: 'invalid_prompts_config' };
+            }
+            const nextVer = String(data.version || data.updatedAt || 'remote');
+            // 버전이 동일하면 fetchedAt만 갱신해 프롬프트 캐싱 안정성 유지
+            if (vnRemotePrompts && vnRemotePrompts.version === nextVer && !force) {
+                vnRemotePrompts.fetchedAt = Date.now();
+                try { localStorage.setItem(VN_REMOTE_PROMPTS_CACHE_KEY, JSON.stringify(vnRemotePrompts)); } catch (_) { }
+                return { ok: true, cached: true, version: nextVer };
+            }
+            const entry = {
+                ...data,
+                version: nextVer,
+                updatedAt: String(data.updatedAt || ''),
+                fetchedAt: Date.now()
+            };
+            vnRemotePrompts = entry;
+            try { localStorage.setItem(VN_REMOTE_PROMPTS_CACHE_KEY, JSON.stringify(entry)); } catch (_) { }
+            return { ok: true, cached: false, version: entry.version };
+        } catch (e) {
+            return { ok: false, error: String(e?.message || e) };
+        }
+    }
+    function vnPatchPromptTextWithRemote(text, editionKey = 'vn') {
+        if (typeof text !== 'string' || !text || !vnRemotePrompts || !vnIsRemotePromptsEnabled()) return text;
+        const ed = vnRemotePrompts[editionKey] || vnRemotePrompts;
+        const bgBlock = (typeof ed?.bgLocationsBlock === 'string' && ed.bgLocationsBlock.trim()) ? ed.bgLocationsBlock : '';
+        const emoRules = (typeof ed?.emotionAssetRules === 'string' && ed.emotionAssetRules.trim()) ? ed.emotionAssetRules : '';
+        let out = text;
+        if (bgBlock) {
+            if (out.includes('<!-- HB_REMOTE_BG_START -->') && out.includes('<!-- HB_REMOTE_BG_END -->')) {
+                out = out.replace(/<!-- HB_REMOTE_BG_START -->[\s\S]*?<!-- HB_REMOTE_BG_END -->/, () => bgBlock);
+            } else if (out.includes('Available Location codes:') && out.includes('gaku-classroom') && out.includes('Available TimeOfDay codes:')) {
+                out = out.replace(/   - Available Location codes:[\s\S]*?(?=\n   - Available TimeOfDay codes:)/, () => bgBlock);
+            }
+        }
+        if (emoRules) {
+            if (out.includes('<!-- HB_REMOTE_EMO_START -->') && out.includes('<!-- HB_REMOTE_EMO_END -->')) {
+                out = out.replace(/<!-- HB_REMOTE_EMO_START -->[\s\S]*?<!-- HB_REMOTE_EMO_END -->/, () => emoRules);
+            } else if (out.includes('## Emotion Asset Rules (STRICT)') && out.includes('Saki, Temari, Kotone')) {
+                out = out.replace(/## Emotion Asset Rules \(STRICT\)[\s\S]*?- \*\*No-Level\*\*: `neutral`/, () => emoRules);
+            }
+        }
+        return out;
+    }
+    let _vnRemotePromptReplacerFn = null;
+    async function vnInitRemotePromptReplacer() {
+        if (typeof api?.addRisuReplacer !== 'function' || _vnRemotePromptReplacerFn) return;
+        _vnRemotePromptReplacerFn = async (messages) => {
+            try {
+                if (!vnIsRemotePromptsEnabled() || !vnRemotePrompts || !Array.isArray(messages)) return messages;
+                if (!(await isHatsuboshiCard(false))) return messages;
+                let changed = false;
+                const next = messages.map((m) => {
+                    if (!m || typeof m.content !== 'string') return m;
+                    const patched = vnPatchPromptTextWithRemote(m.content, 'vn');
+                    if (patched !== m.content) {
+                        changed = true;
+                        return { ...m, content: patched };
+                    }
+                    return m;
+                });
+                return changed ? next : messages;
+            } catch (_) {
+                return messages;
+            }
+        };
+        try {
+            await api.addRisuReplacer('beforeRequest', _vnRemotePromptReplacerFn);
+        } catch (e) {
+            _vnRemotePromptReplacerFn = null;
+            logError('[VN 원격 프롬프트 replacer 등록 건너뜀(권한 미승인 또는 미지원)]', e?.message || e);
+        }
+    }
+    setTimeout(() => { void vnSyncRemotePrompts(false); void vnInitRemotePromptReplacer(); }, 2600);
 
     function getDefaultSysPrompt(targetLangName) {
         const nonProdAdd = (typeof vnIsProducerRole === 'function' && !vnIsProducerRole())
@@ -5833,6 +5946,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         await api.addPluginChannelListener(VN_CHANNEL, (message, meta) => { void handleVnMessage(message, meta).catch(err => logError('[미연시 연결 실패]', err)); });
     }
     if (typeof api.onUnload === 'function') api.onUnload(() => {
+        try { if (_vnRemotePromptReplacerFn && typeof api.removeRisuReplacer === 'function') { void api.removeRisuReplacer('beforeRequest', _vnRemotePromptReplacerFn); _vnRemotePromptReplacerFn = null; } } catch (_) { }
         if (_hbWatchChatIv) { clearInterval(_hbWatchChatIv); _hbWatchChatIv = null; }
         if (_hbHostPollIv) { clearInterval(_hbHostPollIv); _hbHostPollIv = null; }
         if (_hbTtsIndIv) { clearInterval(_hbTtsIndIv); _hbTtsIndIv = null; }
@@ -9741,7 +9855,7 @@ ${isTyped ? `<textarea class="ft-in" data-gp-inner="${idx}" rows="2" placeholder
     </div>
     <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:7px 10px;">
       <div style="font-size:10px;color:#075985;font-weight:700;">🧩 플러그인</div>
-      <div style="font-size:12.5px;font-weight:800;color:#1e293b;margin-top:2px;">V${esc(VERSION)}</div>
+      <div style="font-size:12.5px;font-weight:800;color:#1e293b;margin-top:2px;">${esc(VERSION)}</div>
     </div>
     <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:7px 10px;">
       <div style="font-size:10px;color:#166534;font-weight:700;">☁️ 원격 설정</div>
@@ -11012,7 +11126,7 @@ ${dbgOn ? `
                     const btn = ev.currentTarget;
                     if (btn) { btn.disabled = true; btn.textContent = '동기화 중…'; }
                     try {
-                        const [rc, rp] = await Promise.all([vnSyncRemoteConfig(true), vnSyncRemoteTtsPrompt(true)]);
+                        const [rc, rp, rpr] = await Promise.all([vnSyncRemoteConfig(true), vnSyncRemoteTtsPrompt(true), vnSyncRemotePrompts(true)]);
                         if (rc?.ok || rp?.ok) vnShowToast('최신 업데이트 로그를 불러왔어요.');
                         else vnShowToast('원격 로그를 불러오지 못했어요.');
                     } catch (_) {
@@ -11267,7 +11381,7 @@ ${dbgOn ? `
 
 <div id="s-section-mode" style="margin-bottom:8px;display:flex;justify-content:flex-end;gap:8px;">
   <button type="button" id="s-dark-mode-btn" class="ft-dark-mode-btn" title="플러그인 다크모드 전환">🌙 다크</button>
-  <button type="button" id="s-remote-sync-btn" class="ft-remote-sync-btn" title="원격 설정(vn-config.json) 및 번역 프롬프트(tts-prompt.json) 즉시 동기화">↻ 원격 새로고침</button>
+  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;cursor:pointer;margin-right:6px;" title="GitHub(prompts-config.json)에서 최신 배경·의상 에셋 커맨드를 받아 beforeRequest에 자동 반영합니다. 오프라인 시 봇카드 기본값 사용."><input type="checkbox" id="s-remote-prompts-toggle" checked style="margin:0;accent-color:#f97316;">원격 에셋 스트리밍</label><button type="button" id="s-remote-sync-btn" class="ft-remote-sync-btn" title="원격 설정(vn-config.json), 번역 프롬프트(tts-prompt.json), 에셋 커맨드(prompts-config.json) 즉시 동기화">↻ 원격 새로고침</button>
   <button type="button" id="s-tts-sys-btn" class="ft-tts-sys-toggle"></button>
 </div>
 
@@ -11703,21 +11817,30 @@ ${dbgOn ? `
             const prevLabel = btn.textContent;
             btn.disabled = true;
             btn.textContent = "확인 중…";
-            const [rp, rc] = await Promise.all([vnSyncRemoteTtsPrompt(true), vnSyncRemoteConfig(true)]);
+            const [rp, rc, rpr] = await Promise.all([vnSyncRemoteTtsPrompt(true), vnSyncRemoteConfig(true), vnSyncRemotePrompts(true)]);
             btn.disabled = false;
             btn.textContent = prevLabel;
             const pLabel = rp?.ok ? `원격 v${rp.version}` : (vnRemoteSysPrompt ? `원격 v${vnRemoteSysPrompt.version}(유지)` : '내장');
             const cLabel = rc?.ok ? `원격 v${rc.version}` : (vnRemoteConfig ? `원격 v${vnRemoteConfig.version}(유지)` : '내장');
-            if (stEl) stEl.textContent = `프롬프트: ${pLabel} · 설정: ${cLabel}`;
+            const aLabel = rpr?.ok ? `원격 v${rpr.version}` : (vnRemotePrompts ? `원격 v${vnRemotePrompts.version}(유지)` : '내장');
+            if (stEl) stEl.textContent = `번역: ${pLabel} · 설정: ${cLabel} · 에셋/글노덮: ${aLabel}`;
             if (rp?.ok && typeof invalidateTranslations === 'function') invalidateTranslations();
-            if (rp?.ok || rc?.ok) {
-                api.alertNormal(`원격 업데이트를 적용했습니다.\n• 번역 프롬프트: ${pLabel}\n• VN 설정 데이터: ${cLabel}`);
+            if (rp?.ok || rc?.ok || rpr?.ok) {
+                api.alertNormal(`원격 업데이트를 적용했습니다.\n• 번역 프롬프트: ${pLabel}\n• VN 설정 데이터: ${cLabel}\n• 에셋 커맨드·글노덮: ${aLabel}`);
             } else {
                 api.alertError('원격 설정·프롬프트를 불러오지 못했습니다. (내장/캐시 유지)');
             }
         };
         document.getElementById("s-llm-remote-prompt-refresh")?.addEventListener("click", (ev) => { void runRemoteSync(ev.currentTarget); });
         document.getElementById("s-remote-sync-btn")?.addEventListener("click", (ev) => { void runRemoteSync(ev.currentTarget); });
+        const rpToggle = document.getElementById("s-remote-prompts-toggle");
+        if (rpToggle) {
+            rpToggle.checked = vnIsRemotePromptsEnabled();
+            rpToggle.addEventListener("change", () => {
+                vnSetRemotePromptsEnabled(rpToggle.checked);
+                if (rpToggle.checked) { void vnSyncRemotePrompts(false); void vnInitRemotePromptReplacer(); }
+            });
+        }
         const actingPromptTextarea = document.getElementById("s-llm-acting-prompt");
         document.getElementById("s-llm-acting-load-def")?.addEventListener("click", () => {
             if (actingPromptTextarea) actingPromptTextarea.value = emotionInstruction(true, directionStyle(), 'strong');
@@ -14282,7 +14405,7 @@ ${dbgOn ? `
             const html = ovlClassify(`
             <div id="ovl-main" style="${overlayPanelStyle(true)}">
                 <div id="ovl-header" class="head">
-                    <b title="${APP_TITLE}">${APP_NAME}<small>v${VERSION}</small></b><span id="ovl-badge" class="pct">대기</span>
+                    <b title="${APP_TITLE}">${APP_NAME}<small>${VERSION}</small></b><span id="ovl-badge" class="pct">대기</span>
                     <div class="hbtns"><button id="ovl-btn-log" title="오류 로그" aria-label="오류 로그">${ovlIcon('logs', 14)}</button><button id="ovl-btn-settings" title="설정 열기" aria-label="설정 열기">${ovlIcon('settings', 14)}</button><button id="ovl-btn-ocfg" title="오버레이 설정(색·투명도·크기)" aria-label="오버레이 설정">${ovlIcon('sliders', 14)}</button><button id="ovl-btn-min" title="최소화" aria-label="최소화">−</button><button id="ovl-btn-close" class="x" title="닫기" aria-label="닫기">&times;</button></div>
                 </div>
                 <div id="ovl-log-body" class="logbox" style="display:none;">
@@ -24618,8 +24741,17 @@ ${prodBannerHtml}
     };
 
     const VN_CHANGELOG_DATA = {
-        cardVersion: '1.2.1',
+        cardVersion: 'VM.2.0.0',
         card: [
+            {
+                version: 'VM.2.0.0 / VL.2.0.0',
+                date: '2026-12-29',
+                title: '하츠보시 학원 V2 M@X (VM.2.0.0) · V2 LiTE (VL.2.0.0) 이원화 및 원격 스트리밍 도입',
+                items: [
+                    '풀 사이즈(VN 에디션)와 일반 채팅 전용(Lite 에디션) 봇카드 이원화 및 단일 원본 자동 빌드 지원',
+                    '글로벌 노트 배경 목록 및 에셋 커맨드 로어북에 원격 스트리밍 마커(HB_REMOTE_BG/EMO) 추가 — 신규 배경·의상 추가 시 봇카드 재배포 없이 실시간 반영'
+                ]
+            },
             {
                 version: 'V1.2.1',
                 date: '2026-12-29',
@@ -24688,6 +24820,16 @@ ${prodBannerHtml}
             }
         ],
         plugin: [
+            {
+                version: 'VMP.2.0.0',
+                date: '2026-12-29',
+                title: '원격 에셋 커맨드·글로벌 노트 스트리밍(beforeRequest) 지원',
+                items: [
+                    'GitHub(prompts-config.json)에서 최신 배경 장소·의상 에셋 커맨드를 받아 beforeRequest 훅으로 자동 주입 (버전 기반 캐시로 LLM 프롬프트 캐싱 100% 보존)',
+                    '구버전 봇카드(V1.2.0/V1.2.1) 및 진행 중인 채팅방에도 자동 호환되며, 오프라인·권한 미승인 시 봇카드 내장 기본값으로 안전 폴백',
+                    '설정 상단에 원격 에셋 스트리밍 ON/OFF 토글 및 원격 새로고침 연동 추가'
+                ]
+            },
             {
                 version: 'V1.7.4.7',
                 date: '2026-12-29',
@@ -38474,7 +38616,7 @@ ${ringActsHtml}
 
     function vnCompareSemver(a, b) {
         const parse = (s) => {
-            const cleaned = String(s || '').trim().replace(/^v/i, '');
+            const cleaned = String(s || '').trim().replace(/^(?:vmp|vlp|vn|vm|vl|v)\.?\s*/i, '');
             const hm = cleaned.match(/-hotfix(\d+)$/i);
             const base = hm ? cleaned.slice(0, hm.index) : cleaned;
             return {

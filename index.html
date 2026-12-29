@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>하츠보시 학원 V2 — A to Z 세팅 가이드 & 전체 기능 완전 매뉴얼</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-3: #e2e8f0;
+    --ink: #0f172a;
+    --sub: #334155;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #ff7a1a;
+    --accent-2: #f59e0b;
+    --accent-soft: rgba(255, 122, 26, 0.1);
+    --sky: #0ea5e9;
+    --sky-soft: rgba(14, 165, 233, 0.11);
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.12);
+    --purple: #8b5cf6;
+    --purple-soft: rgba(139, 92, 246, 0.12);
+    --rose: #f43f5e;
+    --rose-soft: rgba(244, 63, 94, 0.11);
+    --shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+    --radius: 14px;
+  }
+  html.dark {
+    --bg: #0b101b;
+    --surface: #121a2b;
+    --surface-2: #192338;
+    --surface-3: #243047;
+    --ink: #f1f5f9;
+    --sub: #cbd5e1;
+    --muted: #94a3b8;
+    --line: #243047;
+    --accent-soft: rgba(255, 122, 26, 0.16);
+    --sky-soft: rgba(56, 189, 248, 0.15);
+    --green-soft: rgba(16, 185, 129, 0.16);
+    --purple-soft: rgba(167, 139, 250, 0.16);
+    --rose-soft: rgba(251, 113, 133, 0.16);
+    --shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    line-height: 1.7;
+    transition: background .2s ease, color .2s ease;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: var(--ink);
+    word-break: break-word;
+  }
+  pre {
+    margin: 10px 0 14px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    font-size: 12.8px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  pre code { background: none; border: none; padding: 0; font-size: inherit; }
+  kbd {
+    display: inline-block; padding: 2px 7px; font-size: 11.5px; font-weight: 800;
+    border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2);
+    box-shadow: 0 2px 0 var(--line); color: var(--ink); font-family: inherit;
+  }
+
+  /* Topbar */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1300px; margin: 0 auto; padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 900; font-size: 15.5px; letter-spacing: -0.02em; }
+  .brand-badge {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; font-size: 11px; font-weight: 900; padding: 3px 9px; border-radius: 999px;
+  }
+  .top-tools { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
+  .ed-filter { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
+  .ed-filter button {
+    border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800;
+    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .ed-filter button.active { background: var(--accent); color: #fff; }
+  .search-in {
+    width: min(260px, 100%); padding: 7px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+    font-size: 12.8px; outline: none;
+  }
+  .search-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .icon-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 7px 12px; font-size: 12.2px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Layout */
+  .layout {
+    max-width: 1300px; margin: 0 auto; padding: 24px 20px 72px;
+    display: grid; grid-template-columns: 262px 1fr; gap: 28px; align-items: start;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; padding: 14px 12px 52px; }
+    .sidebar { position: static !important; max-height: none !important; }
+  }
+
+  /* Sidebar TOC */
+  .sidebar {
+    position: sticky; top: 68px; max-height: calc(100vh - 86px); overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 15px 13px; box-shadow: var(--shadow);
+  }
+  .toc-title { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin: 0 0 9px 6px; }
+  .toc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .toc-list a {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6.5px 10px; border-radius: 9px; font-size: 12.6px; font-weight: 600; color: var(--sub); text-decoration: none;
+  }
+  .toc-list a:hover, .toc-list a.active { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
+  .toc-ver {
+    margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--line);
+    font-size: 11.3px; color: var(--muted); display: flex; flex-direction: column; gap: 4px;
+  }
+
+  /* Badges */
+  .b { display: inline-block; font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px; vertical-align: middle; line-height: 1.3; }
+  .b-max { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(255,122,26,.35); }
+  .b-lite { background: var(--sky-soft); color: var(--sky); border: 1px solid rgba(14,165,233,.35); }
+  .b-both { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
+  .b-warn { background: var(--rose-soft); color: var(--rose); border: 1px solid rgba(244,63,94,.35); }
+
+  /* Main */
+  .content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .hero {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 55%, #3b1d0c 100%);
+    color: #fff; border-radius: 18px; padding: 34px 30px; box-shadow: var(--shadow);
+  }
+  .hero::after {
+    content: "★"; position: absolute; right: 24px; bottom: -26px; font-size: 160px;
+    color: rgba(255, 165, 60, 0.12); pointer-events: none; line-height: 1;
+  }
+  .hero-kicker {
+    display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em;
+    background: rgba(255, 122, 26, 0.22); border: 1px solid rgba(255, 154, 68, 0.45);
+    color: #fdba74; padding: 4px 12px; border-radius: 999px; margin-bottom: 12px;
+  }
+  .hero h1 { margin: 0 0 10px; font-size: clamp(23px, 3.4vw, 33px); font-weight: 900; letter-spacing: -0.025em; line-height: 1.22; }
+  .hero p { margin: 0 0 18px; color: #cbd5e1; font-size: 14.2px; max-width: 760px; }
+  .hero-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); color: #fff;
+  }
+  .pill.max { background: rgba(255, 122, 26, 0.28); border-color: rgba(255, 154, 68, 0.55); color: #ffedd5; }
+  .pill.lite { background: rgba(14, 165, 233, 0.26); border-color: rgba(56, 189, 248, 0.5); color: #e0f2fe; }
+
+  /* Sections */
+  .sec {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 25px 26px; box-shadow: var(--shadow); scroll-margin-top: 72px;
+  }
+  @media (max-width: 640px) { .sec { padding: 18px 15px; } }
+  .sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .sec-num {
+    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+    border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 900; font-size: 13px; flex-shrink: 0;
+  }
+  .sec h2 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: -0.02em; }
+  .sec h3 { margin: 20px 0 8px; font-size: 15.2px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .sec h4 { margin: 14px 0 6px; font-size: 14px; font-weight: 800; color: var(--ink); }
+  .sec p { margin: 0 0 10px; color: var(--sub); font-size: 13.8px; }
+  .sec ul, .sec ol { margin: 6px 0 12px; padding-left: 20px; color: var(--sub); font-size: 13.8px; }
+  .sec li { margin-bottom: 5px; }
+
+  /* Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 12px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  @media (max-width: 740px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .ed-card { border: 1.5px solid var(--line); border-radius: 13px; padding: 17px; background: var(--surface-2); display: flex; flex-direction: column; gap: 7px; }
+  .ed-card.max { border-color: rgba(255, 122, 26, 0.55); background: linear-gradient(180deg, var(--accent-soft), var(--surface-2)); }
+  .ed-card.lite { border-color: rgba(14, 165, 233, 0.55); background: linear-gradient(180deg, var(--sky-soft), var(--surface-2)); }
+  .ed-tag { display: inline-block; font-size: 11px; font-weight: 900; padding: 3px 9px; border-radius: 999px; width: fit-content; }
+  .ed-tag.max { background: var(--accent); color: #fff; }
+  .ed-tag.lite { background: var(--sky); color: #fff; }
+  .ed-card h4 { margin: 2px 0; font-size: 16px; font-weight: 900; }
+  .ed-card p { margin: 0; font-size: 13px; color: var(--sub); }
+
+  .feat-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; background: var(--surface-2); }
+  .feat-box b { display: block; font-size: 14px; margin-bottom: 5px; color: var(--ink); }
+  .feat-box span, .feat-box p { font-size: 13px; color: var(--sub); display: block; margin: 0; }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 11px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9.5px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 800; color: var(--ink); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td { color: var(--sub); }
+
+  /* Callouts */
+  .callout {
+    border-left: 4px solid var(--accent); background: var(--accent-soft);
+    border-radius: 0 10px 10px 0; padding: 12px 15px; margin: 12px 0; font-size: 13.3px; color: var(--ink);
+  }
+  .callout.info { border-left-color: var(--sky); background: var(--sky-soft); }
+  .callout.ok { border-left-color: var(--green); background: var(--green-soft); }
+  .callout.warn { border-left-color: var(--rose); background: var(--rose-soft); }
+  .callout b { display: block; margin-bottom: 3px; }
+
+  /* Steps */
+  .step-list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+  .step-item { display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+  .step-no {
+    width: 26px; height: 26px; border-radius: 999px; background: var(--accent); color: #fff;
+    font-weight: 900; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  }
+  .step-body b { display: block; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+  .step-body p { margin: 0; font-size: 13px; color: var(--sub); }
+
+  /* Accordion */
+  details.acc { border: 1px solid var(--line); border-radius: 11px; padding: 12px 15px; background: var(--surface-2); margin-bottom: 9px; }
+  details.acc summary { cursor: pointer; font-weight: 800; font-size: 13.8px; color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  details.acc summary::after { content: "+"; font-size: 18px; color: var(--accent); font-weight: 900; flex-shrink: 0; }
+  details.acc[open] summary::after { content: "−"; }
+  details.acc .acc-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.3px; color: var(--sub); }
+
+  .hidden-by-filter { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-badge">★ 初星</span>
+      <span>하츠보시 학원 V2 · A to Z 완전 매뉴얼</span>
+    </div>
+    <div class="top-tools">
+      <div class="ed-filter" role="group" aria-label="에디션 필터">
+        <button type="button" class="active" data-ed-filter="all">전체 보기</button>
+        <button type="button" data-ed-filter="max">M@X 중심</button>
+        <button type="button" data-ed-filter="lite">LiTE 중심</button>
+      </div>
+      <input type="search" id="guide-search" class="search-in" placeholder="기능·설정·태그 검색 (예: 덕킹, 스텔라톡, 402, cs)...">
+      <button type="button" id="theme-btn" class="icon-btn">🌙 다크</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="toc-title">목차 · 12 Chapters</div>
+    <ul class="toc-list" id="toc-list">
+      <li><a href="#ch1">1. 에디션 비교 (M@X vs LiTE)</a></li>
+      <li><a href="#ch2">2. 초기 세팅 가이드 (A to Z)</a></li>
+      <li><a href="#ch3">3. 오프닝 & 프롤로그 선택기</a></li>
+      <li><a href="#ch4">4. VN 스테이지 & 조작법 <span class="b b-max">M@X</span></a></li>
+      <li><a href="#ch5">5. 태블릿 OS 6대 앱 <span class="b b-max">M@X</span></a></li>
+      <li><a href="#ch6">6. LiTE 스크롤 배경 & 경량 구조 <span class="b b-lite">LiTE</span></a></li>
+      <li><a href="#ch7">7. 배경 · 감정 · 의상 · BGM 태그</a></li>
+      <li><a href="#ch8">8. Fish TTS & 일본어 번역 세팅</a></li>
+      <li><a href="#ch9">9. 커스텀 캐릭터 & 스탠딩 스튜디오</a></li>
+      <li><a href="#ch10">10. 전체 설정 탭 1:1 상세 사전</a></li>
+      <li><a href="#ch11">11. 원격 스트리밍 & 자동 업데이트</a></li>
+      <li><a href="#ch12">12. 트러블슈팅 & FAQ</a></li>
+    </ul>
+    <div class="toc-ver">
+      <div><b>M@X 카드:</b> <code>VM.2.0.0</code></div>
+      <div><b>M@X 플러그인:</b> <code>VMP.2.0.0</code></div>
+      <div><b>LiTE 카드:</b> <code>VL.2.0.0</code></div>
+      <div><b>LiTE 플러그인:</b> <code>VLP.2.0.0</code></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <section class="hero">
+      <span class="hero-kicker">GAKUEN IDOLM@STER × RISUAI · COMPLETE A-TO-Z MANUAL</span>
+      <h1>하츠보시 학원 V2 세팅 & 전체 기능 완전 가이드</h1>
+      <p>RisuAI 초보자용 초기 세팅부터 <b>V2 M@X</b>의 비주얼 노벨·태블릿 OS(스텔라 톡·전화·월드맵·도감·스케줄·스텔라그램), <b>V2 LiTE</b>의 스크롤 중앙 연동 배경, 그리고 양쪽 공통의 <b>Fish Audio TTS · 일본어 실시간 번역 · 스탠딩 스튜디오 · 원격 스트리밍</b>까지 모든 기능을 빠짐없이 해설합니다.</p>
+      <div class="hero-pills">
+        <span class="pill max">🎬 V2 M@X: VM.2.0.0 + VMP.2.0.0</span>
+        <span class="pill lite">⚡ V2 LiTE: VL.2.0.0 + VLP.2.0.0</span>
+        <span class="pill">🔊 24인 Fish TTS + LLM 번역</span>
+        <span class="pill">✨ 73종 스탠딩 스튜디오 내장</span>
+        <span class="pill">☁️ 원격 에셋·글노덮 스트리밍</span>
+      </div>
+    </section>
+
+    <!-- CH 1 -->
+    <section class="sec" id="ch1" data-ed="both">
+      <div class="sec-head"><span class="sec-num">1</span><h2>에디션 비교 — V2 M@X vs V2 LiTE</h2><span class="b b-both">공통</span></div>
+      <p>하츠보시 학원 V2는 동일한 세계관·캐릭터 로어북(35개) 원본에서 자동 빌드되는 <b>2-에디션 체계</b>입니다. 플레이 방식에 맞춰 선택하거나, 두 세트를 모두 설치해 두고 번갈아 즐길 수 있습니다.</p>
+
+      <div class="grid-2">
+        <div class="ed-card max">
+          <span class="ed-tag max">FULL EDITION · 비주얼 노벨 풀 패키지</span>
+          <h4>하츠보시 학원 V2 M@X</h4>
+          <p><b>카드:</b> <code>하츠보시 학원 V2 M@X VM.2.0.0.jpeg</code></p>
+          <p><b>플러그인:</b> <code>hatsuboshi-vn.js</code> (표시명: <b>하츠보시 VN M@X</b> · <code>VMP.2.0.0</code>)</p>
+          <p>VN 스테이지, 태블릿 OS 6종 앱(스텔라 톡·전화·월드맵·도감·스케줄·스텔라그램), 상황별 BGM, 선택지, 풀 TTS, 스탠딩 스튜디오까지 모든 기능이 들어 있습니다.</p>
+        </div>
+        <div class="ed-card lite">
+          <span class="ed-tag lite">LIGHT EDITION · 일반 채팅 + 풀 TTS</span>
+          <h4>하츠보시 학원 V2 LiTE</h4>
+          <p><b>카드:</b> <code>하츠보시 학원 V2 LiTE VL.2.0.0.jpeg</code></p>
+          <p><b>플러그인:</b> <code>hatsuboshi-lite.js</code> (표시명: <b>하츠보시 LiTE</b> · <code>VLP.2.0.0</code>)</p>
+          <p>VN·스텔라 톡·전화·BGM·선택지 규칙을 빼서 <b>글로벌 노트 토큰을 약 41% 절감</b>했습니다. 카드 단독으로도 일반 채팅+전체 의상 스탠딩이 동작하며, LiTE 플러그인을 추가하면 <b>스크롤 중앙 연동 R2 배경 + M@X 풀 TTS + 커스텀 캐릭터 + 스탠딩 스튜디오 + 퍼메 선택기</b>가 활성화됩니다.</p>
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>항목</th><th>V2 M@X (카드 + 플러그인)</th><th>V2 LiTE (카드 + 플러그인)</th><th>V2 LiTE (카드 단독)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>세계관 · 캐릭터 로어북 (35개)</td><td>✅ 100% 동일</td><td>✅ 100% 동일</td><td>✅ 100% 동일</td></tr>
+            <tr><td>글로벌 노트 크기</td><td>17,500자 (VN 풀 규칙)</td><td><b>10,325자 (-41% 토큰 절감)</b></td><td><b>10,325자 (-41% 토큰 절감)</b></td></tr>
+            <tr><td>플러그인 크기</td><td>약 3.30 MB (16개 설정 탭)</td><td><b>약 1.41 MB (10개 설정 탭)</b></td><td>0 MB (설치 불필요)</td></tr>
+            <tr><td>VN 스테이지 · BGM · 선택지</td><td>✅ 지원</td><td>❌ 미포함</td><td>❌ 미포함</td></tr>
+            <tr><td>태블릿 OS (스텔라톡·전화·월드맵·도감·스케줄·SNS)</td><td>✅ 6대 앱 전체</td><td>❌ 미포함</td><td>❌ 미포함</td></tr>
+            <tr><td>동적 배경 (107개 장소 · 1,850+장 2K)</td><td>✅ VN 배경 + 3단 와이프</td><td>✅ <b>스크롤 중앙 크로스페이드</b></td><td>— (태그 깔끔 숨김)</td></tr>
+            <tr><td>캐릭터 스탠딩 (23인 · 7,081장)</td><td>✅ VN 3인 + 본문 인라인 (전 의상)</td><td>✅ 본문 인라인 (전 의상)</td><td>✅ 본문 인라인 (전 의상)</td></tr>
+            <tr><td>오프닝 & 퍼메 선택기 (19종)</td><td>✅ 선택 후 VN 화면 진입</td><td>✅ <b>선택 후 일반 채팅방 직행</b></td><td>—</td></tr>
+            <tr><td>Fish Audio TTS · LLM 일본어 번역</td><td>✅ 풀 TTS 엔진</td><td>✅ <b>M@X와 100% 동일</b></td><td>—</td></tr>
+            <tr><td>커스텀 캐릭터 · 스탠딩 스튜디오</td><td>✅ 지원</td><td>✅ 지원</td><td>—</td></tr>
+            <tr><td>원격 에셋·글노덮 스트리밍</td><td>✅ 자동 동기화</td><td>✅ 자동 동기화</td><td>봇카드 내장 기본값</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CH 2 -->
+    <section class="sec" id="ch2" data-ed="both">
+      <div class="sec-head"><span class="sec-num">2</span><h2>초기 세팅 가이드 (A to Z)</h2><span class="b b-both">필독</span></div>
+
+      <h3>2-1. RisuAI 사전 체크리스트</h3>
+      <ul>
+        <li><b>프롬프트 템플릿 확인:</b> 사용 중인 프리셋의 프롬프트 템플릿 안에 <b>글로벌 노트(Global Note) 카드</b>가 포함되어 있어야 합니다. 이 카드가 빠지면 봇카드의 출력 형식·배경·스탠딩 지침이 LLM에 전달되지 않습니다.</li>
+        <li><b>페르소나 설정:</b> RisuAI 페르소나에 사용할 이름(예: 프로듀서 이름)을 지정해 두면 본문 대사창·스텔라 톡·전화 이름표에 <code>{{user}}</code>가 자동 반영됩니다.</li>
+        <li><b>권장 RisuAI 버전:</b> RisuAI Plugin API v3 지원 최신 버전 (<code>v2026.2.60</code> 이상 권장).</li>
+      </ul>
+
+      <h3>2-2. 봇카드 & 플러그인 설치 순서</h3>
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-no">1</span>
+          <div class="step-body">
+            <b>봇카드 불러오기</b>
+            <p>RisuAI 캐릭터 목록 <code>+</code> → <b>캐릭터 가져오기</b>에서 <code>하츠보시 학원 V2 M@X VM.2.0.0.jpeg</code> 또는 <code>하츠보시 학원 V2 LiTE VL.2.0.0.jpeg</code>를 선택합니다.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">2</span>
+          <div class="step-body">
+            <b>플러그인 추가</b>
+            <p>RisuAI 설정 → <b>플러그인</b> → <code>+</code> 버튼으로 <code>hatsuboshi-vn.js</code>(M@X용) 또는 <code>hatsuboshi-lite.js</code>(LiTE용)를 불러와 활성화합니다. <i>(둘 다 설치해도 충돌하지 않습니다!)</i></p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">3</span>
+          <div class="step-body">
+            <b>권한 승인 팝업 확인</b>
+            <p>최초 실행 시 RisuAI가 아래 권한을 요청합니다. 필요한 권한을 승인해 주세요.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">4</span>
+          <div class="step-body">
+            <b>채팅방 입장 & 오프닝 클릭</b>
+            <p>캐릭터를 열고 새 채팅을 만들면 오프닝 영상/타이틀 화면이 뜹니다. <b>TAP TO START</b>를 눌러 원하는 반과 아이돌을 선택하면 준비 완료!</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>권한명</th><th>필요한 이유</th><th>거절 시 동작</th></tr></thead>
+          <tbody>
+            <tr><td><code>mainDom</code></td><td>타이틀 화면 클릭 감지, 문장별 <code>🔊</code> 버튼 삽입, LiTE 스크롤 중앙 배경 오버레이 표시</td><td>채팅창 DOM 연동 기능(스크롤 배경·개별 버튼)만 비활성화</td></tr>
+            <tr><td><code>replacer</code></td><td>GitHub <code>prompts-config.json</code>의 최신 배경·의상 에셋 커맨드를 <code>beforeRequest</code>로 자동 주입</td><td>원격 주입 생략, 봇카드 내장 기본값으로 안전 폴백</td></tr>
+            <tr><td><code>dbWrite</code></td><td>퍼스트 메시지 선택기 적용(<code>setChatToIndex</code>) 및 채팅 상태 동기화</td><td>퍼메 선택기 자동 적용 불가</td></tr>
+            <tr><td><code>db</code></td><td>봇 식별·채팅별 TTS 캐시/오디오 관리 패널 조회</td><td>일부 저장 관리 기능 제한</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout ok">
+        <b>🛡️ M@X · LiTE 동시 설치 시 상호 배타적 자동 판별 가드</b>
+        두 플러그인을 모두 켜 놓아도 <code>하츠보시 학원 V2 M@X</code>(및 구 V1.x) 방에서는 M@X만, <code>하츠보시 학원 V2 LiTE</code> 방에서는 LiTE만 자동 활성화됩니다. 다른 작품 봇으로 이동하면 둘 다 자동 휴면 상태로 전환되어 배경·TTS·프롬프트에 전혀 간섭하지 않습니다.
+      </div>
+    </section>
+
+    <!-- CH 3 -->
+    <section class="sec" id="ch3" data-ed="both">
+      <div class="sec-head"><span class="sec-num">3</span><h2>오프닝 타이틀 & 퍼스트 메시지 선택기</h2><span class="b b-both">공통</span></div>
+      <p>새 채팅방의 첫 메시지(<code>$firstmessage</code>)는 학원마스 오프닝 타이틀 화면으로 표시됩니다. 화면을 클릭하거나 채팅창 하단 <b>프롤로그 선택 / VN 모드</b> 버튼을 누르면 2단계 에피소드 선택기가 열립니다.</p>
+      <ul>
+        <li><b>1단계 — 반/모드 선택 그리드:</b> <code>CLASS 1-1</code> (5명) · <code>CLASS 1-2</code> (5명) · <code>CLASS 3-1</code> (4명) · <code>FREE START</code> (5종) 중 선택</li>
+        <li><b>2단계 — 에피소드 상세 화면:</b> 하단 원형 번호 버튼(<code>01~05</code>)으로 아이돌을 전환하며 배경·스프라이트·사인 배너·시놉시스·시간/장소를 미리 확인</li>
+        <li><b>자유 시작 5종 역할:</b> ① 프로듀서(기본) · ② 아이돌과 학생 · ③ 보통과 학생 · ④ 교사/스태프 · ⑤ 자유 페르소나(외부인·팬·가족 등)</li>
+      </ul>
+      <div class="callout info">
+        <b>시작 버튼 동작 차이</b>
+        • <b>M@X:</b> 선택 즉시 VN 스테이지로 진입하며 오프닝 BGM이 정지되고 해당 에피소드의 전용 BGM이 재생됩니다.<br>
+        • <b>LiTE:</b> 프롤로그 내 <code>[bgm:]</code>·<code>[choice:]</code> 태그를 자동 정리해 첫 메시지로 저장하고, <b>일반 채팅방으로 바로 돌아가며 첫 장면 R2 배경이 자동 크로스페이드</b>됩니다.
+      </div>
+    </section>
+
+    <!-- CH 4 -->
+    <section class="sec" id="ch4" data-ed="max">
+      <div class="sec-head"><span class="sec-num">4</span><h2>VN 스테이지 — 조작법 &amp; 실제 작동 원리</h2><span class="b b-max">M@X 전용</span></div>
+      <p>채팅창 하단의 주황색 <b>하츠보시 VN 모드</b> 버튼(또는 오프닝 <b>TAP TO START</b>)을 누르면 RisuAI 채팅이 전체화면 비주얼 노벨로 전환됩니다. 플러그인이 현재 AI 응답을 <b>장면·배경·BGM·스탠딩·대사/서술 스텝 단위</b>로 분해해 한 줄씩 연출합니다.</p>
+
+      <h3>4-1. 화면 구성과 자동 연출 원리</h3>
+      <ul>
+        <li><b>PC (가로 화면):</b> 최대 <b>3인 동시 스탠딩</b>이 좌·중·우에 자동 배치됩니다. 현재 말하는 화자는 밝게 앞으로 강조되고, 듣는 캐릭터는 살짝 어둡게(딤) 물러납니다. 감정이 바뀌면 바운스·흔들림·확대 모션이 자동 재생됩니다.</li>
+        <li><b>모바일 (세로 화면):</b> <b>화자 포커스 모드</b>로 현재 말하는 캐릭터 1인을 화면 중앙에 크게 확대해 보여줍니다. 태블릿을 연 상태에서 서술이 진행될 때는 태블릿을 치우지 않고 배경 딤만 더 어둡게 눌러 가독성을 유지합니다.</li>
+        <li><b>배경 3단 와이프 &amp; BGM 정적:</b> <code>[&gt;장소.시간.날씨&lt;]</code>가 바뀌면 사선/블록 와이프와 함께 R2 배경이 교체됩니다. <code>[bgm: stop]</code> 뒤 새 BGM이 나오면 잠깐의 정적 후 자연스럽게 페이드인되며, 대사 음성이 나올 때는 BGM 볼륨이 자동으로 살짝 줄어듭니다(덕킹).</li>
+      </ul>
+
+      <h3>4-2. 조작 방법 &amp; 눌렀을 때 일어나는 일</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>조작 / 버튼</th><th>어떻게 조작하나요?</th><th>조작하면 이렇게 작동해요</th></tr></thead>
+          <tbody>
+            <tr><td><b>다음 진행</b></td><td>화면 아무 곳이나 클릭/탭 또는 <kbd>Space</kbd> / <kbd>Enter</kbd></td><td>글자가 타이핑 중이면 <b>즉시 한 문장 전체 표시</b>, 이미 다 나왔으면 <b>다음 대사/서술 스텝</b>으로 넘어갑니다. (해당 스텝에 TTS 음성이 있으면 자동 재생)</td></tr>
+            <tr><td><b>이전 / 다음 스텝</b></td><td>키보드 <kbd>←</kbd> / <kbd>→</kbd></td><td>방금 지나간 대사·스탠딩·배경 상태로 되돌아가거나 앞으로 건너뜁니다.</td></tr>
+            <tr><td><b>AUTO (오토 진행)</b></td><td>하단/상단 <code>AUTO</code> 버튼 토글</td><td>켜 두면 클릭하지 않아도 <b>TTS 음성 재생이 끝난 뒤</b>(또는 텍스트 설정의 오토 대기 시간 경과 후) 자동으로 다음 스텝으로 진행합니다.</td></tr>
+            <tr><td><b>SKIP (스킵)</b></td><td><code>SKIP</code> 버튼 클릭</td><td>현재 턴의 남은 연출을 빠르게 건너뛰고 맨 마지막 <b>선택지·입력창 화면</b>으로 즉시 이동합니다.</td></tr>
+            <tr><td><b>LOG (백로그)</b></td><td><code>LOG</code> 버튼 클릭</td><td>현재 턴과 이전 대사 목록이 펼쳐집니다. 각 줄의 <code>🔊</code> 버튼을 누르면 그 대사의 일본어 TTS 음성을 다시 들을 수 있습니다.</td></tr>
+            <tr><td><b>HIDE (UI 숨김)</b></td><td><code>HIDE</code> 버튼 클릭</td><td>대사창과 모든 버튼이 숨겨져 배경과 스탠딩 일러스트만 감상할 수 있습니다. 화면을 다시 탭하면 UI가 복귀합니다.</td></tr>
+            <tr><td><b>선택지 &amp; 직접 입력</b></td><td>턴 마지막에 뜨는 2~3개 선택지 카드 클릭, 또는 하단 입력창에 직접 타이핑 후 전송</td><td>선택지를 누르거나 직접 입력해 전송하면 <b>RisuAI 채팅에 유저 메시지가 자동 전송</b>되고, AI 응답이 완료되는 즉시 새 턴의 첫 스텝이 VN 화면에 이어서 재생됩니다.</td></tr>
+            <tr><td><b>⚙️ 설정 / ✕ 닫기</b></td><td>우상단 <code>⚙️</code> 또는 <code>✕</code> 클릭</td><td><code>⚙️</code>는 설정창을 열며, 닫으면 <b>보던 스텝 위치로 자동 복귀</b>합니다. <code>✕</code>는 VN 스테이지를 종료하고 일반 채팅방으로 돌아갑니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CH 5 -->
+    <section class="sec" id="ch5" data-ed="max">
+      <div class="sec-head"><span class="sec-num">5</span><h2>태블릿 OS 6대 앱 — 조작법 &amp; 본문 연동 원리</h2><span class="b b-max">M@X 전용</span></div>
+      <p>VN 스테이지 상단의 <b>📱 태블릿</b> 버튼을 누르면 프로듀서 전용 태블릿 OS가 열립니다. 태블릿 안에서 보낸 메시지·전화·이동은 단순 미니게임이 아니라 <b>실제 본문 RP와 실시간으로 양방향 연동</b>됩니다.</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>앱 이름</th><th>조작 방법 (How to Use)</th><th>작동 원리 &amp; 본문에 반영되는 방식</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>💬 스텔라 톡</b><br>(메신저)</td>
+              <td>1) 1:1 캐릭터 또는 단톡방(1-1·1-2·3-1·학생회) 선택<br>2) 메시지 입력 후 전송 (필요 시 사진 첨부 요청)<br>3) 대화가 끝나면 상단 <b>「본문 반영」</b> 버튼 클릭</td>
+              <td>• 보조/메인 LLM이 캐릭터 말투 페르소나에 맞춰 실시간 답장(단톡방은 여러 멤버가 순차 답장)을 생성합니다.<br>• 본문 시간(<code>[|시간, 장소|]</code>)이 메시지 타임스탬프에 자동 동기화됩니다.<br>• <b>본문 반영</b>을 누르면 나눈 대화가 <code>[스텔라 톡 대화 반영]</code> 블록으로 RisuAI 채팅에 전송되어 본문 AI가 그 내용을 기억하고 이어갑니다. 반대로 본문에서 AI가 쓴 <code>&lt;stella-talk&gt;</code>도 태블릿 방에 자동 누적됩니다.</td>
+            </tr>
+            <tr>
+              <td><b>📞 음성 · 영상 전화</b><br>(Stella Call)</td>
+              <td>1) 연락처에서 캐릭터 선택 → <b>음성 통화</b> 또는 <b>영상 통화</b> 클릭<br>2) 통화 중 하단 입력창에 대사 입력 후 전송<br>3) 종료 시 <b>통화 끊기</b> 클릭</td>
+              <td>• 유저 대사는 빠른 응답을 위해 번역·TTS 없이 즉시 LLM에 전달되고, 캐릭터 답변만 Fish Audio TTS로 실시간 재생됩니다.<br>• 영상 통화 시 캐릭터의 현재 감정 스탠딩이 통화 화면에 실시간으로 바뀝니다.<br>• 통화 종료 후 <b>본문 반영</b>으로 통화 기록을 본문 RP에 넘길 수 있으며, 본문 <code>&lt;stella-call&gt;</code> 태그와도 연동됩니다.</td>
+            </tr>
+            <tr>
+              <td><b>🗺️ 하츠보시 월드맵</b></td>
+              <td>1) 상단 탭에서 지역(학원 캠퍼스·도심 번화가·주택가·스타디움·료칸 등) 선택<br>2) 지도 핀 클릭 → 세부 장소 선택 → <b>이동하기</b> 클릭</td>
+              <td>• 선택한 장소명과 이동 의사가 유저 입력으로 자동 구성되어 전송됩니다.<br>• AI가 해당 장소 코드(<code>[&gt;장소.시간.날씨&lt;]</code>)로 장면을 전환하며 VN 배경이 즉시 해당 장소 R2 배경으로 바뀝니다.</td>
+            </tr>
+            <tr>
+              <td><b>📓 프로듀스 노트 · 도감</b></td>
+              <td>1) 캐릭터 카드 클릭 → 친애도·감상 팝업 열기<br>2) <b>✨ 감상 새로쓰기</b> 또는 해금된 <b>★ 스페셜 커뮤</b> 버튼 클릭</td>
+              <td>• 대화 흐름에 따라 캐릭터별 친애도(Lv·EXP)가 누적됩니다.<br>• <b>감상 새로쓰기</b>를 누르면 현재까지의 채팅 맥락을 바탕으로 캐릭터가 유저를 어떻게 생각하는지 새로 작성합니다.<br>• 친애도 <code>Lv.3 / Lv.6 / Lv.10</code> 달성 시 전용 스페셜 커뮤 버튼이 열려 클릭 즉시 특별 이벤트로 진입합니다.</td>
+            </tr>
+            <tr>
+              <td><b>📅 스케줄 · 레슨 · 시험</b></td>
+              <td>1) <b>보컬 / 댄스 / 비주얼 레슨</b> · <b>외출</b> · <b>휴식</b> 중 선택<br>2) 일정 진행 후 시험 기간에 <b>심사 평가</b> 실행</td>
+              <td>• <b>레슨:</b> 해당 스탯(+45)·친애도(+8) 상승, 스태미나(-18) 소모<br>• <b>외출:</b> 친애도(+25) 대폭 상승, 스태미나(-15) 소모<br>• <b>휴식:</b> 스태미나(+40) 회복<br>• 누적 스탯을 기반으로 중간/기말 심사 결과를 판정하고 본문 RP로 이어집니다.</td>
+            </tr>
+            <tr>
+              <td><b>📸 스텔라그램</b><br>(SNS)</td>
+              <td>1) 피드에서 아이돌 게시글 확인·좋아요·댓글 달기<br>2) <b>새 글 생성</b> 버튼으로 아이돌 포스팅 유도</td>
+              <td>• <code>스텔라그램·NAI</code> 탭에 NovelAI API 토큰을 넣어두면 게시글 내용에 맞는 캐릭터 일상 사진이 자동 생성되어 피드에 첨부됩니다.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CH 6 -->
+    <section class="sec" id="ch6" data-ed="lite">
+      <div class="sec-head"><span class="sec-num">6</span><h2>V2 LiTE — 스크롤 배경 세팅 &amp; 작동 원리</h2><span class="b b-lite">LiTE 전용</span></div>
+      <h3>6-1. 토큰 41% 절감 구조 (무엇이 빠지고 무엇이 남나요?)</h3>
+      <p>V2 LiTE 봇카드(<code>VL.2.0.0</code>)는 35개 캐릭터·세계관 로어북, 107개 배경 코드, 23인 7,081장 전 의상 스탠딩 규칙은 100% 그대로 두되, 일반 채팅에서 쓰지 않는 <b>BGM 25트랙 지침 · VN 선택지 · 스텔라 톡 태그 · 전화 태그</b>와 전용 정규식 20개를 제거했습니다. 매 턴 입력 토큰이 크게 줄어들어 저비용 모델에서도 빠르고 쾌적하게 대화가 이어집니다.</p>
+
+      <h3>6-2. 스크롤 중앙 연동 R2 전체 배경 — 세팅 &amp; 작동 방식</h3>
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-no">1</span>
+          <div class="step-body">
+            <b>어떻게 작동하나요?</b>
+            <p>AI가 본문에 <code>[&gt;장소.시간.날씨&lt;]</code>를 출력하면 V2 LiTE 카드의 정규식이 이를 화면에 보이지 않는 <code>x-hb-bg</code> 마커로 바꿉니다. 유저가 채팅방을 위아래로 스크롤할 때 <code>하츠보시 LiTE</code> 플러그인이 <b>현재 화면 중앙(세로 52% 지점)</b>에 걸린 마커를 감지해, 채팅방 뒤쪽 전체 배경을 <b>0.65초 크로스페이드</b>로 부드럽게 갈아끼웁니다.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">2</span>
+          <div class="step-body">
+            <b>어떻게 세팅하고, 바꾸면 뭐가 달라지나요?</b>
+            <p><code>하츠보시 LiTE 설정 → 동적 배경</code> 탭에서 3가지를 실시간 조절할 수 있습니다.<br>
+            • <b>활성화 체크 해제:</b> 전체 배경 레이어를 즉시 숨기고 RisuAI 기본 배경만 사용합니다.<br>
+            • <b>배경 어둡기 (0~85%, 기본 48%):</b> 숫자를 높일수록 배경 위에 어두운 필터가 진해져 <b>흰 글자 채팅 가독성</b>이 올라갑니다. 일러스트를 선명하게 보고 싶으면 20~35%, 글 읽기에 집중하고 싶으면 50~65%를 권장합니다.<br>
+            • <b>배경 블러 (0~12px, 기본 0px):</b> 숫자를 높이면 배경이 은은하게 흐려져 채팅 텍스트와 스탠딩이 더 또렷하게 돋보입니다.</p>
+          </div>
+        </div>
+      </div>
+      <ul>
+        <li><b>카드 단독 구동:</b> 플러그인을 설치하지 않고 <code>V2 LiTE</code> 카드만 써도 전 의상(교복·<code>.cs</code>·<code>.tr</code>·<code>.uw</code>·<code>.nd</code>) 인라인 스탠딩과 일반 채팅이 즉시 작동합니다.</li>
+        <li><b>타 봇 자동 숨김:</b> 다른 캐릭터 채팅방이나 <code>V2 M@X</code> 방으로 이동하면 LiTE 배경 레이어는 자동으로 사라집니다.</li>
+      </ul>
+    </section>
+
+    <!-- CH 7 -->
+    <section class="sec" id="ch7" data-ed="both">
+      <div class="sec-head"><span class="sec-num">7</span><h2>배경 · 감정 · 의상 · BGM 태그 레퍼런스</h2><span class="b b-both">공통</span></div>
+
+      <h3>7-1. 장면 헤더 & 동적 배경 태그</h3>
+      <pre><code>[|05:20PM, 하츠보시 학원 교실 | 방과 후의 작전 회의|]
+[&gt;gaku-classroom.even.cl&lt;]</code></pre>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>요소</th><th>허용 코드</th></tr></thead>
+          <tbody>
+            <tr><td><b>시간대 (5종)</b></td><td><code>mrng</code>(아침 05:30~10:59) · <code>noon</code>(낮 11:00~16:59) · <code>even</code>(저녁/노을 17:00~19:59) · <code>nght</code>(밤·조명 ON 20:00~23:59) · <code>dark</code>(심야·소등 00:00~05:29)</td></tr>
+            <tr><td><b>날씨 (5종)</b></td><td><code>cl</code>(맑음) · <code>cd</code>(흐림) · <code>rn</code>(비) · <code>ts</code>(뇌우) · <code>sn</code>(눈)</td></tr>
+            <tr><td><b>장소 카테고리 (7대 분류 · 107개 장소 · 1,850+장 2K R2 탑재)</b></td><td>① 학원 시설(<code>gaku-*</code>, <code>domi-*</code>, <code>club-*</code>, <code>special-*</code>) · ② 교외/풍경(<code>city-*</code>, <code>cntry-*</code>, <code>beach-*</code>, <code>mt-*</code>, <code>starry</code>) · ③ 공연장(<code>nia-stg</code>, <code>stdm-*</code>, <code>greenroom</code>) · ④ 상업/공공(<code>rstrn-*</code>, <code>coffeeshop</code>, <code>arcade</code>, <code>bar</code>, <code>izakaya</code>, <code>ryokan-*</code>, <code>amuse-*</code>, <code>karaoke</code>, <code>netcafe</code> 등) · ⑤ 교통(<code>mtr-*</code>, <code>bus-*</code>, <code>car</code>, <code>airport</code>, <code>plane</code>, <code>elevator</code>) · ⑥ 쿠라모토 저택(<code>krmt-*</code>) · ⑦ 자취방(<code>home-entrance/living/room/bath/rest</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7-2. 23인 캐릭터 감정 &amp; 의상 에셋 (총 7,081장 R2 탑재)</h3>
+      <pre><code>&lt;img src="{{raw::Saki.cs.happy.clear.webp}}"&gt;   &lt;!-- 사키 · 캐주얼 사복 · 기쁨(중) --&gt;
+&lt;img src="{{raw::Temari.neutral.webp}}"&gt;         &lt;!-- 테마리 · 기본 교복 · 기본 표정 --&gt;</code></pre>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>의상 코드</th><th>의미 및 사용 상황</th><th>지원 캐릭터</th></tr></thead>
+          <tbody>
+            <tr><td><i>(생략)</i></td><td>기본 교복 / 평소 복장</td><td>23인 전체</td></tr>
+            <tr><td><code>.cs</code></td><td>캐주얼 사복 (외출·데이트·쇼핑·주말·집)</td><td>아이돌 17인 + <code>Yu</code>, <code>Asari</code> (19인 · 겟카/트레이너 3인 제외)</td></tr>
+            <tr><td><code>.tr</code></td><td>트레이닝복 (레슨·연습·운동·스트레칭)</td><td>아이돌 17인 (유우·아사리·겟카·트레이너 제외)</td></tr>
+            <tr><td><code>.uw</code></td><td>속옷 (환복·취침·친밀 장면)</td><td>아이돌 17인 + <code>Yu</code>, <code>Asari</code> (19인)</td></tr>
+            <tr><td><code>.nd</code></td><td>누드 (목욕·깊은 친밀 장면 · M@X/LiTE 공통 지원)</td><td>아이돌 17인 + <code>Yu</code>, <code>Asari</code> (19인)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><b>25종 감정:</b> <code>neutral</code>(강도 없음) + <code>happy, laugh, shy, angry, sad, surprise, fear, nervous, contempt, smug, lust, love, pout, evil, tired, confused, thinking, endure, excited, proud, suspicious, determined, jealous, cozy</code> × 3단계(<code>.subtle</code> / <code>.clear</code> / <code>.overflowing</code>)</p>
+
+      <h3>7-3. 대사 표기 & BGM 태그</h3>
+      <ul>
+        <li><b>대사:</b> <code>[사키: "이 하나미 사키가 *최강*이니까!"]</code> (큰따옴표 <code>""</code>, 강조는 <code>*별표*</code>)</li>
+        <li><b>속마음:</b> <code>[코토네: '하아…… 또 싸우네……']</code> (작은따옴표 <code>''</code>는 속마음 전용)</li>
+        <li><b>BGM <span class="b b-max">M@X</span>:</b> <code>[bgm: daily1]</code>, <code>[bgm: stop]</code>(전환 전 정적), <code>[bgm: saki]</code> 등 25+ 트랙 지원</li>
+      </ul>
+    </section>
+
+    <!-- CH 8 -->
+    <section class="sec" id="ch8" data-ed="both">
+      <div class="sec-head"><span class="sec-num">8</span><h2>Fish Audio TTS & 보조 LLM 일본어 번역 세팅 A to Z</h2><span class="b b-both">M@X · LiTE 동일</span></div>
+      <p>두 에디션 모두 동일한 풀 TTS 엔진을 탑재하고 있습니다. 채팅창 하단의 <b>설정 버튼(마이크 아이콘)</b>을 눌러 아래 순서대로 세팅하세요.</p>
+
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-no">1</span>
+          <div class="step-body">
+            <b>[연결] 탭 — Fish Audio API 연결 (기본 무료 모델 탑재)</b>
+            <p>1) <a href="https://fish.audio" target="_blank" rel="noopener">fish.audio</a>에서 <b>API Key</b>를 발급받아 입력합니다. (OpenRouter 경유 시 <code>fish-audio/s2.1-pro</code> 선택 가능)<br>
+            2) <b>API Model 기본값:</b> 무료로 사용할 수 있는 <code>s3-pro-free</code>가 기본 세팅되어 있어 키만 입력하면 바로 음성이 재생됩니다. (필요 시 <code>drama-3</code> 등 다른 모델명을 직접 입력해 변경 가능)<br>
+            3) 필요 시 API Base URL(프록시)과 동시 요청 수를 조정할 수 있습니다.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">2</span>
+          <div class="step-body">
+            <b>[번역] 탭 — 보조 LLM 일본어 실시간 번역 (강력 추천)</b>
+            <p>한국어 채팅 대사를 일본어 성우 연기체로 실시간 번역해 읽어줍니다.<br>
+            • <b>지원 프로바이더:</b> Google Gemini API · OpenAI(호환 API 포함) · Anthropic Claude · Vertex AI · RisuAI 내장 보조 모델<br>
+            • <b>연기 지시 스타일:</b> <code>strong</code>(문장별 강한 감정·전달 태그) vs <code>natural_free</code>(자연스러운 호흡과 완급 조절, 기본 권장)<br>
+            • <b>24인 말투 & 발음 사전 내장:</b> 한자 이름 오독 방지를 위해 전 캐릭터 이름을 가타카나로, <code>N.I.A</code>를 <code>ニア</code>로 자동 교정하며, 반말/존댓말 원문 어조를 문장 단위로 엄격히 유지합니다.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">3</span>
+          <div class="step-body">
+            <b>[목소리] 탭 — 24인 기본 보이스 &amp; 커스텀 캐릭터 보이스 등록법</b>
+            <p>• 하츠보시 24인의 기본 Fish Voice Model ID가 모두 내장되어 있어 키만 넣으면 즉시 재생됩니다.<br>
+            • <b>목소리(Model ID)는 어디서 구하나요?</b> <a href="https://fish.audio/discovery" target="_blank" rel="noopener">Fish Audio 공식 보이스 라이브러리(fish.audio/discovery)</a>에서 원하는 음색을 검색·미리듣기한 뒤, 보이스 카드의 <b><code>⋯</code> (더보기) → <code>모델 ID 복사</code></b> 버튼을 누르면 바로 복사됩니다. 직접 음성 샘플을 올려 나만의 보이스 모델을 만들어 ID를 가져올 수도 있습니다.<br>
+            • <b>커스텀 캐릭터 목소리 등록 순서:</b> ① <code>목소리</code> 탭에서 <b><code>+ 캐릭터 추가</code></b> 클릭 → ② <b>이름(별칭)</b> 칸에 본문에 등장할 이름을 쉼표로 구분해 입력(예: <code>마키, Maki, マキ</code> — 한/영/일 별칭을 같이 적으면 매칭 정확도가 올라갑니다) → ③ 복사한 <b>Model ID</b> 붙여넣기 → ④ 필요 시 <b>볼륨 · 속도(0.5~2.0) · Temperature · Top-P · Seed</b> 미세 조정 후 저장.<br>
+            • <b>4중 보호 &amp; 캐시 복구:</b> 등록·수정한 보이스는 즉시 4중 자동 백업에 저장되며, 혹시 보이스가 안 보일 때는 상단의 <b><code>🔍 캐시 복구</code></b> 버튼으로 이전 TTS 메타데이터에서 1클릭 복원할 수 있습니다.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-no">4</span>
+          <div class="step-body">
+            <b>[재생] · [오디오 관리] · [저장 관리] 탭</b>
+            <p>• <b>재생:</b> 응답 완료 시 자동 재생, 첫 문장만 재생, 나레이션 읽기 여부, 채팅창 개별 <code>🔊</code> 버튼 활성화.<br>
+            • <b>오디오 관리:</b> 현재/이전 턴의 모든 대사를 목록으로 보며 <b>일본어 번역 텍스트를 직접 수정하고 해당 문장만 즉시 리롤</b>하거나 MP3로 다운로드할 수 있습니다.<br>
+            • <b>저장 관리:</b> 브라우저에 캐시된 음성/번역 용량을 확인하고 봇·채팅방별로 정리합니다.</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>8-2. 세팅하면 실제로 뭐가 달라지나요? (옵션별 체감 차이)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>세팅 항목</th><th>OFF / 기본 상태</th><th>ON / 변경 시 달라지는 점</th></tr></thead>
+          <tbody>
+            <tr><td><b>보조 LLM 일본어 번역</b><br>(번역 탭)</td><td>한국어 대사를 Fish Audio에 그대로 전송 (일본어 학습 보이스라 한국어 억양이 다소 어색할 수 있음)</td><td><b>대사만 일본어 성우 연기체로 실시간 번역</b>해 합성합니다. 캐릭터 24인의 1인칭·어미·반말/존댓말·가타카나 이름 발음까지 원작 성우 톤에 가깝게 자연스러워집니다.</td></tr>
+            <tr><td><b>연기 지시 스타일</b><br>(<code>strong</code> vs <code>natural_free</code>)</td><td><code>natural_free</code> (기본): 장면 흐름에 맞춰 자연스러운 호흡과 완급으로 연기 태그 배치</td><td><code>strong</code>: 문장마다 강도(<code>slightly/very/extremely</code>)와 감정·전달 태그를 강하게 붙여 드라마틱하고 과장된 연기 톤을 연출합니다.</td></tr>
+            <tr><td><b>응답 완료 시 자동 재생</b><br>(재생 탭)</td><td>AI 답변이 끝나도 무음 대기 (원하는 대사의 <code>🔊</code> 버튼이나 <kbd>Space</kbd>를 눌러 재생)</td><td>AI 응답이 끝나자마자 첫 대사부터 끝 대사까지 자동으로 순차 번역·합성·재생됩니다. (다음 대사는 재생 중에 백그라운드로 미리 프리페치해 끊김 최소화)</td></tr>
+            <tr><td><b>오버레이 플레이어</b><br>(채팅창 파란 사각형 버튼)</td><td>채팅창에 떠 있는 컨트롤러 없음</td><td>화면 한쪽에 미니 플레이어 바가 떠서 현재 생성 진행률(%), 재생/일시정지, 이전/다음 대사 이동, 전체 재생성, 오디오 관리 패널 진입을 한 번에 조작합니다.</td></tr>
+            <tr><td><b>개별 캐릭터 보이스 튜닝</b><br>(목소리 탭)</td><td>내장 24인 기본 보이스(속도 1.0 · 볼륨 100 · Temp 0.7)</td><td>특정 캐릭터의 <b>Model ID 교체, 말속도(0.5~2.0), 볼륨, 감정 기복(Temperature)</b>을 개별 맞춤 설정하거나 새 커스텀 캐릭터의 보이스를 추가할 수 있습니다.</td></tr>
+            <tr><td><b>인라인 번역 수정 &amp; 리롤</b><br>(오디오 관리 탭)</td><td>자동 번역된 일본어 그대로 재생</td><td>특정 대사의 발음이나 뉘앙스가 마음에 안 들 때, 오디오 관리 목록에서 <b>일본어 텍스트를 직접 고치고 그 한 줄만 즉시 재생성(리롤)</b>할 수 있습니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CH 9 -->
+    <section class="sec" id="ch9" data-ed="both">
+      <div class="sec-head"><span class="sec-num">9</span><h2>커스텀 캐릭터 & 내장 스탠딩 스튜디오 A to Z</h2><span class="b b-both">M@X · LiTE 동일</span></div>
+
+      <h3>9-1. [커스텀 캐릭터] 탭 활용법</h3>
+      <ol>
+        <li>설정창 → <b>커스텀 캐릭터</b> 탭에서 <b>+ 새 캐릭터 추가</b>를 누릅니다.</li>
+        <li><b>영문 ID</b>(예: <code>Maki</code>), <b>표시 이름</b>(예: <code>마키</code>), <b>별칭</b>, <b>이름표 컬러</b>, <b>프로필 이미지</b>를 입력합니다.</li>
+        <li>유저 본인 페르소나라면 <b>유저 페르소나 체크</b>를 켜고, NPC/오리지널 아이돌이라면 도감 표시·NAI 외형 태그를 함께 적어둡니다.</li>
+      </ol>
+
+      <h3>9-2. [스탠딩 스튜디오] 탭 — 73종 투명 스탠딩 직접 제작</h3>
+      <p>PC나 모바일 브라우저만으로 별도 프로그램 없이 NovelAI API를 통해 <b>73종(기본 1 + 24감정×3강도) 투명 배경 스탠딩</b>을 생성하고 RisuAI용 <code>.risum</code> 모듈로 바로 추출할 수 있습니다.</p>
+      <ol>
+        <li><b>스탠딩 스튜디오</b> 탭에서 NovelAI API 토큰을 입력합니다. (기본 Cloudflare 중계기 자동 연결)</li>
+        <li><b>새 프로젝트 생성:</b> 영문 ID(예: <code>Maki</code>), 한글 표시명, 캐릭터 외형 태그(머리색·눈색·복장 등), 네거티브 태그를 입력하고 저장합니다.</li>
+        <li><b>생성 실행:</b> <code>미생성 이어뽑기</code> 또는 원하는 표정만 체크해서 생성합니다. 마음에 안 드는 표정은 썸네일을 눌러 <b>개별 리롤</b>할 수 있습니다. (이미지는 브라우저 IndexedDB에 자동 저장)</li>
+        <li><b>.risum 모듈 추출:</b> <code>모듈 추출</code> 버튼을 누르면 <b>73종 경량 WebP + <code>[스탠딩 가이드]</code> 로어북이 자동 포함된 <code>.risum</code> 파일</b>이 다운로드됩니다. 여러 캐릭터를 한 번에 체크해 <b>다중 합본 모듈</b>로 묶을 수도 있습니다.</li>
+        <li><b>RisuAI 적용:</b> 내려받은 <code>.risum</code> 파일을 RisuAI 모듈 메뉴에서 불러와 활성화하면, AI가 자동으로 해당 캐릭터의 스탠딩 태그를 출력합니다.</li>
+      </ol>
+    </section>
+
+    <!-- CH 10 -->
+    <section class="sec" id="ch10" data-ed="both">
+      <div class="sec-head"><span class="sec-num">10</span><h2>전체 설정 탭 1:1 상세 사전</h2><span class="b b-both">전체 옵션</span></div>
+
+      <h3>상단 공통 컨트롤 바 (모든 탭 공통)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>컨트롤</th><th>기능 설명</th></tr></thead>
+          <tbody>
+            <tr><td><code>🌙 다크 / ☀️ 라이트</code></td><td>플러그인 설정창·오디오 패널의 다크/라이트 테마 즉시 전환 (로컬 자동 저장)</td></tr>
+            <tr><td><code>☑ 원격 에셋 스트리밍</code></td><td>GitHub <code>prompts-config.json</code>을 통한 최신 배경·의상 에셋 커맨드 자동 주입 ON/OFF</td></tr>
+            <tr><td><code>↻ 원격 새로고침</code></td><td><code>tts-prompt.json</code> · <code>vn-config.json</code> · <code>prompts-config.json</code> 즉시 강제 동기화</td></tr>
+            <tr><td><code>🔊 TTS 시스템: ON/OFF</code></td><td>TTS 엔진 전체 마스터 스위치 (끄면 대사 재생·번역 호출 완전 중단)</td></tr>
+            <tr><td><code>로그 확인</code> (좌하단)</td><td>플러그인 내부 오류·네트워크 진단 로그 열기</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>설정 탭별 전체 목록 &amp; 변경 시 효과 (M@X 16개 · LiTE 10개)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>탭 이름</th><th>에디션</th><th>무엇을 세팅하나요?</th><th>세팅하면 뭐가 달라지나요?</th></tr></thead>
+          <tbody>
+            <tr><td><b>동적 배경</b></td><td><span class="b b-lite">LiTE</span></td><td>스크롤 배경 ON/OFF · 어둡기(0~85%) · 블러(0~12px)</td><td>채팅 스크롤 위치에 맞춰 뒤쪽 전체 R2 배경이 크로스페이드되며, 어둡기/블러로 글자 가독성을 원하는 수준으로 맞춥니다.</td></tr>
+            <tr><td><b>텍스트 설정</b></td><td><span class="b b-max">M@X</span></td><td>타이핑 속도 · 한 번에 표시 · 오토 대기 시간</td><td>VN 대사창 글자가 찍히는 속도와 <code>AUTO</code> 모드에서 다음 문장으로 넘어가는 템포가 바뀝니다.</td></tr>
+            <tr><td><b>사운드 설정</b></td><td><span class="b b-max">M@X</span></td><td>마스터 · BGM · 보이스 · 효과음 볼륨 · 오디오 덕킹</td><td>BGM과 캐릭터 목소리 비율을 맞추며, 덕킹을 켜면 대사가 나올 때 BGM이 자동으로 살짝 작아져 목소리가 또렷해집니다.</td></tr>
+            <tr><td><b>연출 설정</b></td><td><span class="b b-max">M@X</span></td><td>배경 3단 와이프 · 스탠딩 모션 · 충격/비네트 · 보조 스탠딩</td><td>장면 전환 애니메이션과 감정별 흔들림/줌 연출을 켜거나 끌 수 있습니다. 사양이 낮은 기기에서 끄면 더 가볍게 돌아갑니다.</td></tr>
+            <tr><td><b>페르소나 설정</b></td><td><span class="b b-max">M@X</span></td><td>채팅방별 플레이어 역할(프로듀서/아이돌과/보통과/교사/자유)</td><td>비-프로듀서 역할 선택 시 번역기가 유저 호칭을 「プロデューサー」로 덮어쓰지 않고 실제 역할·이름 그대로 번역합니다.</td></tr>
+            <tr><td><b>커스텀 캐릭터</b></td><td><span class="b b-both">공통</span></td><td>유저/NPC 영문 ID · 표시명 · 별칭 · 이름표 컬러 · 아바타</td><td>등록한 캐릭터가 본문 대사창에서 고유 색상 이름표로 표시되고, 도감·목소리·스탠딩과 자동 연결됩니다.</td></tr>
+            <tr><td><b>스텔라그램 · NAI</b></td><td><span class="b b-max">M@X</span></td><td>SNS ON/OFF · 자동 포스팅 · NAI API 토큰 · 모델 · 프록시</td><td>토큰을 넣으면 스텔라그램 피드와 스텔라 톡 사진 첨부 시 NovelAI가 캐릭터 외형에 맞는 사진을 실시간 생성해 넣습니다.</td></tr>
+            <tr><td><b>스탠딩 스튜디오</b></td><td><span class="b b-both">공통</span></td><td>NAI 토큰 · 캐릭터 외형 태그 · 73종 생성/리롤 · <code>.risum</code> 추출</td><td>원하는 오리지널 캐릭터의 73종 투명 스탠딩과 로어북이 합쳐진 RisuAI 모듈(<code>.risum</code>)을 브라우저에서 바로 만들어냅니다.</td></tr>
+            <tr><td><b>프롬프트 설정</b></td><td><span class="b b-max">M@X</span></td><td>태블릿/SNS/감상용 Risu 호출 모델(보조/메인) · 전역 프롬프트</td><td>스텔라 톡·전화·감상 생성에 쓸 LLM을 지정합니다. 보조 모델로 두면 메인 모델 비용을 아끼며 빠르게 답장받습니다.</td></tr>
+            <tr><td><b>연결</b></td><td><span class="b b-both">공통</span></td><td>TTS 제공자(Fish 공식/OpenRouter) · API 키 · 모델(<code>s3-pro-free</code>)</td><td>키를 입력하면 즉시 24인 캐릭터 음성이 활성화됩니다. 기본값 <code>s3-pro-free</code>는 무료로 바로 사용 가능합니다.</td></tr>
+            <tr><td><b>번역</b></td><td><span class="b b-both">공통</span></td><td>보조 LLM 프로바이더·키·모델 · 언어 · 연기 스타일 · 발음 사전</td><td>한국어 대사를 일본어 성우 연기체로 자동 번역해 TTS 품질이 극적으로 올라갑니다. 발음 사전으로 특정 고유명사 오독을 교정합니다.</td></tr>
+            <tr><td><b>재생</b></td><td><span class="b b-both">공통</span></td><td>자동 재생 · 첫 문장만 재생 · 나레이션 읽기 · 개별 <code>🔊</code> 버튼</td><td>응답 직후 자동으로 읽을지, 클릭한 대사만 들을지, 지문(나레이션)까지 읽을지 세밀하게 제어합니다.</td></tr>
+            <tr><td><b>목소리</b></td><td><span class="b b-both">공통</span></td><td>나레이터 · 24인+커스텀 Model ID/속도/볼륨/Temp · <b><code>🔍 캐시 복구</code></b></td><td>캐릭터별 목소리 톤·속도를 튜닝하고, 업데이트 후 유실된 커스텀 보이스 ID가 있다면 1클릭으로 복원합니다.</td></tr>
+            <tr><td><b>저장 관리</b></td><td><span class="b b-both">공통</span></td><td>캐시 용량 조회 · 봇/채팅방별 음성·번역 캐시 삭제</td><td>브라우저 저장 공간이 찼을 때 오래된 채팅방의 오디오 캐시만 골라 비워 용량을 확보합니다.</td></tr>
+            <tr><td><b>오디오 관리</b></td><td><span class="b b-both">공통</span></td><td>턴별 대사 재생 · 일본어 번역 인라인 수정 · 개별 리롤 · MP3 저장</td><td>발음이 튄 한 문장만 일본어 텍스트를 고쳐 다시 생성하거나, 마음에 드는 대사를 MP3 파일로 소장할 수 있습니다.</td></tr>
+            <tr><td><b>업데이트 로그</b></td><td><span class="b b-both">공통</span></td><td>봇카드 · 플러그인 · 원격 설정 변경 내역 및 새로고침</td><td>현재 설치된 버전과 최신 패치 내역을 한눈에 비교합니다.</td></tr>
+            <tr><td><b>디버그 모드</b></td><td><span class="b b-max">M@X</span></td><td>친애도 · 스탯 · 심사 우승 · 도감 · 스텔라 톡 즉시 트리거</td><td>긴 플레이 없이도 스페셜 커뮤나 심사 우승, 스텔라 톡 이벤트를 바로 테스트해 볼 수 있습니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CH 11 -->
+    <section class="sec" id="ch11" data-ed="both">
+      <div class="sec-head"><span class="sec-num">11</span><h2>원격 스트리밍 & 자동 업데이트 시스템</h2><span class="b b-both">공통</span></div>
+      <p>하츠보시 학원 V2는 <b>「로직(플러그인)과 데이터(배경·의상·프롬프트 목록) 분리」</b> 아키텍처를 사용합니다.</p>
+      <ul>
+        <li><b>원격 에셋 커맨드·글노덮 스트리밍 (<code>prompts-config.json</code>):</b> 신규 배경이나 의상이 R2에 올라오면 GitHub의 <code>prompts-config.json</code>만 갱신됩니다. 플러그인이 시작 시 1회(1시간 TTL) 버전을 확인해 <b>버전이 바뀐 경우에만</b> 캐시를 갱신하고, LLM 요청 직전(<code>beforeRequest</code>)에 최신 배경·의상 목록을 치환 주입합니다.</li>
+        <li><b>LLM 프롬프트 캐싱 100% 보존:</b> 매 턴 내용이 바뀌지 않고 버전 단위로 고정되므로 Claude·Gemini 등의 프롬프트 캐시 효율이 그대로 유지됩니다.</li>
+        <li><b>플러그인 자동 업데이트 (<code>//@update-url</code>):</b> RisuAI 플러그인 목록에서 업데이트 알림이 뜨면 클릭 한 번으로 최신 <code>VMP</code>/<code>VLP</code> 버전으로 교체됩니다.</li>
+      </ul>
+    </section>
+
+    <!-- CH 12 -->
+    <section class="sec" id="ch12" data-ed="both">
+      <div class="sec-head"><span class="sec-num">12</span><h2>트러블슈팅 & 자주 묻는 질문 (FAQ)</h2><span class="b b-both">공통</span></div>
+
+      <details class="acc" open>
+        <summary>Q1. M@X와 LiTE 플러그인을 동시에 켜 두었는데 충돌하지 않나요?</summary>
+        <div class="acc-body">충돌하지 않습니다! 각 플러그인이 현재 열려 있는 봇카드의 이름과 버전(<code>VM.*</code> vs <code>VL.*</code>)을 자동 판별해, 맞는 카드에서만 동작하고 나머지 카드에서는 완전히 휴면 상태로 대기합니다.</div>
+      </details>
+      <details class="acc">
+        <summary>Q2. LiTE에서 스크롤 배경이 표시되지 않아요.</summary>
+        <div class="acc-body">① 열려 있는 카드가 <code>하츠보시 학원 V2 LiTE (VL.*)</code>인지 확인해 주세요. ② <code>하츠보시 LiTE 설정 → 동적 배경</code>에서 활성화가 체크되어 있는지 확인해 주세요. ③ RisuAI 권한 팝업에서 <code>mainDom</code>을 거절했다면 RisuAI를 새로고침해 권한을 다시 승인해 주세요.</div>
+      </details>
+      <details class="acc">
+        <summary>Q3. Fish Audio TTS에서 402 에러가 뜨거나 음성이 안 나와요.</summary>
+        <div class="acc-body">기본 모델은 무료로 쓸 수 있는 <code>s3-pro-free</code>입니다. 만약 <b>연결 탭</b>에서 유료 모델명으로 직접 변경한 상태에서 <code>402</code> 오류가 뜬다면, API 모델을 다시 <code>s3-pro-free</code>로 되돌리거나 해당 유료 모델에 맞는 크레딧을 확인해 주세요.</div>
+      </details>
+      <details class="acc">
+        <summary>Q4. 플러그인 업데이트 후 저장해 둔 커스텀 캐릭터 보이스가 안 보여요.</summary>
+        <div class="acc-body">V1.7.4.5 / V2부터 4중 자동 보호 가드가 적용되어 유실이 방지됩니다. 만약 이전 버전에서 유실된 보이스가 있다면 <b>설정 → 목소리 탭 상단의 <code>🔍 캐시 복구</code></b> 버튼을 눌러 보세요. 이전 채팅의 TTS 메타데이터와 구 저장소 키를 스캔해 1클릭으로 복원해 줍니다.</div>
+      </details>
+      <details class="acc">
+        <summary>Q5. 스탠딩 스튜디오로 만든 .risum 모듈을 켰는데 채팅에 스탠딩이 안 나와요.</summary>
+        <div class="acc-body">V2 스탠딩 스튜디오에서 추출한 <code>.risum</code>에는 <code>[스탠딩 가이드] 캐릭터명 (ID)</code> 로어북이 자동 포함됩니다. RisuAI 모듈 목록에서 해당 모듈이 활성화되어 있는지, 그리고 채팅 본문에 해당 캐릭터의 이름 또는 영문 ID가 언급되었는지 확인해 주세요.</div>
+      </details>
+      <details class="acc">
+        <summary>Q6. 기존 V1.x 봇카드로 진행하던 채팅방에서도 V2 플러그인을 쓸 수 있나요?</summary>
+        <div class="acc-body">네! <code>하츠보시 VN M@X (VMP.2.0.0)</code>는 기존 V1.x 카드 및 진행 중인 채팅방과 완벽히 호환되며, 원격 에셋 스트리밍 역시 구버전 글로벌 노트 형식을 자동 인식해 최신 배경·의상 목록을 바로 반영해 줍니다.</div>
+      </details>
+      <details class="acc">
+        <summary>Q7. 오프닝 타이틀에서 TAP TO START를 눌러도 아무 반응이 없어요.</summary>
+        <div class="acc-body">① 해당 에디션에 맞는 플러그인(<code>M@X</code> 카드엔 <code>하츠보시 VN M@X</code>, <code>LiTE</code> 카드엔 <code>하츠보시 LiTE</code>)이 활성화되어 있는지 확인해 주세요. ② RisuAI의 <code>mainDom</code> 권한이 승인되어 있어야 타이틀 화면 클릭을 감지할 수 있습니다.</div>
+      </details>
+    </section>
+
+    <footer>
+      Hatsuboshi Gakuen V2 Complete A-to-Z Manual · V2 M@X (<code>VM.2.0.0</code> / <code>VMP.2.0.0</code>) · V2 LiTE (<code>VL.2.0.0</code> / <code>VLP.2.0.0</code>)
+    </footer>
+  </main>
+</div>
+
+<script>
+  // Dark mode
+  const THEME_KEY = 'hb_v2_guide_dark';
+  const themeBtn = document.getElementById('theme-btn');
+  function applyTheme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    themeBtn.textContent = dark ? '☀️ 라이트' : '🌙 다크';
+  }
+  let isDark = localStorage.getItem(THEME_KEY) === '1' || (localStorage.getItem(THEME_KEY) === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  applyTheme(isDark);
+  themeBtn.addEventListener('click', () => {
+    isDark = !isDark;
+    localStorage.setItem(THEME_KEY, isDark ? '1' : '0');
+    applyTheme(isDark);
+  });
+
+  // Edition filter + Live search
+  let curEdition = 'all';
+  const searchIn = document.getElementById('guide-search');
+  const sections = Array.from(document.querySelectorAll('section.sec'));
+  const filterBtns = Array.from(document.querySelectorAll('[data-ed-filter]'));
+
+  function applyFilters() {
+    const q = searchIn.value.trim().toLowerCase();
+    sections.forEach(sec => {
+      const ed = sec.getAttribute('data-ed') || 'both';
+      const edOk = curEdition === 'all' || ed === 'both' || ed === curEdition;
+      const qOk = !q || sec.textContent.toLowerCase().includes(q);
+      sec.classList.toggle('hidden-by-filter', !(edOk && qOk));
+    });
+  }
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      curEdition = btn.getAttribute('data-ed-filter') || 'all';
+      filterBtns.forEach(b => b.classList.toggle('active', b === btn));
+      applyFilters();
+    });
+  });
+  searchIn.addEventListener('input', applyFilters);
+
+  // Active TOC highlight
+  const tocLinks = Array.from(document.querySelectorAll('#toc-list a'));
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+      }
+    });
+  }, { rootMargin: '-16% 0px -72% 0px' });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

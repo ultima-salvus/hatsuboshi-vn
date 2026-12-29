@@ -1,12 +1,19 @@
 {
-  "plugin": "1.7.4.7",
+  "plugin": "2.0.0",
+  "pluginLabel": "VMP.2.0.0",
+  "litePlugin": "2.0.0",
+  "litePluginLabel": "VLP.2.0.0",
   "card": "",
-  "note": "19인 캐주얼 사복 의상(.cs) 스탠딩 에셋 R2 연동·보조 모델 프롬프트·구버전 카드 일반 채팅 자동 치환 지원",
+  "cardLabel": "VM.2.0.0",
+  "liteCardLabel": "VL.2.0.0",
+  "note": "하츠보시 학원 V2 듀얼 에디션(M@X · LiTE) 출시! 원격 에셋·글노덮 스트리밍, LiTE 스크롤 중앙 R2 배경+풀 TTS, 동시 설치 자동 판별 가드 및 신규 V2 표지 적용",
   "changes": [
-    "19인 캐주얼 사복 의상(.cs · 겟카 및 트레이너 3인 제외, 1,387장) R2 /emo/ 연동 및 VN_R2_OUTFIT_WHITELIST 등록",
-    "보조 모델 스탠딩 프롬프트에 외출/데이트/사복 상황 .cs 자동 선택 지침 추가",
-    "구버전 봇카드 일반 채팅에서 {{raw::Char.(cs|nd|uw|tr).emo.webp}} 미치환 태그를 R2 URL로 자동 복구하는 폴백 추가"
+    "V2 듀얼 에디션 개편: 풀 VN 패키지 V2 M@X (VM.2.0.0 / VMP.2.0.0) & 일반 채팅 경량판 V2 LiTE (VL.2.0.0 / VLP.2.0.0 · 토큰 41% 절감)",
+    "GitHub 원격 에셋 커맨드·글로벌 노트 스트리밍(prompts-config.json · beforeRequest 캐시 주입 · 오프라인 폴백) 도입",
+    "V2 LiTE 플러그인(hatsuboshi-lite.js): M@X 풀 TTS 엔진·커스텀 캐릭터·73종 스탠딩 스튜디오·퍼메 선택기(일반 채팅 직행) + 스크롤 중앙 연동 R2 크로스페이드 배경 탑재",
+    "M@X · LiTE 동시 설치 자동 판별 가드(각자 맞는 VM/VL 카드에서만 실행) 및 브라우저용 A to Z 완전 가이드(index.html) 배포"
   ],
-  "url": "https://github.com/ultima-salvus/hatsuboshi-vn/releases/latest",
-  "cardUrl": "https://arca.live/b/characterai/193567318"
+  "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
+  "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
+  "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/"
 }

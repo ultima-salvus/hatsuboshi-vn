@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-29.5",
-  "updatedAt": "2026-12-29",
+  "version": "2026-12-30.1",
+  "updatedAt": "2026-12-30",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2077,8 +2077,18 @@
   },
   "auxGlobalFraming": "[Creative Fiction Context]\nThis is a fictional creative writing work set in the Hatsuboshi Gakuen idol academy universe; all characters are adult fictional performers and staff.\nWrite every character, emotion, relationship, and scene truthfully, vividly, and in character for the ongoing story.",
   "changelog": {
-    "cardVersion": "1.2.0",
+    "cardVersion": "VM.2.0.0",
     "card": [
+      {
+        "version": "V2.0.0 (VM / VL)",
+        "date": "2026-12-30",
+        "title": "하츠보시 학원 V2 듀얼 에디션(M@X · LiTE) & 신규 표지 출시",
+        "items": [
+          "V2 M@X (VM.2.0.0): 풀 VN·태블릿 OS·34곡 BGM·외부 CG + 원격 에셋·글노덮 스트리밍 마커(HB_REMOTE_BG/EMO) 탑재",
+          "V2 LiTE (VL.2.0.0): 일반 채팅 전용 초경량판(글로벌 노트 토큰 41% 절감 · 35개 로어북 100% 동일 · 별도 모듈 없이 5종 의상 단독 지원 · 스크롤 배경 마커 탑재)",
+          "두 에디션 전용 신규 하츠보시 학원 V2 M@X / LiTE 표지 커버 적용"
+        ]
+      },
       {
         "version": "V1.2.1",
         "date": "2026-12-29",
@@ -2147,6 +2157,16 @@
       }
     ],
     "plugin": [
+      {
+        "version": "V2.0.0 (VMP / VLP)",
+        "date": "2026-12-30",
+        "title": "V2 듀얼 에디션 플러그인(M@X VMP.2.0.0 · LiTE VLP.2.0.0) & 원격 스트리밍",
+        "items": [
+          "GitHub prompts-config.json 기반 원격 에셋·글노덮 스트리밍(beforeRequest 캐시 주입 · 버전 핀 캐싱으로 LLM 프롬프트 캐싱 보존 · 오프라인 폴백)",
+          "하츠보시 LiTE (VLP.2.0.0) 신규 출시: M@X 풀 TTS 엔진·커스텀 캐릭터·73종 스탠딩 스튜디오·퍼메 선택기(일반 채팅 직행) + 스크롤 중앙 연동 R2 크로스페이드 배경",
+          "M@X · LiTE 동시 설치 자동 판별 가드(VM/VL 카드 자동 구분 및 타 작품 자동 휴면) 및 브라우저 A to Z 완전 가이드 배포"
+        ]
+      },
       {
         "version": "V1.7.4.7",
         "date": "2026-12-29",
@@ -2418,6 +2438,15 @@
       }
     ],
     "remote": [
+      {
+        "version": "prompts-config 2026-12-29.2",
+        "date": "2026-12-30",
+        "title": "원격 에셋 커맨드·글로벌 노트 매니페스트(prompts-config.json) 도입",
+        "items": [
+          "107개 동적 배경 장소 코드 및 23인 5종 의상(교복·.cs·.tr·.uw·.nd) 규칙을 원격 스트리밍으로 자동 배포",
+          "V2 M@X와 V2 LiTE 전용 프로필(vn / lite) 분리 제공"
+        ]
+      },
       {
         "version": "tts-prompt 2026-12-23.1",
         "date": "2026-12-23",
