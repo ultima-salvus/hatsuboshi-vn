@@ -5,7 +5,7 @@
 - **📘 브라우저용 A to Z 완전 가이드**: https://ultima-salvus.github.io/hatsuboshi-vn/
 - **V2 M@X 플러그인 (`Hatsuboshi.VN` · `VMP.2.0.0`) 자동 업데이트 URL**:
   `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js`
-- **V2 LiTE 플러그인 (`Hatsuboshi.Lite` · `VLP.2.0.0`) 자동 업데이트 URL**:
+- **V2 LiTE 플러그인 (`Hatsuboshi.Lite` · `VLP.2.0.1`) 자동 업데이트 URL**:
   `https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js`
 
 ---
@@ -15,7 +15,7 @@
 | 에디션 | 봇 카드 | 전용 플러그인 | 특징 |
 |---|---|---|---|
 | **V2 M@X** (풀 VN 패키지) | `하츠보시 학원 V2 M@X VM.2.0.0.jpeg` | `hatsuboshi-vn.js` (`VMP.2.0.0`) | 풀스크린 VN · 태블릿 OS 6종 · 34곡 BGM · 3종 월드맵 · 외부 CG · 풀 TTS · 스탠딩 스튜디오 |
-| **V2 LiTE** (일반 채팅 경량) | `하츠보시 학원 V2 LiTE VL.2.0.0.jpeg` | `hatsuboshi-lite.js` (`VLP.2.0.0`) | 글로벌 노트 **토큰 41% 절감** · 35개 로어북 100% 동일 · 스크롤 중앙 연동 R2 배경 · M@X 동일 풀 TTS & 스튜디오 · 카드 단독 5종 의상 지원 |
+| **V2 LiTE** (일반 채팅 경량) | `하츠보시 학원 V2 LiTE VL.2.0.0.jpeg` | `hatsuboshi-lite.js` (`VLP.2.0.1`) | 글로벌 노트 **토큰 41% 절감** · 35개 로어북 100% 동일 · 스크롤 중앙 연동 R2 배경 · M@X 동일 풀 TTS & 스튜디오 · 카드 단독 5종 의상 지원 |
 
 - **동시 설치 자동 판별 가드**: M@X와 LiTE 플러그인을 둘 다 활성화해 두어도 각자 맞는 카드(`VM` / `VL`)에서만 자동 실행되며, 다른 작품 봇에서는 둘 다 자동 휴면됩니다.
 - **원격 스트리밍 매니페스트**: `prompts-config.json` · `vn-config.json` · `tts-prompt.json` (신규 R2 배경·의상 자동 반영)
@@ -23,6 +23,10 @@
 ---
 
 ## 📋 업데이트 로그
+
+### LiTE 플러그인 `VLP.2.0.1` (2026-12-30)
+- **🖼️ 동적 배경 검은 화면 핫픽스**: `background-image` 대신 실제 `<img>` 2장 크로스페이드 + 투명 컨테이너 + 로드 전 숨김 처리로 배경 보기/로드 시 화면이 검게 덮이던 버그 해결
+- **🔔 LiTE 전용 독립 업데이트 토스트**: `version.json`의 `litePlugin` 필드만 따로 비교해 M@X 알림과 완전히 분리된 업데이트 토스트 추가
 
 ### V2.0.0 듀얼 에디션 — M@X (`VM.2.0.0` / `VMP.2.0.0`) · LiTE (`VL.2.0.0` / `VLP.2.0.0`) (2026-12-30)
 - **✨ V2 듀얼 에디션 전면 개편 & 신규 표지 적용**:

@@ -1,17 +1,17 @@
 //@name Hatsuboshi.Lite
 //@display-name 하츠보시 LiTE
 //@api 3.0
-//@version 2.0.0
+//@version 2.0.1
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 LiTE GitHub
-//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.0). M@X 풀 TTS 엔진(Fish Audio · LLM 일본어 번역 · 24인+커스텀 보이스 · 캐시 복구) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 지원.
+//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.1). M@X 풀 TTS 엔진(Fish Audio · LLM 일본어 번역 · 24인+커스텀 보이스 · 캐시 복구) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 + LiTE 전용 업데이트 토스트 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VLP.2.0.0";
+    const VERSION = "VLP.2.0.1";
     const APP_NAME = "하츠보시 LiTE";
-    const APP_LABEL = "하츠보시 LiTE VLP.2.0.0";
+    const APP_LABEL = "하츠보시 LiTE VLP.2.0.1";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -15003,6 +15003,15 @@ ${dbgOn ? `
         ],
         plugin: [
             {
+                version: 'VLP.2.0.1',
+                date: '2026-12-30',
+                title: '동적 배경 검은 화면 핫픽스 & LiTE 전용 독립 업데이트 토스트 추가',
+                items: [
+                    'RisuAI SafeElement의 background-image 제한으로 배경 불러오기 시 화면이 검게 덮이던 버그 수정(실제 <img> 크로스페이드 + 투명 컨테이너 + 로드 전 display:none)',
+                    'version.json의 litePlugin 필드만 독립 비교하는 LiTE 전용 상단 업데이트 토스트 알림 추가(M@X 업데이트 알림과 완전 분리)'
+                ]
+            },
+            {
                 version: 'VLP.2.0.0',
                 date: '2026-12-29',
                 title: '하츠보시 LiTE 정식 출시 — M@X 풀 TTS + 스크롤 중앙 R2 동적 배경',
@@ -17189,24 +17198,31 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         return `${LITE_R2_BG_BASE}/${loc}.${time}.${wx}.webp`;
     }
 
+    function liteBgImgStyle(opacity, blurPx) {
+        const filt = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+        return `position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;opacity:${opacity};transition:opacity 0.65s ease;filter:${filt};`;
+    }
+
     async function liteApplyBgStyle() {
         if (!_liteBgRoot) return;
         try {
-            await _liteBgRoot.setStyle('display', liteBgCfg.enabled ? 'block' : 'none');
+            const visible = !!(liteBgCfg.enabled && _liteCurrentBgUrl);
+            await _liteBgRoot.setStyleAttribute(`position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;overflow:hidden;background:transparent;display:${visible ? 'block' : 'none'};`);
             if (_liteBgDim) {
                 const alpha = Math.max(0, Math.min(0.88, (Number(liteBgCfg.dim) || 0) / 100));
-                await _liteBgDim.setStyle('background', `rgba(10,12,18,${alpha.toFixed(2)})`);
+                await _liteBgDim.setStyleAttribute(`position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:rgba(10,12,18,${alpha.toFixed(2)});transition:background 0.25s ease;`);
             }
             const blurPx = Math.max(0, Math.min(16, Number(liteBgCfg.blur) || 0));
-            const filt = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
-            if (_liteBgA) await _liteBgA.setStyle('filter', filt);
-            if (_liteBgB) await _liteBgB.setStyle('filter', filt);
+            const activeA = (_liteCurrentBgUrl && _liteActiveLayer === 1) ? 1 : 0;
+            const activeB = (_liteCurrentBgUrl && _liteActiveLayer === 0) ? 1 : 0;
+            if (_liteBgA) await _liteBgA.setStyleAttribute(liteBgImgStyle(activeA, blurPx));
+            if (_liteBgB) await _liteBgB.setStyleAttribute(liteBgImgStyle(activeB, blurPx));
         } catch (_) { }
     }
 
     async function liteEnsureBgOverlay() {
         if (!liteBgCfg.enabled) {
-            if (_liteBgRoot) { try { await _liteBgRoot.setStyle('display', 'none'); } catch (_) { } }
+            if (_liteBgRoot) { try { await _liteBgRoot.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;overflow:hidden;background:transparent;display:none;'); } catch (_) { } }
             return false;
         }
         if (!_liteRootDoc && typeof api?.getRootDocument === 'function') {
@@ -17216,25 +17232,35 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         // RisuAI의 네이티브 채팅 배경 컨테이너(.hb-bg-root / .x-risu-hb-bg-root)에 마운트해야 불투명 앱 배경에 가려지지 않음!
         const hostBg = (await _liteRootDoc.querySelector('.hb-bg-root, .x-risu-hb-bg-root'));
         if (!hostBg) return false;
-        const existing = await hostBg.querySelector('[x-hb-lite="bg-root"]');
+        let existing = await hostBg.querySelector('[x-hb-lite="bg-root"]');
+        if (existing) {
+            const imgA = await existing.querySelector('img[x-hb-lite="bg-a"]');
+            if (!imgA) {
+                try { await existing.remove(); } catch (_) { }
+                existing = null;
+            }
+        }
         if (existing) {
             _liteBgRoot = existing;
-            _liteBgA = await existing.querySelector('[x-hb-lite="bg-a"]');
-            _liteBgB = await existing.querySelector('[x-hb-lite="bg-b"]');
+            _liteBgA = await existing.querySelector('img[x-hb-lite="bg-a"]');
+            _liteBgB = await existing.querySelector('img[x-hb-lite="bg-b"]');
             _liteBgDim = await existing.querySelector('[x-hb-lite="bg-dim"]');
         } else {
             const root = await _liteRootDoc.createElement('div');
             await root.setAttribute('x-hb-lite', 'bg-root');
-            await root.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;overflow:hidden;background:#0a0c12;');
-            const layerA = await _liteRootDoc.createElement('div');
+            await root.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;overflow:hidden;background:transparent;display:none;');
+            const blurPx = Math.max(0, Math.min(16, Number(liteBgCfg.blur) || 0));
+            const layerA = await _liteRootDoc.createElement('img');
             await layerA.setAttribute('x-hb-lite', 'bg-a');
-            await layerA.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transition:opacity 0.65s ease;');
-            const layerB = await _liteRootDoc.createElement('div');
+            await layerA.setAttribute('alt', '');
+            await layerA.setStyleAttribute(liteBgImgStyle(0, blurPx));
+            const layerB = await _liteRootDoc.createElement('img');
             await layerB.setAttribute('x-hb-lite', 'bg-b');
-            await layerB.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transition:opacity 0.65s ease;');
+            await layerB.setAttribute('alt', '');
+            await layerB.setStyleAttribute(liteBgImgStyle(0, blurPx));
             const dimEl = await _liteRootDoc.createElement('div');
             await dimEl.setAttribute('x-hb-lite', 'bg-dim');
-            await dimEl.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;background:rgba(10,12,18,0.48);transition:background 0.25s ease;');
+            await dimEl.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:rgba(10,12,18,0.48);transition:background 0.25s ease;');
             await root.appendChild(layerA);
             await root.appendChild(layerB);
             await root.appendChild(dimEl);
@@ -17256,12 +17282,18 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         const showEl = _liteActiveLayer === 0 ? _liteBgA : _liteBgB;
         const hideEl = _liteActiveLayer === 0 ? _liteBgB : _liteBgA;
         _liteActiveLayer = _liteActiveLayer === 0 ? 1 : 0;
+        const blurPx = Math.max(0, Math.min(16, Number(liteBgCfg.blur) || 0));
         try {
-            if (showEl) {
-                await showEl.setStyle('background-image', `url("${url}")`);
-                await showEl.setStyle('opacity', '1');
+            if (_liteBgRoot) {
+                await _liteBgRoot.setStyleAttribute('position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;overflow:hidden;background:transparent;display:block;');
             }
-            if (hideEl) await hideEl.setStyle('opacity', '0');
+            if (showEl) {
+                await showEl.setAttribute('src', url);
+                await showEl.setStyleAttribute(liteBgImgStyle(1, blurPx));
+            }
+            if (hideEl) {
+                await hideEl.setStyleAttribute(liteBgImgStyle(0, blurPx));
+            }
         } catch (_) { }
     }
 
@@ -17395,7 +17427,154 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
         });
     }
 
+    /* ── LiTE 전용 독립 자동 업데이트 토스트 (version.json > litePlugin · 6시간 캐시) ── */
+    const LITE_UPD_URL = 'https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/version.json';
+    const LITE_UPD_CACHE_KEY = 'hb_lite_upd_cache_v1';
+    const LITE_UPD_DISMISS_KEY = 'hb_lite_upd_dismiss_v1';
+    const LITE_UPD_TTL_MS = 6 * 60 * 60 * 1000;
+    let _liteUpdClosedInSession = false;
+    let _liteUpdShownSig = '';
+
+    function liteCompareSemver(a, b) {
+        const parse = (s) => {
+            const cleaned = String(s || '').trim().replace(/^(?:vmp|vlp|vn|vm|vl|v)\.?\s*/i, '');
+            const hm = cleaned.match(/-hotfix(\d+)$/i);
+            const base = hm ? cleaned.slice(0, hm.index) : cleaned;
+            return {
+                nums: base.split('.').map(x => parseInt(x, 10) || 0),
+                hotfix: hm ? (parseInt(hm[1], 10) || 0) : 0
+            };
+        };
+        const pa = parse(a), pb = parse(b);
+        const len = Math.max(pa.nums.length, pb.nums.length);
+        for (let i = 0; i < len; i++) {
+            const da = pa.nums[i] || 0, db = pb.nums[i] || 0;
+            if (da !== db) return da > db ? 1 : -1;
+        }
+        if (pa.hotfix !== pb.hotfix) return pa.hotfix > pb.hotfix ? 1 : -1;
+        return 0;
+    }
+
+    async function liteFetchUpdateMeta() {
+        try {
+            const raw = localStorage.getItem(LITE_UPD_CACHE_KEY);
+            if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached && cached.ts && (Date.now() - cached.ts) < LITE_UPD_TTL_MS && cached.data) return cached.data;
+            }
+        } catch (_) { }
+        try {
+            const url = LITE_UPD_URL + '?t=' + Math.floor(Date.now() / 60000);
+            let data = null;
+            if (typeof api?.nativeFetch === 'function') {
+                try {
+                    const res = await api.nativeFetch(url, { method: 'GET' });
+                    if (res && res.ok) data = typeof res.json === 'function' ? await res.json() : JSON.parse(await res.text());
+                } catch (_) { }
+            }
+            if (!data) {
+                const res = await fetch(url, { cache: 'no-store' });
+                if (res && res.ok) data = await res.json();
+            }
+            if (!data || typeof data !== 'object') return null;
+            try { localStorage.setItem(LITE_UPD_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch (_) { }
+            return data;
+        } catch (_) { return null; }
+    }
+
+    async function liteRemoveHostUpdateToast() {
+        try {
+            const doc = _liteRootDoc || (typeof api?.getRootDocument === 'function' ? await api.getRootDocument() : null);
+            if (!doc) return;
+            const list = await doc.querySelectorAll('[x-hb-lite-upd-toast="1"]');
+            const nodes = typeof api?.unwarpSafeArray === 'function' ? await api.unwarpSafeArray(list) : [];
+            for (const n of nodes) { try { await n.remove(); } catch (_) { } }
+        } catch (_) { }
+    }
+
+    async function liteCheckForUpdate() {
+        if (_liteUpdClosedInSession) return;
+        if (!(await isHatsuboshiCard(false))) return;
+        const meta = await liteFetchUpdateMeta();
+        if (!meta) return;
+        const remoteLite = typeof meta.litePlugin === 'string' ? meta.litePlugin.trim() : '';
+        if (!remoteLite || liteCompareSemver(remoteLite, VERSION) <= 0) {
+            await liteRemoveHostUpdateToast();
+            return;
+        }
+        const verSig = `lite|${remoteLite}`;
+        if (_liteUpdShownSig === verSig) return;
+        try { if (localStorage.getItem(LITE_UPD_DISMISS_KEY) === verSig) return; } catch (_) { }
+
+        try {
+            const doc = _liteRootDoc || (typeof api?.getRootDocument === 'function' ? await api.getRootDocument() : null);
+            if (!doc) return;
+            const body = await doc.querySelector('body');
+            if (!body) return;
+            await liteRemoveHostUpdateToast();
+            _liteUpdShownSig = verSig;
+
+            const box = await doc.createElement('div');
+            await box.setAttribute('x-hb-lite-upd-toast', '1');
+            await box.setStyleAttribute(
+                'position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2147483640;' +
+                'width:min(440px,92vw);padding:13px 15px;border-radius:14px;' +
+                'background:rgba(12,20,34,0.96);color:#f0f9ff;border:1.5px solid rgba(56,189,248,0.78);' +
+                'box-shadow:0 16px 40px rgba(0,0,0,0.5);font-family:Pretendard,sans-serif;line-height:1.55;'
+            );
+
+            const headRow = await doc.createElement('div');
+            await headRow.setStyleAttribute('display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;');
+            const titleEl = await doc.createElement('span');
+            await titleEl.setStyleAttribute('font-size:13px;font-weight:900;color:#7dd3fc;');
+            const label = (typeof meta.litePluginLabel === 'string' && meta.litePluginLabel.trim()) ? meta.litePluginLabel.trim() : `VLP.${remoteLite}`;
+            await titleEl.setTextContent(`✨ 하츠보시 LiTE 새 버전 (${label})`);
+            const closeBtn = await doc.createElement('button');
+            await closeBtn.setStyleAttribute('background:none;border:0;color:#cbd5e1;font-size:14px;cursor:pointer;padding:2px 6px;');
+            await closeBtn.setTextContent('✕');
+            await headRow.appendChild(titleEl);
+            await headRow.appendChild(closeBtn);
+            await box.appendChild(headRow);
+
+            const noteText = (typeof meta.liteNote === 'string' && meta.liteNote.trim()) ? meta.liteNote.trim() : (typeof meta.note === 'string' ? meta.note.trim() : '');
+            if (noteText) {
+                const noteEl = await doc.createElement('div');
+                await noteEl.setStyleAttribute('font-size:12px;color:#e0f2fe;margin-bottom:6px;');
+                await noteEl.setTextContent(noteText);
+                await box.appendChild(noteEl);
+            }
+            const guideEl = await doc.createElement('div');
+            await guideEl.setStyleAttribute('font-size:11.5px;color:#94a3b8;margin-bottom:8px;');
+            await guideEl.setTextContent('RisuAI 설정 → 플러그인 목록에서 원클릭으로 업데이트할 수 있어요.');
+            await box.appendChild(guideEl);
+
+            const footRow = await doc.createElement('div');
+            await footRow.setStyleAttribute('display:flex;align-items:center;justify-content:flex-end;gap:8px;');
+            const dismissBtn = await doc.createElement('button');
+            await dismissBtn.setStyleAttribute('background:rgba(148,163,184,0.16);border:1px solid rgba(148,163,184,0.35);color:#cbd5e1;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;');
+            await dismissBtn.setTextContent('이 버전 알림 끄기');
+            await footRow.appendChild(dismissBtn);
+            await box.appendChild(footRow);
+
+            await body.appendChild(box);
+            const removeBox = async () => { try { await box.remove(); } catch (_) { } };
+            const autoTimer = setTimeout(() => { void removeBox(); }, 15000);
+            await closeBtn.addEventListener('click', () => {
+                clearTimeout(autoTimer);
+                _liteUpdClosedInSession = true;
+                void removeBox();
+            });
+            await dismissBtn.addEventListener('click', () => {
+                clearTimeout(autoTimer);
+                _liteUpdClosedInSession = true;
+                try { localStorage.setItem(LITE_UPD_DISMISS_KEY, verSig); } catch (_) { }
+                void removeBox();
+            });
+        } catch (_) { }
+    }
+
     setTimeout(() => { void liteBindScrollAndObserver(); }, 1500);
+    setTimeout(() => { void liteCheckForUpdate(); }, 3200);
     if (typeof api?.onUnload === 'function') {
         api.onUnload(async () => {
             if (_liteScrollTimer) clearTimeout(_liteScrollTimer);
@@ -17403,6 +17582,7 @@ white-space:nowrap;flex-shrink:0;line-height:1.2;
             try { if (_liteObserver) await _liteObserver.disconnect(); } catch (_) { }
             try { if (_liteScrollHost && _liteScrollListenerId) await _liteScrollHost.removeEventListener('scroll', _liteScrollListenerId); } catch (_) { }
             try { if (_liteBgRoot) await _liteBgRoot.remove(); } catch (_) { }
+            try { await liteRemoveHostUpdateToast(); } catch (_) { }
         });
     }
 })();

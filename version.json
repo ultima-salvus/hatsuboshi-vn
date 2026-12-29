@@ -1,8 +1,8 @@
 {
   "plugin": "2.0.0",
   "pluginLabel": "VMP.2.0.0",
-  "litePlugin": "2.0.0",
-  "litePluginLabel": "VLP.2.0.0",
+  "litePlugin": "2.0.1",
+  "litePluginLabel": "VLP.2.0.1",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
@@ -15,5 +15,10 @@
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
-  "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/"
+  "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
+  "liteNote": "동적 배경 검은 화면 핫픽스(<img> 크로스페이드 전환) 및 LiTE 전용 독립 업데이트 토스트 추가",
+  "liteChanges": [
+    "배경 불러오기 시 화면이 검게 덮이던 버그 수정(실제 <img> 2장 크로스페이드 + 투명 컨테이너 + 로드 전 숨김)",
+    "version.json의 litePlugin 필드만 독립 비교하는 LiTE 전용 상단 업데이트 토스트 추가(M@X와 완전 분리)"
+  ]
 }
