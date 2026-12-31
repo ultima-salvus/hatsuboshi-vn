@@ -1,24 +1,25 @@
 {
-  "plugin": "2.0.0",
-  "pluginLabel": "VMP.2.0.0",
-  "litePlugin": "2.0.1",
-  "litePluginLabel": "VLP.2.0.1",
+  "plugin": "2.0.1",
+  "pluginLabel": "VMP.2.0.1",
+  "litePlugin": "2.0.2",
+  "litePluginLabel": "VLP.2.0.2",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
-  "note": "하츠보시 학원 V2 듀얼 에디션(M@X · LiTE) 출시! 원격 에셋·글노덮 스트리밍, LiTE 스크롤 중앙 R2 배경+풀 TTS, 동시 설치 자동 판별 가드 및 신규 V2 표지 적용",
+  "note": "TTS 생성 속도 대폭 개선(병렬 워커 확장·비동기 음량 큐·번역 캐시 IPC 1회화) · Fish s3-pro-free 규격/429·503 자동 재시도 · VN 게이트 실시간 타이밍/오류 진단 표시",
   "changes": [
-    "V2 듀얼 에디션 개편: 풀 VN 패키지 V2 M@X (VM.2.0.0 / VMP.2.0.0) & 일반 채팅 경량판 V2 LiTE (VL.2.0.0 / VLP.2.0.0 · 토큰 41% 절감)",
-    "GitHub 원격 에셋 커맨드·글로벌 노트 스트리밍(prompts-config.json · beforeRequest 캐시 주입 · 오프라인 폴백) 도입",
-    "V2 LiTE 플러그인(hatsuboshi-lite.js): M@X 풀 TTS 엔진·커스텀 캐릭터·73종 스탠딩 스튜디오·퍼메 선택기(일반 채팅 직행) + 스크롤 중앙 연동 R2 크로스페이드 배경 탑재",
-    "M@X · LiTE 동시 설치 자동 판별 가드(각자 맞는 VM/VL 카드에서만 실행) 및 브라우저용 A to Z 완전 가이드(index.html) 배포"
+    "전체 음성 미리 생성 동시 워커 2개 하드캡 해제(PC 설정값 5병렬 / 모바일 3) 및 음량 분석(_volDecodeQueue) 비동기 우선순위 큐 분리",
+    "번역 캐시 조회 시 대사 수만큼 반복되던 전체 채팅 IPC(readChatTtsBuckets)를 턴당 최대 1회로 축소 + 오디오 인덱스 쓰기 250ms 디바운스",
+    "Fish Audio POST /v1/tts 규격 정합화(비표준 streaming 제거 · s3-pro-free 속도 1 고정 · language 힌트 · 발음사전 온디맨드 필터 · 429/502/503/504 자동 재시도)",
+    "VN 게이트(음성 생성 중) 실시간 진행/경과/최근 API 응답 시간/오류 진단 표시 + 오류 리롤 병렬화 + 타 작품 카드 자동 휴면 및 채팅 메뉴 버튼 동적 표시"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
-  "liteNote": "동적 배경 검은 화면 핫픽스(<img> 크로스페이드 전환) 및 LiTE 전용 독립 업데이트 토스트 추가",
+  "liteNote": "TTS 생성 속도 개선(병렬 워커 확장·비동기 음량 큐·번역 캐시 IPC 1회화) · Fish s3-pro-free 규격/자동 재시도 · 카드별 채팅 메뉴 버튼 동적 표시",
   "liteChanges": [
-    "배경 불러오기 시 화면이 검게 덮이던 버그 수정(실제 <img> 2장 크로스페이드 + 투명 컨테이너 + 로드 전 숨김)",
-    "version.json의 litePlugin 필드만 독립 비교하는 LiTE 전용 상단 업데이트 토스트 추가(M@X와 완전 분리)"
+    "전체 음성 미리 생성 워커 확장(PC 5병렬 / 모바일 3) 및 음량 분석(_volDecodeQueue) 비동기 우선순위 큐 분리",
+    "번역 캐시 전체 채팅 IPC 중복 제거(턴당 최대 1회), 오디오 인덱스 쓰기 디바운스, 발음사전 온디맨드 필터링",
+    "Fish Audio POST /v1/tts 규격 정합화(s3-pro-free 속도 1 고정 · language 힌트 · 429/502/503/504 백오프 재시도) 및 카드별 채팅 메뉴 버튼 동적 표시"
   ]
 }

@@ -1,17 +1,17 @@
 //@name Hatsuboshi.Lite
 //@display-name 하츠보시 LiTE
 //@api 3.0
-//@version 2.0.1
+//@version 2.0.2
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 LiTE GitHub
-//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.1). M@X 풀 TTS 엔진(Fish Audio · LLM 일본어 번역 · 24인+커스텀 보이스 · 캐시 복구) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 + LiTE 전용 업데이트 토스트 지원.
+//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.2). M@X 풀 TTS 엔진(병렬 생성·비동기 음량 큐·Fish s3-pro-free 규격/재시도) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 + LiTE 전용 업데이트 토스트 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VLP.2.0.1";
+    const VERSION = "VLP.2.0.2";
     const APP_NAME = "하츠보시 LiTE";
-    const APP_LABEL = "하츠보시 LiTE VLP.2.0.1";
+    const APP_LABEL = "하츠보시 LiTE VLP.2.0.2";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -807,6 +807,7 @@
     }
 
     let _hbCardIdx = -2, _hbCardAllowed = false;
+    let _syncChatMenuButtons = null;
     function checkIsHatsuboshiCharObj(c) {
         if (!c || typeof c !== "object") return false;
         const name = String(c.name || c.data?.name || "");
@@ -822,9 +823,13 @@
         if (ci === null || ci === undefined || ci < 0) {
             _hbCardIdx = -1;
             _hbCardAllowed = false;
+            if (typeof _syncChatMenuButtons === "function") void _syncChatMenuButtons(false);
             return false;
         }
-        if (!force && ci === _hbCardIdx) return _hbCardAllowed;
+        if (!force && ci === _hbCardIdx) {
+            if (typeof _syncChatMenuButtons === "function") void _syncChatMenuButtons(_hbCardAllowed);
+            return _hbCardAllowed;
+        }
         let c = null;
         try {
             if (typeof api.getCharacter === "function") {
@@ -841,6 +846,7 @@
         }
         _hbCardIdx = ci;
         _hbCardAllowed = checkIsHatsuboshiCharObj(c);
+        if (typeof _syncChatMenuButtons === "function") void _syncChatMenuButtons(_hbCardAllowed);
         return _hbCardAllowed;
     }
     function isHatsuboshiCardCached() { return !!_hbCardAllowed; }
@@ -3251,13 +3257,22 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         }
         saveStoreIndexSoon();
     }
-    async function storedTranslation(s, options, config) {
+    async function storedTranslation(s, options, config, remoteBucketState = null) {
         if (!storeOn() || !s.storeKey) return null;
         const lk = storedLineKey(s.speaker, s.rawText || s.text, options);
         const items = await loadStoredTranslations(s.storeKey);
         let hit = items?.[lk];
         if (!hit || typeof hit.text !== 'string' || !hit.text.trim()) {
-            const b = await readChatTtsBuckets();
+            let b = null;
+            if (remoteBucketState) {
+                if (!remoteBucketState.loaded) {
+                    remoteBucketState.loaded = true;
+                    remoteBucketState.data = await readChatTtsBuckets();
+                }
+                b = remoteBucketState.data;
+            } else {
+                b = await readChatTtsBuckets();
+            }
             const remoteHit = b?.tr?.[s.storeKey]?.[lk];
             if (remoteHit && typeof remoteHit.text === 'string' && remoteHit.text.trim() && remoteHit.text !== TRANSLATION_ERROR_TEXT) {
                 hit = remoteHit;
@@ -3348,7 +3363,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (index?.audio[h]) { index.audio[h][1] = Date.now(); saveStoreIndexSoon(); }
         const blob = new Blob([bytes], { type:'audio/mpeg' }), url = URL.createObjectURL(blob);
         audioBlobRegistry.set(url, blob);
-        await prepareAudioVolume(url, blob);
+        void prepareAudioVolume(url, blob, false).catch(() => {});
         return url;
     }
     async function trimStoredAudio() {
@@ -3375,7 +3390,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             await (await storeApi()).setItem('s2dtts_au_' + h, bytes);
             storeForgotten.delete(h);
             index.audio[h] = storeKey ? [size, Date.now(), storeKey] : [size, Date.now()];
-            saveStoreIndexSoon(true);
+            saveStoreIndexSoon(false);
             await trimStoredAudio();
         } catch (e) { logError('[음성 저장 실패]', e); }
     }
@@ -3916,6 +3931,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const current = async () => epoch === translationEpoch &&
             (G.refreshOnSettings !== true || config === translationConfigKey()) && await guard();
         const targets = [];
+        const remoteBucketState = { loaded: false, data: null };
         for (let i = 0; i < segs.length; i++) {
             const s = segs[i];
             s.translationId ||= 'u' + i;
@@ -3930,7 +3946,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 continue;
             }
             if (!force) {
-                const saved = await storedTranslation(s, options, config);
+                const saved = await storedTranslation(s, options, config, remoteBucketState);
                 if (saved) {
                     s.text = saved; s.translationState = 'ready'; s.translationConfig = config;
                     s.temperature = dynTemp(s.text, s.voice?.temperature ?? s.temperature);
@@ -4627,12 +4643,19 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             retiredAudioUrls.delete(url);
         }
     }
+    const _ttsDiag = { lastStoreMs: 0, lastApiMs: 0, lastReadMs: 0, lastModel: '', lastStatus: 0, lastErr: '', failCount: 0, okCount: 0, retryCount: 0 };
+    function _resetTtsDiag() {
+        _ttsDiag.lastStoreMs = 0; _ttsDiag.lastApiMs = 0; _ttsDiag.lastReadMs = 0;
+        _ttsDiag.lastStatus = 0; _ttsDiag.lastErr = ''; _ttsDiag.failCount = 0; _ttsDiag.okCount = 0; _ttsDiag.retryCount = 0;
+    }
     function requestAudio(s) {
         const key = segKey(s);
         if (audioPool[key]) return Promise.resolve(audioPool[key].url);
         if (audioInFlight.has(key)) return audioInFlight.get(key);
         const request = (async () => {
+            const tStore0 = Date.now();
             const saved = await storedAudio(key, s).catch(() => null);
+            _ttsDiag.lastStoreMs = Date.now() - tStore0;
             if (saved) return saved;
             let made = null;
             const url = await tts(s.text, { ...s.voice }, s.temperature, s.seed, synthesisSettings(s), blob => { made = blob; });
@@ -4730,8 +4753,10 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     async function generateAllAudio(guard = () => true) {
         const source = segments, generation = audioGeneration;
         let cursor = 0, done = 0;
-        // 긴 퍼스트 메시지 등에서 동시 다발 PCM 디코딩으로 인한 WebView/Risu 재부팅 방지를 위해 동시 워커 2개 제한 + GC 양보
-        const workers = Math.min(2, audioRequestLimit(), source.length);
+        // PCM 디코딩은 _volDecodeQueue에서 1건씩 직렬 격리되므로 PC에서는 설정된 동시 요청 수(audioRequestLimit)를 그대로 활용하고 모바일만 보수적으로 제한
+        const isMobileUv = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        const maxWorkers = isMobileUv ? Math.min(3, audioRequestLimit()) : audioRequestLimit();
+        const workers = Math.min(maxWorkers, source.length);
         await Promise.all(Array.from({ length:workers }, async () => {
             while (source === segments && generation === audioGeneration && guard() && cursor < source.length) {
                 const i = cursor++;
@@ -4863,12 +4888,19 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 response_format: "mp3"
             };
         } else {
+            const fishModelName = String(settings.apiModel || "s3-pro-free").trim();
+            const isS3Free = fishModelName === "s3-pro-free";
+            const safeSpeed = isS3Free ? 1 : voice.speed;
             body = {
                 text: addPause(text, settings), reference_id: voice.modelId, format: "mp3", mp3_bitrate: fishBitrate(settings.mp3Bitrate),
-                latency: FISH_LATENCY.includes(settings.latency) ? settings.latency : "balanced", normalize: settings.normalize, streaming: settings.streaming,
+                latency: FISH_LATENCY.includes(settings.latency) ? settings.latency : "balanced", normalize: settings.normalize,
                 temperature: temp, top_p: voice.topP,
-                prosody: { speed: voice.speed, normalize_loudness: settings.normalizeLoudness !== false }
+                prosody: { speed: safeSpeed, normalize_loudness: settings.normalizeLoudness !== false }
             };
+            const targetLangHint = G.autoTranslate !== false ? String(G.targetLang || '').trim().toLowerCase() : '';
+            if (targetLangHint === 'ja' || targetLangHint === 'en' || targetLangHint === 'zh' || targetLangHint === 'ko') {
+                body.language = targetLangHint;
+            }
             if (settings.chunkLength != null) {
                 const cl = Math.round(Number(settings.chunkLength));
                 if (Number.isFinite(cl) && cl >= 100 && cl <= 300) body.chunk_length = cl;
@@ -4878,7 +4910,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 if (Number.isInteger(n)) body.seed = n;
             }
             const dict = pronunciationItems(settings.pronunciationDict);
-            if (dict.length) body.pronunciation_dictionary = [{ items: dict }];
+            if (dict.length) {
+                const spokenLower = String(body.text || '').toLowerCase();
+                const matchedDict = dict.filter(it => spokenLower.includes(it.key.toLowerCase()));
+                if (matchedDict.length) body.pronunciation_dictionary = [{ items: matchedDict }];
+            }
         }
 
         const headers = {
@@ -4892,17 +4928,40 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         // query parameters or authentication credentials.
         let endpointHost = "주소 확인 불가";
         try { endpointHost = new URL(endpoint).host; } catch (_) {}
+        const _reqModel = isOpenRouter ? (settings.openRouterModel || "openrouter") : (headers["model"] || "s3-pro-free");
+        _ttsDiag.lastModel = _reqModel;
+        const _tApi0 = Date.now();
         let res;
-        try {
-            res = await api.nativeFetch(endpoint, {
-                method: "POST",
-                headers: headers,
-                body: JSON.stringify(body)
-            });
-        } catch (error) {
-            throw new Error("[TTS " + providerName + "] POST " + endpointHost +
-                " 네트워크 요청 실패: " + String(error?.message || error));
+        const _payloadJson = JSON.stringify(body);
+        const _maxTransientRetries = 2;
+        for (let _attempt = 0; ; _attempt++) {
+            try {
+                res = await api.nativeFetch(endpoint, {
+                    method: "POST",
+                    headers: headers,
+                    body: _payloadJson
+                });
+            } catch (error) {
+                _ttsDiag.lastApiMs = Date.now() - _tApi0;
+                _ttsDiag.lastErr = "네트워크 오류: " + String(error?.message || error).slice(0, 80);
+                throw new Error("[TTS " + providerName + "] POST " + endpointHost +
+                    " 네트워크 요청 실패: " + String(error?.message || error));
+            }
+            _ttsDiag.lastStatus = res.status || 0;
+            if (!res.ok && (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && _attempt < _maxTransientRetries) {
+                _ttsDiag.retryCount++;
+                _ttsDiag.lastErr = `HTTP ${res.status} 재시도 중 (${_attempt + 1}/${_maxTransientRetries})`;
+                let waitMs = _attempt === 0 ? 1200 : 2600;
+                try {
+                    const ra = Number(res.headers?.get?.("retry-after"));
+                    if (Number.isFinite(ra) && ra > 0) waitMs = Math.min(8000, Math.max(800, ra * 1000));
+                } catch (_) { }
+                await new Promise(r => setTimeout(r, waitMs));
+                continue;
+            }
+            break;
         }
+        const _tHeadersDone = Date.now();
         if (!res.ok) {
             let reason = "";
             try {
@@ -4999,10 +5058,16 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             } catch (e) { }
         }
         const buf = await res.arrayBuffer();
+        const _tBodyDone = Date.now();
+        _ttsDiag.lastApiMs = _tBodyDone - _tApi0;
+        _ttsDiag.lastReadMs = _tBodyDone - _tHeadersDone;
+        try {
+            console.info(`[TTS 타이밍] model=${_reqModel} status=${res.status} headers=${_tHeadersDone - _tApi0}ms body=${_tBodyDone - _tHeadersDone}ms total=${_tBodyDone - _tApi0}ms bytes=${buf.byteLength}`);
+        } catch (_) { }
         const blob = new Blob([buf], { type:"audio/mpeg" });
         const url = URL.createObjectURL(blob);
         audioBlobRegistry.set(url, blob);
-        if (settings.matchVoiceVolume !== false) await prepareAudioVolume(url, blob);
+        if (settings.matchVoiceVolume !== false) void prepareAudioVolume(url, blob, false).catch(() => {});
         if (keep) keep(blob);
         return url;
     }
@@ -5052,13 +5117,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 cacheKeys[i] = requestKey;
                 uploaded[i] = false;
                 poolPut(segKey(s), url, false);
+                _ttsDiag.okCount++;
                 mark(i, "✅");
 
             } else {
+                _ttsDiag.failCount++;
+                _ttsDiag.lastErr = "빈 오디오 응답";
                 mark(i, "❌");
                 logError(new Error("API에서 유효한 음성을 반환하지 않았습니다."));
             }
         } catch (e) {
+            _ttsDiag.failCount++;
+            _ttsDiag.lastErr = String(e?.message || e || "오류").replace(/^\[TTS [^\]]+\]\s*/i, "").slice(0, 90);
             if (isCurrent()) { mark(i, "❌"); logError(e); }
         } finally {
             if (timeoutId !== null) clearTimeout(timeoutId);
@@ -5203,33 +5273,66 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const gain = Math.min(8, .1 / rms, peak > 0 ? .95 / peak : 1);
         return {gain, peak, rms, wave:analyzeSpeechTiming(frames, buffer.sampleRate, frameSize)};
     }
-    let _volDecodeChain = Promise.resolve();
-    async function prepareAudioVolume(url, blob = null) {
-        if (!url || streamingAudioUrls.has(url)) return null;
-        if (G.matchVoiceVolume === false) return null;
-        if (audioVolumeStats.has(url)) return audioVolumeStats.get(url);
-        if (audioVolumeJobs.has(url)) return audioVolumeJobs.get(url);
-        const job = (_volDecodeChain = _volDecodeChain.catch(() => {}).then(async () => {
+    const _volDecodeQueue = [];
+    let _volDecodeRunning = false;
+    function _drainVolDecodeQueue() {
+        if (_volDecodeRunning || !_volDecodeQueue.length) return;
+        _volDecodeRunning = true;
+        const item = _volDecodeQueue.shift();
+        (async () => {
             try {
+                if (!item || !item.url || streamingAudioUrls.has(item.url) || G.matchVoiceVolume === false) {
+                    item?.resolve(null);
+                    return;
+                }
+                if (audioVolumeStats.has(item.url)) {
+                    item.resolve(audioVolumeStats.get(item.url));
+                    return;
+                }
+                const srcBlob = item.blob || audioBlobRegistry.get(item.url) || null;
+                if (!srcBlob && /^blob:/i.test(item.url) && !audioBlobRegistry.has(item.url)) {
+                    item.resolve(null);
+                    return;
+                }
                 const AC = window.AudioContext || window.webkitAudioContext;
-                if (!AC) return null;
+                if (!AC) { item.resolve(null); return; }
                 if (!actx) actx = new AC();
-                const bytes = blob ? await blob.arrayBuffer() : await (await fetch(url)).arrayBuffer();
+                const bytes = srcBlob ? await srcBlob.arrayBuffer() : await (await fetch(item.url)).arrayBuffer();
                 const buffer = await actx.decodeAudioData(bytes);
                 const stats = analyzeAudioVolume(buffer);
-                if (audioVolumeStats.size >= 40) {
+                if (audioVolumeStats.size >= 80) {
                     const firstKey = audioVolumeStats.keys().next().value;
                     if (firstKey !== undefined) audioVolumeStats.delete(firstKey);
                 }
-                audioVolumeStats.set(url, stats);
-                return stats;
+                audioVolumeStats.set(item.url, stats);
+                item.resolve(stats);
             } catch (_) {
-                return null;
+                item?.resolve(null);
             } finally {
-                audioVolumeJobs.delete(url);
+                if (item?.url) audioVolumeJobs.delete(item.url);
+                _volDecodeRunning = false;
+                if (_volDecodeQueue.length) setTimeout(_drainVolDecodeQueue, 0);
             }
-        }));
+        })();
+    }
+    async function prepareAudioVolume(url, blob = null, priority = false) {
+        if (!url || streamingAudioUrls.has(url)) return null;
+        if (G.matchVoiceVolume === false) return null;
+        if (audioVolumeStats.has(url)) return audioVolumeStats.get(url);
+        if (audioVolumeJobs.has(url)) {
+            if (priority) {
+                const qIdx = _volDecodeQueue.findIndex(x => x.url === url);
+                if (qIdx > 0) _volDecodeQueue.unshift(_volDecodeQueue.splice(qIdx, 1)[0]);
+            }
+            return audioVolumeJobs.get(url);
+        }
+        let resolveJob;
+        const job = new Promise(res => { resolveJob = res; });
+        const entry = { url, blob, resolve: resolveJob };
         audioVolumeJobs.set(url, job);
+        if (priority) _volDecodeQueue.unshift(entry);
+        else _volDecodeQueue.push(entry);
+        _drainVolDecodeQueue();
         return job;
     }
     function releaseAudioUrl(url) {
@@ -5237,6 +5340,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         audioVolumeStats.delete(url);
         audioVolumeJobs.delete(url);
         audioBlobRegistry.delete(url);
+        const qIdx = _volDecodeQueue.findIndex(x => x.url === url);
+        if (qIdx >= 0) {
+            const removed = _volDecodeQueue.splice(qIdx, 1)[0];
+            try { removed?.resolve(null); } catch (_) {}
+        }
         try { URL.revokeObjectURL(url); } catch (_) {}
     }
     function detachAudioGraph() {
@@ -5373,7 +5481,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const url = await audio;
         if (currentNonce !== _playNonce) return;
         if (!url) { advance(); return; }
-        const analysis = await prepareAudioVolume(url);
+        const analysis = await prepareAudioVolume(url, null, true);
         if (currentNonce !== _playNonce) return;
 
         const s = segments[i], a = new Audio(url);
@@ -5960,6 +6068,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         releaseVnSession();
         void removeReplayButtons();
         void vnRemoveHostUpdateToast();
+        try { if (typeof _syncChatMenuButtons === 'function') void _syncChatMenuButtons(false); } catch (_) { }
     });
 
     /* 채팅 메시지 아래 'TTS' 단추. S2D.VN의 'VN' 단추와 한 묶음([x-s2d-replay-bar])에 넣고,
@@ -14924,29 +15033,84 @@ ${dbgOn ? `
 
     const ic = (c, p) => `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
         fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round">${p}</svg>`;
+    let _chatMenuBtnsOn = false;
+    let _chatMenuBtnIds = [];
+    let _chatMenuSyncBusy = false;
+    let _chatMenuSyncWant = null;
+    const _chatMenuBtnSpecs = [
+        {
+            arg: {
+                id: "hb-lite-btn-fms",
+                name: "하츠보시 프롤로그 선택",
+                icon: ic("#f59e0b", `<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/>`),
+                iconType: "html", location: "chat"
+            },
+            cb: liteOpenFmsSelector
+        },
+        {
+            arg: {
+                id: "hb-lite-btn-settings",
+                name: APP_NAME + " 설정",
+                icon: ic("#ff7a1a", `<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>`),
+                iconType: "html", location: "chat"
+            },
+            cb: async () => {
+                if (!(await isHatsuboshiCard(true))) {
+                    api.alertNormal('하츠보시 학원 캐릭터 카드 전용 플러그인입니다.');
+                    return;
+                }
+                await openSettings();
+            }
+        },
+        {
+            arg: {
+                id: "hb-lite-btn-overlay",
+                name: APP_NAME + " 오버레이",
+                icon: ic("#38bdf8", `<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/>`),
+                iconType: "html", location: "chat"
+            },
+            cb: toggleOverlay
+        }
+    ];
+    _syncChatMenuButtons = async (allowed) => {
+        const want = !!allowed;
+        _chatMenuSyncWant = want;
+        if (_chatMenuSyncBusy) return;
+        _chatMenuSyncBusy = true;
+        try {
+            while (_chatMenuSyncWant !== null) {
+                const target = _chatMenuSyncWant;
+                _chatMenuSyncWant = null;
+                if (target === _chatMenuBtnsOn) continue;
+                if (target) {
+                    const ids = [];
+                    for (const sp of _chatMenuBtnSpecs) {
+                        const res = await api.registerButton(sp.arg, sp.cb);
+                        const rid = (res && typeof res === 'object' && res.id)
+                            ? String(res.id)
+                            : (typeof res === 'string' && res ? res : sp.arg.id);
+                        ids.push(rid);
+                    }
+                    _chatMenuBtnIds = ids;
+                    _chatMenuBtnsOn = true;
+                } else {
+                    const ids = _chatMenuBtnIds.length ? [..._chatMenuBtnIds] : _chatMenuBtnSpecs.map(s => s.arg.id);
+                    for (const rid of ids) {
+                        try { await api.unregisterUIPart(rid); } catch (_) { }
+                    }
+                    _chatMenuBtnIds = [];
+                    _chatMenuBtnsOn = false;
+                }
+            }
+        } catch (e) {
+            logError('[채팅 메뉴 버튼 동기화]', e);
+        } finally {
+            _chatMenuSyncBusy = false;
+        }
+    };
     try {
         await setupOverlay();
-        await api.registerButton({
-            name: "하츠보시 프롤로그 선택",
-            icon: ic("#f59e0b", `<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/>`),
-            iconType: "html", location: "chat"
-        }, liteOpenFmsSelector);
-        await api.registerButton({
-            name: APP_NAME + " 설정",
-            icon: ic("#ff7a1a", `<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>`),
-            iconType: "html", location: "chat"
-        }, async () => {
-            if (!(await isHatsuboshiCard(true))) {
-                api.alertNormal('하츠보시 학원 캐릭터 카드 전용 플러그인입니다.');
-                return;
-            }
-            await openSettings();
-        });
-        await api.registerButton({
-            name: APP_NAME + " 오버레이",
-            icon: ic("#38bdf8", `<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/>`),
-            iconType: "html", location: "chat"
-        }, toggleOverlay);
+        await _syncChatMenuButtons(await isHatsuboshiCard(true));
         await api.registerSetting(APP_LABEL + " 설정", openSettings, "🌟", "html", "hatsuboshi-lite-v2");
     } catch (e) { logError(e); }
 
@@ -15002,6 +15166,16 @@ ${dbgOn ? `
             }
         ],
         plugin: [
+            {
+                version: 'VLP.2.0.2',
+                date: '2027-01-01',
+                title: 'TTS 생성 속도 개선 · Fish s3-pro-free 규격/재시도 · 채팅 메뉴 버튼 동적 표시',
+                items: [
+                    '전체 음성 미리 생성 워커 확장(PC 5병렬 / 모바일 최대 3) 및 음량 분석(_volDecodeQueue) 비동기 우선순위 큐 분리',
+                    '번역 캐시 전체 채팅 IPC 중복 호출 제거(턴당 최대 1회), 오디오 인덱스 쓰기 250ms 디바운스, 발음사전 온디맨드 필터링',
+                    'Fish Audio POST /v1/tts 규격 정합화(s3-pro-free 속도 1 안전 고정 · language 힌트 · HTTP 429/502/503/504 백오프 재시도) 및 카드별 채팅 메뉴 버튼 동적 등록'
+                ]
+            },
             {
                 version: 'VLP.2.0.1',
                 date: '2026-12-30',
