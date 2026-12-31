@@ -1,25 +1,24 @@
 {
-  "plugin": "2.0.2",
-  "pluginLabel": "VMP.2.0.2",
-  "litePlugin": "2.0.3",
-  "litePluginLabel": "VLP.2.0.3",
+  "plugin": "2.0.3",
+  "pluginLabel": "VMP.2.0.3",
+  "litePlugin": "2.0.4",
+  "litePluginLabel": "VLP.2.0.4",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
-  "note": "Fish s3-pro-free 좀비 타임아웃·중복 발사 수정(120초·AbortController·지연 복구) · 적응형 동시성 조절 · 모바일 내장 로그 타이밍 진단",
+  "note": "Base64 음성 캐시 전환(ArrayBuffer detached 해결) · s3-pro-free 모바일/PC 4병렬 확장 · VN_PRESET_ONLY_EPS 부팅 오류 수정",
   "changes": [
-    "TTS 타임아웃 60초 → 120초 상향 및 api.nativeFetch AbortController 실제 요청 중단 연동(구버전 RisuAI 자동 폴백 포함)",
-    "실제 서버 진행 수(liveServerReqs) 추적으로 좀비 요청 누적·5슬롯 한도 초과 차단 및 타임아웃 뒤 도착한 정상 음성 캐시 복구",
-    "s3-pro-free 적응형 동시성 조절(모바일 2 / PC 3 기본 · 429/지연 시 자동 감속 · 쾌적 시 원복) 및 429 지터 백오프 3회 보강",
-    "모바일 내장 로그 창 타이밍(대기+수신)·재시도 기록 추가, VN 게이트 대기/수신 분리 표시 및 비동작 전송 취소 버튼 정리"
+    "로컬 저장 음성 포맷을 Uint8Array에서 Base64 문자열(b64:)로 전환해 RisuAI v3 postMessage ArrayBuffer detached 캐시 읽기 실패 원천 차단 및 손상 구저장본 자동 정리",
+    "부팅 직후 prepareChatSegments에서 발생하던 VN_PRESET_ONLY_EPS TDZ ReferenceError 수정(var 전환 및 안전 가드)",
+    "s3-pro-free 동시 요청 상한을 모바일·PC 공통 4건으로 확장하고, 정상 60초 대기 시 불필요한 자동 감속/2→2 중복 로그 제거(실제 429·타임아웃 시에만 감속 후 3연속 성공 시 복구)"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
-  "liteNote": "Fish s3-pro-free 좀비 타임아웃·중복 발사 수정(120초·AbortController·지연 복구) · 적응형 동시성 조절 · 모바일 내장 로그 타이밍 진단",
+  "liteNote": "Base64 음성 캐시 전환(ArrayBuffer detached 해결) · s3-pro-free 모바일/PC 4병렬 확장 · 부팅 TDZ 오류 수정",
   "liteChanges": [
-    "TTS 타임아웃 60초 → 120초 상향 및 api.nativeFetch AbortController 실제 요청 중단 연동(구버전 RisuAI 자동 폴백 포함)",
-    "실제 서버 진행 수(liveServerReqs) 추적으로 좀비 요청 누적 차단 및 타임아웃 뒤 도착한 정상 음성 캐시 복구",
-    "s3-pro-free 적응형 동시성 조절(모바일 2 / PC 3 기본 · 429/지연 시 자동 감속 · 쾌적 시 원복), 429 지터 백오프 3회 및 모바일 내장 로그 타이밍 기록 추가"
+    "로컬 저장 음성 포맷을 Uint8Array에서 Base64 문자열(b64:)로 전환해 RisuAI v3 postMessage ArrayBuffer detached 캐시 읽기 실패 원천 차단 및 손상 구저장본 자동 정리",
+    "부팅 직후 prepareChatSegments에서 발생하던 VN_PRESET_ONLY_EPS TDZ ReferenceError 수정",
+    "s3-pro-free 동시 요청 상한을 모바일·PC 공통 4건으로 확장하고 실제 429·타임아웃 시에만 자동 감속하도록 개선"
   ]
 }

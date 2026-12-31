@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN M@X
 //@api 3.0
-//@version 2.0.2
+//@version 2.0.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 V2 M@X 비주얼 노벨(VN) + TTS 올인원 플러그인 (VMP.2.0.2). TTS 120초 타임아웃·AbortController 좀비 요청 차단·지연 복구·s3-pro-free 적응형 동시성·모바일 로그 진단, 원격 에셋·글노덮 스트리밍, 19인 사복(.cs) 지원.
+//@description 하츠보시 학원 V2 M@X 비주얼 노벨(VN) + TTS 올인원 플러그인 (VMP.2.0.3). Base64 음성 캐시(detached 오류 해결)·s3-pro-free 모바일/PC 4병렬·120초 타임아웃·AbortController·부팅 TDZ 수정, 원격 에셋·글노덮 스트리밍 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VMP.2.0.2";
+    const VERSION = "VMP.2.0.3";
     const APP_NAME = "하츠보시 VN M@X";
-    const APP_LABEL = "하츠보시 VN M@X VMP.2.0.2";
+    const APP_LABEL = "하츠보시 VN M@X VMP.2.0.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -3329,8 +3329,33 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             catch (e) { logError('[번역 저장 실패]', e); }
         }, 250));
     }
+    function _bytesToB64(u8) {
+        let bin = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < u8.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+        }
+        return 'b64:' + btoa(bin);
+    }
+    function _b64ToBytes(str) {
+        const raw = str.startsWith('b64:') ? str.slice(4)
+            : (str.startsWith('data:') ? str.slice(str.indexOf(',') + 1) : str);
+        const bin = atob(raw);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
     function storedBytes(value) {
         if (!value) return null;
+        if (typeof value === 'string') {
+            if (value.startsWith('b64:') || value.startsWith('data:audio/')) {
+                try {
+                    const out = _b64ToBytes(value);
+                    return out.byteLength >= 64 ? out : null;
+                } catch (_) { return null; }
+            }
+            return null;
+        }
         if (ArrayBuffer.isView(value)) return value.byteLength >= 64 ? value : null;
         if (Object.prototype.toString.call(value) === '[object ArrayBuffer]') return value.byteLength >= 64 ? value : null;
         if (typeof Blob !== 'undefined' && value instanceof Blob) return value.size >= 64 ? value : null;
@@ -3361,7 +3386,15 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         let bytes = null;
         if (index?.audio[h]) {
             try { bytes = storedBytes(await st.getItem('s2dtts_au_' + h)); }
-            catch (e) { logError('[저장된 음성 읽기 실패]', e); }
+            catch (e) {
+                if (/detached/i.test(String(e?.message || e))) {
+                    delete index.audio[h];
+                    saveStoreIndexSoon();
+                    void st.removeItem('s2dtts_au_' + h).catch(() => {});
+                } else {
+                    logError('[저장된 음성 읽기 실패]', e);
+                }
+            }
         }
         // exact segKey 해시가 안 맞더라도(업데이트·설정 미세 변경·리롤 등), 해당 턴 메타(s2dtts_meta_)에 할당된 auHash로 저장본 역추적 복구!
         if (!bytes && seg?.storeKey) {
@@ -3375,7 +3408,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                     try {
                         const alt = storedBytes(await st.getItem('s2dtts_au_' + matched.auHash));
                         if (alt) { bytes = alt; h = matched.auHash; }
-                    } catch (_) { }
+                    } catch (e) {
+                        if (/detached/i.test(String(e?.message || e))) {
+                            void st.removeItem('s2dtts_au_' + matched.auHash).catch(() => {});
+                        }
+                    }
                 }
             }
         }
@@ -3410,7 +3447,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const h = storeHash(key);
         try {
             const bytes = new Uint8Array(await blob.arrayBuffer()), size = bytes.byteLength;
-            await (await storeApi()).setItem('s2dtts_au_' + h, bytes);
+            await (await storeApi()).setItem('s2dtts_au_' + h, _bytesToB64(bytes));
             storeForgotten.delete(h);
             index.audio[h] = storeKey ? [size, Date.now(), storeKey] : [size, Date.now()];
             saveStoreIndexSoon(false);
@@ -4678,28 +4715,29 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     function effectiveAudioRequestLimit() {
         const base = audioRequestLimit();
         const isMobileUv = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-        const platformMax = isMobileUv ? Math.min(3, base) : base;
+        const platformMax = isMobileUv ? Math.min(4, base) : base;
         const modelName = G.provider === 'openrouter' ? String(G.openRouterModel || '') : String(G.apiModel || 's3-pro-free');
         const modelCap = (G.provider !== 'openrouter' && modelName === 's3-pro-free')
-            ? Math.min(platformMax, isMobileUv ? 2 : 3)
+            ? Math.min(platformMax, 4)
             : platformMax;
         return _ttsDiag.adaptiveCap != null ? Math.max(1, Math.min(modelCap, _ttsDiag.adaptiveCap)) : modelCap;
     }
     function _ttsStepDownConcurrency(reason) {
         _ttsFastStreak = 0;
         const cur = effectiveAudioRequestLimit();
-        const next = reason === '429' ? Math.max(1, cur - 1) : Math.max(1, Math.min(cur, 2));
-        if (_ttsDiag.adaptiveCap === null || next < _ttsDiag.adaptiveCap) {
+        const next = Math.max(1, cur - 1);
+        if (next < cur && (_ttsDiag.adaptiveCap === null || next < _ttsDiag.adaptiveCap)) {
             _ttsDiag.adaptiveCap = next;
             logInfo(`[TTS 자동조절] ${reason} 감지 → 동시 요청 상한 ${cur}→${next}건`);
         }
     }
     function _ttsRecordSpeed(totalMs) {
-        if (totalMs >= 35000) {
+        const isS3Free = G.provider !== 'openrouter' && String(G.apiModel || 's3-pro-free') === 's3-pro-free';
+        if (!isS3Free && totalMs >= 35000) {
             _ttsStepDownConcurrency(`응답 지연(${(totalMs / 1000).toFixed(0)}초)`);
             return;
         }
-        if (totalMs > 0 && totalMs < 15000) {
+        if (totalMs > 0 && (isS3Free || totalMs < 15000)) {
             _ttsFastStreak++;
             if (_ttsDiag.adaptiveCap != null && _ttsFastStreak >= 3) {
                 _ttsFastStreak = 0;
@@ -4709,7 +4747,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 if (eff <= prev) {
                     _ttsDiag.adaptiveCap = null;
                 } else {
-                    logInfo(`[TTS 자동조절] 응답 쾌적(${(totalMs / 1000).toFixed(1)}초) → 동시 상한 ${prev}→${eff}건`);
+                    logInfo(`[TTS 자동조절] 연속 성공 복구(${(totalMs / 1000).toFixed(1)}초) → 동시 상한 ${prev}→${eff}건`);
                     setTimeout(() => { void processQueue(); }, 0);
                 }
             }
@@ -4862,7 +4900,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         let cursor = 0, done = 0;
         // PCM 디코딩은 _volDecodeQueue에서 1건씩 직렬 격리되므로 PC에서는 설정된 동시 요청 수(audioRequestLimit)를 그대로 활용하고 모바일만 보수적으로 제한
         const isMobileUv = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-        const maxWorkers = isMobileUv ? Math.min(3, audioRequestLimit()) : audioRequestLimit();
+        const maxWorkers = isMobileUv ? Math.min(4, audioRequestLimit()) : audioRequestLimit();
         const workers = Math.min(maxWorkers, source.length);
         await Promise.all(Array.from({ length:workers }, async () => {
             while (source === segments && generation === audioGeneration && guard() && cursor < source.length) {
@@ -5915,7 +5953,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     }
     async function prepareChatSegments(snapshot, preload = true) {
         if (!isTtsSystemEnabled() || !(await isHatsuboshiCard())) return [];
-        if (typeof vnDetectStartEpisodeId === 'function' && typeof VN_PRESET_ONLY_EPS !== 'undefined') {
+        if (typeof vnDetectStartEpisodeId === 'function' && VN_PRESET_ONLY_EPS && typeof VN_PRESET_ONLY_EPS.has === 'function') {
             const spId = vnDetectStartEpisodeId(snapshot?.latest?.data || '');
             if (spId && VN_PRESET_ONLY_EPS.has(spId)) return [];
         }
@@ -25146,6 +25184,16 @@ ${prodBannerHtml}
         ],
         plugin: [
             {
+                version: 'VMP.2.0.3',
+                date: '2027-01-01',
+                title: 'Base64 음성 캐시(detached 오류 해결) · s3-pro-free 4병렬 · 부팅 TDZ 오류 수정',
+                items: [
+                    '로컬 저장 음성 포맷을 Uint8Array에서 Base64 문자열(b64:)로 전환해 RisuAI v3 postMessage ArrayBuffer detached 캐시 읽기 오류 원천 차단 및 손상 구저장본 자동 정리',
+                    '초기 로드 시 prepareChatSegments에서 발생하던 VN_PRESET_ONLY_EPS TDZ ReferenceError 수정(var 선언 및 안전 가드)',
+                    's3-pro-free 동시 요청 상한을 모바일·PC 공통 4건으로 확장하고, 정상 대기 시 불필요한 자동 감속/중복 로그 제거(실제 429/타임아웃 시에만 감속)'
+                ]
+            },
+            {
                 version: 'VMP.2.0.2',
                 date: '2027-01-01',
                 title: 'Fish s3-pro-free 좀비 타임아웃·중복 발사 수정 · 적응형 동시성 · 모바일 로그 진단',
@@ -27054,7 +27102,7 @@ ${prodBannerHtml}
 
     /* ══ V1.3.5 #15 시작 에피소드 전용 TTS 프리셋 엔진 (R2 연동 · TTS 마스터 토글 연동) ══ */
     const VN_TTS_PRESET_BASE = `${VN_R2_BASE}/tts-preset`;
-    const VN_PRESET_ONLY_EPS = new Set(['c1_1', 'c1_2', 'c1_3', 'c1_4', 'c1_5']); // 프리셋 전용 시작 에피소드 (API 생성 완전 생략 · 프리셋만 재생)
+    var VN_PRESET_ONLY_EPS = new Set(['c1_1', 'c1_2', 'c1_3', 'c1_4', 'c1_5']); // 프리셋 전용 시작 에피소드 (API 생성 완전 생략 · 프리셋만 재생)
     let _vnPresetManifest = null; // null=미로드/실패, object=매니페스트
     let _vnPresetManifestPromise = null;
     let _vnPresetManifestFailAt = 0;
