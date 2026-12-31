@@ -1,17 +1,17 @@
 //@name Hatsuboshi.Lite
 //@display-name 하츠보시 LiTE
 //@api 3.0
-//@version 2.0.2
+//@version 2.0.3
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 LiTE GitHub
-//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.2). M@X 풀 TTS 엔진(병렬 생성·비동기 음량 큐·Fish s3-pro-free 규격/재시도) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 + LiTE 전용 업데이트 토스트 지원.
+//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.3). M@X 풀 TTS 엔진(120초 타임아웃·AbortController 좀비 차단·지연 복구·s3-pro-free 적응형 동시성·모바일 로그 진단) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VLP.2.0.2";
+    const VERSION = "VLP.2.0.3";
     const APP_NAME = "하츠보시 LiTE";
-    const APP_LABEL = "하츠보시 LiTE VLP.2.0.2";
+    const APP_LABEL = "하츠보시 LiTE VLP.2.0.3";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -25,6 +25,22 @@
             return String(a);
         }).join(" ");
         _logText = `[${new Date().toLocaleTimeString()}] ${msg}\n` + _logText;
+        if (_logText.length > 5000) _logText = _logText.substring(0, 5000) + "...";
+        try {
+            if (typeof _isNative !== 'undefined' && _isNative && typeof _rootDoc !== 'undefined' && _rootDoc) {
+                const lc = _rootDoc.getElementById("ovl-log-content");
+                if (lc) lc.textContent = _logText;
+            } else if (typeof _rootDoc !== 'undefined' && _rootDoc && typeof _rootDoc.querySelector === 'function') {
+                _rootDoc.querySelector("#ovl-log-content").then(lc => { if (lc) lc.setTextContent(_logText); }).catch(() => { });
+            }
+            if (typeof document !== 'undefined') {
+                const cfgLc = document.getElementById("cfg-log-content");
+                if (cfgLc) cfgLc.textContent = _logText;
+            }
+        } catch (e) { }
+    }
+    function logInfo(msg) {
+        _logText = `[${new Date().toLocaleTimeString()}] ${String(msg || '')}\n` + _logText;
         if (_logText.length > 5000) _logText = _logText.substring(0, 5000) + "...";
         try {
             if (typeof _isNative !== 'undefined' && _isNative && typeof _rootDoc !== 'undefined' && _rootDoc) {
@@ -4643,24 +4659,105 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             retiredAudioUrls.delete(url);
         }
     }
-    const _ttsDiag = { lastStoreMs: 0, lastApiMs: 0, lastReadMs: 0, lastModel: '', lastStatus: 0, lastErr: '', failCount: 0, okCount: 0, retryCount: 0 };
+    const TTS_TIMEOUT_MS = 120000;
+    let _nativeFetchSupportsSignal = true;
+    const audioControllers = new Map();
+    const _ttsDiag = { lastStoreMs: 0, lastApiMs: 0, lastHeadersMs: 0, lastReadMs: 0, lastModel: '', lastStatus: 0, lastErr: '', failCount: 0, okCount: 0, retryCount: 0, liveServerReqs: 0, adaptiveCap: null };
+    let _ttsFastStreak = 0;
     function _resetTtsDiag() {
-        _ttsDiag.lastStoreMs = 0; _ttsDiag.lastApiMs = 0; _ttsDiag.lastReadMs = 0;
+        _ttsDiag.lastStoreMs = 0; _ttsDiag.lastApiMs = 0; _ttsDiag.lastHeadersMs = 0; _ttsDiag.lastReadMs = 0;
         _ttsDiag.lastStatus = 0; _ttsDiag.lastErr = ''; _ttsDiag.failCount = 0; _ttsDiag.okCount = 0; _ttsDiag.retryCount = 0;
+    }
+    function effectiveAudioRequestLimit() {
+        const base = audioRequestLimit();
+        const isMobileUv = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        const platformMax = isMobileUv ? Math.min(3, base) : base;
+        const modelName = G.provider === 'openrouter' ? String(G.openRouterModel || '') : String(G.apiModel || 's3-pro-free');
+        const modelCap = (G.provider !== 'openrouter' && modelName === 's3-pro-free')
+            ? Math.min(platformMax, isMobileUv ? 2 : 3)
+            : platformMax;
+        return _ttsDiag.adaptiveCap != null ? Math.max(1, Math.min(modelCap, _ttsDiag.adaptiveCap)) : modelCap;
+    }
+    function _ttsStepDownConcurrency(reason) {
+        _ttsFastStreak = 0;
+        const cur = effectiveAudioRequestLimit();
+        const next = reason === '429' ? Math.max(1, cur - 1) : Math.max(1, Math.min(cur, 2));
+        if (_ttsDiag.adaptiveCap === null || next < _ttsDiag.adaptiveCap) {
+            _ttsDiag.adaptiveCap = next;
+            logInfo(`[TTS 자동조절] ${reason} 감지 → 동시 요청 상한 ${cur}→${next}건`);
+        }
+    }
+    function _ttsRecordSpeed(totalMs) {
+        if (totalMs >= 35000) {
+            _ttsStepDownConcurrency(`응답 지연(${(totalMs / 1000).toFixed(0)}초)`);
+            return;
+        }
+        if (totalMs > 0 && totalMs < 15000) {
+            _ttsFastStreak++;
+            if (_ttsDiag.adaptiveCap != null && _ttsFastStreak >= 3) {
+                _ttsFastStreak = 0;
+                const prev = effectiveAudioRequestLimit();
+                _ttsDiag.adaptiveCap = prev + 1;
+                const eff = effectiveAudioRequestLimit();
+                if (eff <= prev) {
+                    _ttsDiag.adaptiveCap = null;
+                } else {
+                    logInfo(`[TTS 자동조절] 응답 쾌적(${(totalMs / 1000).toFixed(1)}초) → 동시 상한 ${prev}→${eff}건`);
+                    setTimeout(() => { void processQueue(); }, 0);
+                }
+            }
+        } else {
+            _ttsFastStreak = 0;
+        }
+    }
+    function _abortableSleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+            if (signal?.aborted) {
+                const ae = new Error('TTS 요청이 취소되었습니다.'); ae.name = 'AbortError';
+                reject(ae); return;
+            }
+            const t = setTimeout(() => {
+                if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+                resolve();
+            }, ms);
+            const onAbort = () => {
+                clearTimeout(t);
+                const ae = new Error('TTS 요청이 취소되었습니다.'); ae.name = 'AbortError';
+                reject(ae);
+            };
+            if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        });
     }
     function requestAudio(s) {
         const key = segKey(s);
         if (audioPool[key]) return Promise.resolve(audioPool[key].url);
         if (audioInFlight.has(key)) return audioInFlight.get(key);
+        const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+        if (ctrl) audioControllers.set(key, ctrl);
         const request = (async () => {
             const tStore0 = Date.now();
             const saved = await storedAudio(key, s).catch(() => null);
             _ttsDiag.lastStoreMs = Date.now() - tStore0;
             if (saved) return saved;
             let made = null;
-            const url = await tts(s.text, { ...s.voice }, s.temperature, s.seed, synthesisSettings(s), blob => { made = blob; });
-            if (url && made) void rememberAudio(key, made, s.storeKey || '');
-            return url;
+            _ttsDiag.liveServerReqs++;
+            let slotReleased = false;
+            const releaseServerSlot = () => {
+                if (slotReleased) return;
+                slotReleased = true;
+                _ttsDiag.liveServerReqs = Math.max(0, _ttsDiag.liveServerReqs - 1);
+                setTimeout(() => { void processQueue(); }, 0);
+            };
+            const slotGuardTimer = setTimeout(releaseServerSlot, TTS_TIMEOUT_MS + 45000);
+            try {
+                const url = await tts(s.text, { ...s.voice }, s.temperature, s.seed, synthesisSettings(s), blob => { made = blob; }, ctrl ? ctrl.signal : null);
+                if (url && made) void rememberAudio(key, made, s.storeKey || '');
+                return url;
+            } finally {
+                clearTimeout(slotGuardTimer);
+                if (audioControllers.get(key) === ctrl) audioControllers.delete(key);
+                releaseServerSlot();
+            }
         })().then(url => {
             if (url && audioInFlight.get(key) === request &&
                 segments.some(current => isSpeechReady(current) && segKey(current) === key))
@@ -4670,6 +4767,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         audioInFlight.set(key, request);
         void request.finally(() => {
             if (audioInFlight.get(key) === request) audioInFlight.delete(key);
+            if (audioControllers.get(key) === ctrl) audioControllers.delete(key);
         }).catch(() => {});
         return request;
     }
@@ -4713,6 +4811,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const s = segments[i];
         if (s) {
             const key = cacheKeys[i] || segKey(s);
+            const ctrl = audioControllers.get(key);
+            if (ctrl) { try { ctrl.abort(); } catch (_) { } audioControllers.delete(key); }
             poolDrop(key);
             if (forget) forgetStoredAudio(key);
         }
@@ -4873,7 +4973,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         return out;
     }
     const deadFishModelIds = new Set();
-    async function tts(text, voice, temp, seed, settings = G, keep = null) {
+    async function tts(text, voice, temp, seed, settings = G, keep = null, abortSignal = null) {
         text = sanitizeEmotionTags(text, settings.direction || directionStyle());
         const isOpenRouter = settings.provider === "openrouter";
         const apiKey = isOpenRouter ? G.openRouterApiKey : G.apiKey;
@@ -4933,15 +5033,37 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const _tApi0 = Date.now();
         let res;
         const _payloadJson = JSON.stringify(body);
-        const _maxTransientRetries = 2;
+        const _maxTransientRetries = 3;
+        let _retryAttempts = 0;
         for (let _attempt = 0; ; _attempt++) {
+            _retryAttempts = _attempt;
+            if (abortSignal?.aborted) {
+                const ae = new Error('TTS 요청이 취소되었습니다.'); ae.name = 'AbortError';
+                throw ae;
+            }
             try {
-                res = await api.nativeFetch(endpoint, {
+                const fetchOpts = {
                     method: "POST",
                     headers: headers,
                     body: _payloadJson
-                });
+                };
+                if (abortSignal && _nativeFetchSupportsSignal) fetchOpts.signal = abortSignal;
+                try {
+                    res = await api.nativeFetch(endpoint, fetchOpts);
+                } catch (sigErr) {
+                    if (fetchOpts.signal && !abortSignal.aborted && /clone|AbortSignal|DataCloneError/i.test(String(sigErr?.name || '') + ' ' + String(sigErr?.message || sigErr))) {
+                        _nativeFetchSupportsSignal = false;
+                        delete fetchOpts.signal;
+                        res = await api.nativeFetch(endpoint, fetchOpts);
+                    } else {
+                        throw sigErr;
+                    }
+                }
             } catch (error) {
+                if (abortSignal?.aborted || error?.name === 'AbortError') {
+                    const ae = new Error('TTS 요청이 취소되었습니다.'); ae.name = 'AbortError';
+                    throw ae;
+                }
                 _ttsDiag.lastApiMs = Date.now() - _tApi0;
                 _ttsDiag.lastErr = "네트워크 오류: " + String(error?.message || error).slice(0, 80);
                 throw new Error("[TTS " + providerName + "] POST " + endpointHost +
@@ -4950,13 +5072,17 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             _ttsDiag.lastStatus = res.status || 0;
             if (!res.ok && (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && _attempt < _maxTransientRetries) {
                 _ttsDiag.retryCount++;
-                _ttsDiag.lastErr = `HTTP ${res.status} 재시도 중 (${_attempt + 1}/${_maxTransientRetries})`;
-                let waitMs = _attempt === 0 ? 1200 : 2600;
+                if (res.status === 429) _ttsStepDownConcurrency('429');
+                let waitMs = res.status === 429
+                    ? ([2200, 4800, 9000][_attempt] || 9000) + Math.floor(Math.random() * 500)
+                    : ([1500, 3500, 7000][_attempt] || 7000) + Math.floor(Math.random() * 400);
                 try {
                     const ra = Number(res.headers?.get?.("retry-after"));
-                    if (Number.isFinite(ra) && ra > 0) waitMs = Math.min(8000, Math.max(800, ra * 1000));
+                    if (Number.isFinite(ra) && ra > 0) waitMs = Math.min(12000, Math.max(800, ra * 1000));
                 } catch (_) { }
-                await new Promise(r => setTimeout(r, waitMs));
+                _ttsDiag.lastErr = `HTTP ${res.status} 재시도 중 (${_attempt + 1}/${_maxTransientRetries})`;
+                logInfo(`[TTS 재시도] ${_reqModel} HTTP ${res.status} (${_attempt + 1}/${_maxTransientRetries}) · ${(waitMs / 1000).toFixed(1)}초 대기`);
+                await _abortableSleep(waitMs, abortSignal);
                 continue;
             }
             break;
@@ -5059,10 +5185,14 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         }
         const buf = await res.arrayBuffer();
         const _tBodyDone = Date.now();
+        _ttsDiag.lastHeadersMs = _tHeadersDone - _tApi0;
         _ttsDiag.lastApiMs = _tBodyDone - _tApi0;
         _ttsDiag.lastReadMs = _tBodyDone - _tHeadersDone;
+        _ttsRecordSpeed(_ttsDiag.lastApiMs);
         try {
-            console.info(`[TTS 타이밍] model=${_reqModel} status=${res.status} headers=${_tHeadersDone - _tApi0}ms body=${_tBodyDone - _tHeadersDone}ms total=${_tBodyDone - _tApi0}ms bytes=${buf.byteLength}`);
+            const timingLine = `[TTS 타이밍] ${_reqModel} ${res.status} · 대기 ${(_ttsDiag.lastHeadersMs / 1000).toFixed(1)}s + 수신 ${(_ttsDiag.lastReadMs / 1000).toFixed(1)}s = ${(_ttsDiag.lastApiMs / 1000).toFixed(1)}s · ${(buf.byteLength / 1024).toFixed(0)}KB (동시 ${_ttsDiag.liveServerReqs}/${effectiveAudioRequestLimit()})`;
+            console.info(timingLine);
+            if (_ttsDiag.lastApiMs >= 8000 || _retryAttempts > 0) logInfo(timingLine);
         } catch (_) { }
         const blob = new Blob([buf], { type:"audio/mpeg" });
         const url = URL.createObjectURL(blob);
@@ -5073,7 +5203,8 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
     }
 
     async function processQueue() {
-        if (activeReqs >= audioRequestLimit() || reqQueue.length === 0) return;
+        const curCap = effectiveAudioRequestLimit();
+        if (activeReqs >= curCap || _ttsDiag.liveServerReqs >= curCap || reqQueue.length === 0) return;
         let qIdx = reqQueue.findIndex(req => req.isDirect);
         if (qIdx === -1) qIdx = 0;
         const req = reqQueue.splice(qIdx, 1)[0];
@@ -5096,6 +5227,9 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const requestVersion = segmentRequests[i] || 0;
         const requestKey = segKey(s);
         activeReqs++; busy[i] = true; mark(i, "⏳");
+        if (activeReqs < curCap && _ttsDiag.liveServerReqs < curCap && reqQueue.length > 0) {
+            setTimeout(() => { void processQueue(); }, 0);
+        }
         let timeoutId = null, timedOut = false;
         const audioTask = requestAudio(s);
         const isCurrent = () => generation === audioGeneration &&
@@ -5104,12 +5238,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             const url = await Promise.race([
                 audioTask,
                 new Promise((_, reject) => {
-                    timeoutId = setTimeout(() => { timedOut = true; reject(new Error("TTS API 응답 시간이 초과되었습니다.")); }, 60000);
+                    timeoutId = setTimeout(() => {
+                        timedOut = true;
+                        const c = audioControllers.get(requestKey);
+                        if (c) { try { c.abort(); } catch (_) { } }
+                        _ttsStepDownConcurrency('타임아웃');
+                        reject(new Error(`TTS API 응답 시간 초과 (${Math.round(TTS_TIMEOUT_MS / 1000)}초 · ${_ttsDiag.lastModel || G.apiModel || 's3-pro-free'} · 화자: ${s.speaker || '?'})`));
+                    }, TTS_TIMEOUT_MS);
                 })
             ]);
             // Never insert an old response into the new chat's index-based cache.
             if (!isCurrent()) {
-                if (url) retireAudioUrl(url);
+                if (url) poolPut(requestKey, url, false);
                 return;
             }
             if (url) {
@@ -5127,14 +5267,29 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 logError(new Error("API에서 유효한 음성을 반환하지 않았습니다."));
             }
         } catch (e) {
+            if (e?.name === 'AbortError' && !timedOut) return;
             _ttsDiag.failCount++;
             _ttsDiag.lastErr = String(e?.message || e || "오류").replace(/^\[TTS [^\]]+\]\s*/i, "").slice(0, 90);
-            if (isCurrent()) { mark(i, "❌"); logError(e); }
+            if (isCurrent()) {
+                mark(i, "❌");
+                if (timedOut) logInfo(`[TTS 시간초과] ${e?.message || e}`);
+                else logError(e);
+            }
         } finally {
             if (timeoutId !== null) clearTimeout(timeoutId);
             if (timedOut) {
                 if (audioInFlight.get(requestKey) === audioTask) audioInFlight.delete(requestKey);
-                void audioTask.then(url => retireAudioUrl(url)).catch(() => {});
+                void audioTask.then(lateUrl => {
+                    if (!lateUrl) return;
+                    poolPut(requestKey, lateUrl, false);
+                    if (generation === audioGeneration && segments[i] === s && segKey(s) === requestKey && !cache[i]) {
+                        cache[i] = lateUrl;
+                        cacheKeys[i] = requestKey;
+                        uploaded[i] = false;
+                        mark(i, "✅");
+                        logInfo(`[TTS 지연 복구] 타임아웃 뒤 도착한 음성 캐시 저장 (${s.speaker || '?'})`);
+                    }
+                }).catch(() => {});
             }
             if (generation === audioGeneration) {
                 if (requestVersion === (segmentRequests[i] || 0)) {
@@ -5653,6 +5808,9 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         cancelAudioPreload();
         halt();
         audioGeneration++;
+        for (const c of audioControllers.values()) { try { c.abort(); } catch (_) { } }
+        audioControllers.clear();
+        audioInFlight.clear();
         reqQueue = [];
         for (const waiters of Object.values(pendingResolvers)) {
             for (const resolve of waiters) resolve(null);
@@ -13243,6 +13401,8 @@ ${dbgOn ? `
             G.storeAudioMb = numberSetting(document.getElementById("s-store-mb")?.value, 1024, 50, 20480);
             void trimStoredAudio().catch(() => {});
             G.concurrent = audioRequestLimit();
+            _ttsDiag.adaptiveCap = null;
+            _ttsFastStreak = 0;
 
             G.provider = document.getElementById("s-provider").value;
             G.apiKey = document.getElementById("s-key").value.trim();
@@ -15166,6 +15326,16 @@ ${dbgOn ? `
             }
         ],
         plugin: [
+            {
+                version: 'VLP.2.0.3',
+                date: '2027-01-01',
+                title: 'Fish s3-pro-free 좀비 타임아웃·중복 발사 수정 · 적응형 동시성 · 모바일 로그 진단',
+                items: [
+                    'TTS 타임아웃 60초 → 120초 상향 및 api.nativeFetch AbortController 실제 요청 중단 연동(구버전 RisuAI 자동 폴백 포함)',
+                    '실제 서버 진행 수(liveServerReqs) 추적으로 좀비 요청 누적 차단 및 타임아웃 후 늦게 도착한 정상 음성 캐시 복구',
+                    's3-pro-free 적응형 동시성 조절(모바일 2 / PC 3 기본 · 429/지연 시 자동 감속 · 쾌적 시 원복), 429 지터 백오프 3회 및 모바일 내장 로그 타이밍 기록 추가'
+                ]
+            },
             {
                 version: 'VLP.2.0.2',
                 date: '2027-01-01',

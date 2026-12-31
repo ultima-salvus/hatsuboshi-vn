@@ -1,25 +1,25 @@
 {
-  "plugin": "2.0.1",
-  "pluginLabel": "VMP.2.0.1",
-  "litePlugin": "2.0.2",
-  "litePluginLabel": "VLP.2.0.2",
+  "plugin": "2.0.2",
+  "pluginLabel": "VMP.2.0.2",
+  "litePlugin": "2.0.3",
+  "litePluginLabel": "VLP.2.0.3",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
-  "note": "TTS 생성 속도 대폭 개선(병렬 워커 확장·비동기 음량 큐·번역 캐시 IPC 1회화) · Fish s3-pro-free 규격/429·503 자동 재시도 · VN 게이트 실시간 타이밍/오류 진단 표시",
+  "note": "Fish s3-pro-free 좀비 타임아웃·중복 발사 수정(120초·AbortController·지연 복구) · 적응형 동시성 조절 · 모바일 내장 로그 타이밍 진단",
   "changes": [
-    "전체 음성 미리 생성 동시 워커 2개 하드캡 해제(PC 설정값 5병렬 / 모바일 3) 및 음량 분석(_volDecodeQueue) 비동기 우선순위 큐 분리",
-    "번역 캐시 조회 시 대사 수만큼 반복되던 전체 채팅 IPC(readChatTtsBuckets)를 턴당 최대 1회로 축소 + 오디오 인덱스 쓰기 250ms 디바운스",
-    "Fish Audio POST /v1/tts 규격 정합화(비표준 streaming 제거 · s3-pro-free 속도 1 고정 · language 힌트 · 발음사전 온디맨드 필터 · 429/502/503/504 자동 재시도)",
-    "VN 게이트(음성 생성 중) 실시간 진행/경과/최근 API 응답 시간/오류 진단 표시 + 오류 리롤 병렬화 + 타 작품 카드 자동 휴면 및 채팅 메뉴 버튼 동적 표시"
+    "TTS 타임아웃 60초 → 120초 상향 및 api.nativeFetch AbortController 실제 요청 중단 연동(구버전 RisuAI 자동 폴백 포함)",
+    "실제 서버 진행 수(liveServerReqs) 추적으로 좀비 요청 누적·5슬롯 한도 초과 차단 및 타임아웃 뒤 도착한 정상 음성 캐시 복구",
+    "s3-pro-free 적응형 동시성 조절(모바일 2 / PC 3 기본 · 429/지연 시 자동 감속 · 쾌적 시 원복) 및 429 지터 백오프 3회 보강",
+    "모바일 내장 로그 창 타이밍(대기+수신)·재시도 기록 추가, VN 게이트 대기/수신 분리 표시 및 비동작 전송 취소 버튼 정리"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
-  "liteNote": "TTS 생성 속도 개선(병렬 워커 확장·비동기 음량 큐·번역 캐시 IPC 1회화) · Fish s3-pro-free 규격/자동 재시도 · 카드별 채팅 메뉴 버튼 동적 표시",
+  "liteNote": "Fish s3-pro-free 좀비 타임아웃·중복 발사 수정(120초·AbortController·지연 복구) · 적응형 동시성 조절 · 모바일 내장 로그 타이밍 진단",
   "liteChanges": [
-    "전체 음성 미리 생성 워커 확장(PC 5병렬 / 모바일 3) 및 음량 분석(_volDecodeQueue) 비동기 우선순위 큐 분리",
-    "번역 캐시 전체 채팅 IPC 중복 제거(턴당 최대 1회), 오디오 인덱스 쓰기 디바운스, 발음사전 온디맨드 필터링",
-    "Fish Audio POST /v1/tts 규격 정합화(s3-pro-free 속도 1 고정 · language 힌트 · 429/502/503/504 백오프 재시도) 및 카드별 채팅 메뉴 버튼 동적 표시"
+    "TTS 타임아웃 60초 → 120초 상향 및 api.nativeFetch AbortController 실제 요청 중단 연동(구버전 RisuAI 자동 폴백 포함)",
+    "실제 서버 진행 수(liveServerReqs) 추적으로 좀비 요청 누적 차단 및 타임아웃 뒤 도착한 정상 음성 캐시 복구",
+    "s3-pro-free 적응형 동시성 조절(모바일 2 / PC 3 기본 · 429/지연 시 자동 감속 · 쾌적 시 원복), 429 지터 백오프 3회 및 모바일 내장 로그 타이밍 기록 추가"
   ]
 }
