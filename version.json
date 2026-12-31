@@ -1,24 +1,23 @@
 {
-  "plugin": "2.0.3",
-  "pluginLabel": "VMP.2.0.3",
-  "litePlugin": "2.0.4",
-  "litePluginLabel": "VLP.2.0.4",
+  "plugin": "2.0.4",
+  "pluginLabel": "VMP.2.0.4",
+  "litePlugin": "2.0.5",
+  "litePluginLabel": "VLP.2.0.5",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
-  "note": "Base64 음성 캐시 전환(ArrayBuffer detached 해결) · s3-pro-free 모바일/PC 4병렬 확장 · VN_PRESET_ONLY_EPS 부팅 오류 수정",
+  "note": "음성 리롤 메타 역추적 부활 수정 · 특정 대사 재번역 되돌림 방지 및 즉시 저장 · VN 오버레이 리롤 피드백 보강",
   "changes": [
-    "로컬 저장 음성 포맷을 Uint8Array에서 Base64 문자열(b64:)로 전환해 RisuAI v3 postMessage ArrayBuffer detached 캐시 읽기 실패 원천 차단 및 손상 구저장본 자동 정리",
-    "부팅 직후 prepareChatSegments에서 발생하던 VN_PRESET_ONLY_EPS TDZ ReferenceError 수정(var 전환 및 안전 가드)",
-    "s3-pro-free 동시 요청 상한을 모바일·PC 공통 4건으로 확장하고, 정상 60초 대기 시 불필요한 자동 감속/2→2 중복 로그 제거(실제 429·타임아웃 시에만 감속 후 3연속 성공 시 복구)"
+    "음성 리롤(개별·전체) 시 forgetStoredAudio 조기 리턴 및 s2dtts_meta_ 옛 auHash 역추적 부활 현상을 수정해 확실히 새 음성이 생성되도록 개선",
+    "특정 대사 재번역(retranslateSingle·저장소 재번역) 시 segments 인덱스 어긋남(0번 고정), 비동기 저장 지연, 메타 미갱신으로 원래 번역·음성이 되돌아오던 버그 수정",
+    "VN TTS 오버레이 개별 리롤(↻) 클릭 시 즉시 토스트·⏳ 상태 표시 추가 및 강제 재번역 시 번역 다양성(temperature 하한 0.72) 보강"
   ],
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
-  "liteNote": "Base64 음성 캐시 전환(ArrayBuffer detached 해결) · s3-pro-free 모바일/PC 4병렬 확장 · 부팅 TDZ 오류 수정",
+  "liteNote": "음성 리롤 메타 역추적 부활 수정 · 특정 대사 재번역 되돌림 방지 및 즉시 저장",
   "liteChanges": [
-    "로컬 저장 음성 포맷을 Uint8Array에서 Base64 문자열(b64:)로 전환해 RisuAI v3 postMessage ArrayBuffer detached 캐시 읽기 실패 원천 차단 및 손상 구저장본 자동 정리",
-    "부팅 직후 prepareChatSegments에서 발생하던 VN_PRESET_ONLY_EPS TDZ ReferenceError 수정",
-    "s3-pro-free 동시 요청 상한을 모바일·PC 공통 4건으로 확장하고 실제 429·타임아웃 시에만 자동 감속하도록 개선"
+    "음성 리롤(개별·전체) 시 forgetStoredAudio 조기 리턴 및 s2dtts_meta_ 옛 auHash 역추적 부활 현상을 수정해 확실히 새 음성이 생성되도록 개선",
+    "특정 대사 재번역(retranslateSingle·저장소 재번역) 시 segments 인덱스 어긋남, 저장 지연, 메타 미갱신으로 원래 번역·음성이 되돌아오던 버그 수정"
   ]
 }

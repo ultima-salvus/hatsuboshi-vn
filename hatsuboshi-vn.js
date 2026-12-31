@@ -1,17 +1,17 @@
 //@name Hatsuboshi.VN
 //@display-name 하츠보시 VN M@X
 //@api 3.0
-//@version 2.0.3
+//@version 2.0.4
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-vn.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 VN GitHub
-//@description 하츠보시 학원 V2 M@X 비주얼 노벨(VN) + TTS 올인원 플러그인 (VMP.2.0.3). Base64 음성 캐시(detached 오류 해결)·s3-pro-free 모바일/PC 4병렬·120초 타임아웃·AbortController·부팅 TDZ 수정, 원격 에셋·글노덮 스트리밍 지원.
+//@description 하츠보시 학원 V2 M@X 비주얼 노벨(VN) + TTS 올인원 플러그인 (VMP.2.0.4). Base64 음성 캐시(detached 오류 해결)·s3-pro-free 모바일/PC 4병렬·120초 타임아웃·AbortController·부팅 TDZ 수정, 원격 에셋·글노덮 스트리밍 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VMP.2.0.3";
+    const VERSION = "VMP.2.0.4";
     const APP_NAME = "하츠보시 VN M@X";
-    const APP_LABEL = "하츠보시 VN M@X VMP.2.0.3";
+    const APP_LABEL = "하츠보시 VN M@X VMP.2.0.4";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -3311,7 +3311,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         touchStoredTranslations(s.storeKey);
         return hit.text;
     }
-    async function rememberTranslation(storeKey, speaker, original, options, config, text) {
+    async function rememberTranslation(storeKey, speaker, original, options, config, text, immediate = false) {
         if (!storeOn() || !storeKey || typeof text !== 'string' || !text.trim() || text === TRANSLATION_ERROR_TEXT) return;
         const items = await loadStoredTranslations(storeKey);
         if (!items) return;
@@ -3321,8 +3321,18 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const curPend = _chatTtsPendingTr.get(storeKey) || {};
         curPend[lk] = rec;
         _chatTtsPendingTr.set(storeKey, curPend);
-        scheduleChatTtsFlush(false);
         clearTimeout(storeTransTimers.get(storeKey));
+        if (immediate) {
+            storeTransTimers.delete(storeKey);
+            try {
+                await (await storeApi()).setItem('s2dtts_tr_' + storeKey, items);
+                touchStoredTranslations(storeKey);
+                saveStoreIndexSoon(true);
+            } catch (e) { logError('[번역 즉시 저장 실패]', e); }
+            scheduleChatTtsFlush(true);
+            return;
+        }
+        scheduleChatTtsFlush(false);
         storeTransTimers.set(storeKey, setTimeout(async () => {
             storeTransTimers.delete(storeKey);
             try { await (await storeApi()).setItem('s2dtts_tr_' + storeKey, items); touchStoredTranslations(storeKey); }
@@ -3396,14 +3406,17 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                 }
             }
         }
-        // exact segKey 해시가 안 맞더라도(업데이트·설정 미세 변경·리롤 등), 해당 턴 메타(s2dtts_meta_)에 할당된 auHash로 저장본 역추적 복구!
+        // exact segKey 해시가 안 맞더라도(업데이트·설정 미세 변경 등), 해당 턴 메타(s2dtts_meta_)에 할당된 auHash로 저장본 역추적 복구!
+        // 단, 번역문(text)이 달라진 재번역이나 리롤로 auHash가 비워진 대사는 절대 옛 음성을 복구하지 않는다.
         if (!bytes && seg?.storeKey) {
             const rows = await loadTurnMetaRows(seg.storeKey);
             if (Array.isArray(rows) && rows.length) {
                 const rawNorm = String(seg.rawText || seg.text || '').trim();
+                const txtNorm = String(seg.text || '').trim();
                 const spkNorm = String(seg.speaker || '').trim();
-                const matched = rows.find(r => r?.auHash && String(r.raw || '').trim() === rawNorm && (!spkNorm || !r.spk || String(r.spk).trim() === spkNorm))
-                    || rows.find(r => r?.auHash && String(r.raw || '').trim() === rawNorm);
+                const textMatches = r => !txtNorm || !r.text || String(r.text).trim() === txtNorm;
+                const matched = rows.find(r => r?.auHash && String(r.raw || '').trim() === rawNorm && textMatches(r) && (!spkNorm || !r.spk || String(r.spk).trim() === spkNorm))
+                    || rows.find(r => r?.auHash && String(r.raw || '').trim() === rawNorm && textMatches(r));
                 if (matched?.auHash && !storeForgotten.has(matched.auHash)) {
                     try {
                         const alt = storedBytes(await st.getItem('s2dtts_au_' + matched.auHash));
@@ -3454,13 +3467,50 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             await trimStoredAudio();
         } catch (e) { logError('[음성 저장 실패]', e); }
     }
-    // 다시 생성을 누른 음성은 저장본도 버려야 새 음성을 받는다
-    function forgetStoredAudio(key) {
+    // 다시 생성을 누른 음성은 저장본과 메타 역추적 해시까지 함께 버려야 새 음성을 받는다
+    function forgetStoredAudio(key, seg = null) {
         const h = storeHash(key);
-        if (storeIndex && !storeIndex.audio[h]) return;
         storeForgotten.add(h);
-        if (storeIndex) { delete storeIndex.audio[h]; saveStoreIndexSoon(); }
+        if (storeIndex?.audio?.[h]) { delete storeIndex.audio[h]; saveStoreIndexSoon(true); }
         void storeApi().then(st => st.removeItem('s2dtts_au_' + h)).catch(() => {});
+        if (seg?.storeKey) {
+            const sk = seg.storeKey;
+            const rawNorm = String(seg.rawText || seg.text || '').trim();
+            const spkNorm = String(seg.speaker || '').trim();
+            const clearMetaRows = (rows) => {
+                if (!Array.isArray(rows) || !rows.length) return false;
+                let dirty = false;
+                for (const r of rows) {
+                    if (!r || !r.auHash) continue;
+                    const sameHash = r.auHash === h;
+                    const sameLine = rawNorm && String(r.raw || '').trim() === rawNorm && (!spkNorm || !r.spk || String(r.spk).trim() === spkNorm);
+                    if (sameHash || sameLine) {
+                        const oldH = r.auHash;
+                        storeForgotten.add(oldH);
+                        if (storeIndex?.audio?.[oldH]) { delete storeIndex.audio[oldH]; saveStoreIndexSoon(true); }
+                        void storeApi().then(st => st.removeItem('s2dtts_au_' + oldH)).catch(() => {});
+                        r.auHash = '';
+                        dirty = true;
+                    }
+                }
+                return dirty;
+            };
+            const cached = _metaRowCache.get(sk);
+            if (Array.isArray(cached) && clearMetaRows(cached)) {
+                _chatTtsPendingMeta.set(sk, cached);
+                scheduleChatTtsFlush(false);
+                void storeApi().then(st => st.setItem('s2dtts_meta_' + sk, cached)).catch(() => {});
+            } else {
+                void loadTurnMetaRows(sk).then(rows => {
+                    if (Array.isArray(rows) && clearMetaRows(rows)) {
+                        _metaRowCache.set(sk, rows);
+                        _chatTtsPendingMeta.set(sk, rows);
+                        scheduleChatTtsFlush(false);
+                        void storeApi().then(st => st.setItem('s2dtts_meta_' + sk, rows)).catch(() => {});
+                    }
+                }).catch(() => {});
+            }
+        }
     }
     // 한 턴(AI 메시지)의 저장본. 5.51 이전에 저장한 음성은 어느 턴인지 몰라 세지 않는다
     async function storedTurnUsage(storeKey) {
@@ -3955,13 +4005,16 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         userPayload.context = room > 0 ? context.slice(-room) : '';
         return {userPayload,expected,messages:[{role:'system',content:sysPrompt},{role:'user',content:JSON.stringify(userPayload)}]};
     }
-    async function translateBatch(items, contextSummary = '', options = translationOptions()) {
+    async function translateBatch(items, contextSummary = '', options = translationOptions(), forceRetranslate = false) {
         if (!items?.length) return [];
         const lore = options.lore ? await translationLore(items) : [];
         if (lore.length) console.info('[S2DTTS] 번역에 인물 로어북 ' + lore.length + '개 · 약 ' + lore.reduce((n, r) => n + r.title.length + r.text.length, 0) + '자: ' + lore.map(r => (r.title || '제목 없음') + ' → ' + r.characters.join(' · ')).join(', '));
         const {messages, expected} = buildTranslationRequest(items, contextSummary, options, lore);
+        const callOpts = forceRetranslate
+            ? { ...options, temperature: Math.max(Number(options.temperature) || 0.3, 0.72), isTtsInternal: true }
+            : { ...options, isTtsInternal: true };
         try {
-            const raw = await callLLM(messages, { ...options, isTtsInternal: true });
+            const raw = await callLLM(messages, callOpts);
             try {
                 return parseTranslationResponse(raw, expected, options);
             } catch (parseErr) {
@@ -4023,7 +4076,7 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         let task = translationJobs.get(jobKey), ownsTask = false;
         if (!task) {
             // Register before starting so re-entrant callers share this exact request.
-            task = Promise.resolve().then(() => translateBatch(targets, rawContext, options));
+            task = Promise.resolve().then(() => translateBatch(targets, rawContext, options, !!force));
             translationJobs.set(jobKey, task);
             ownsTask = true;
             translationBusyCount++;
@@ -4037,11 +4090,15 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             translationCancelWaiters.delete(stopWaiting);
             if (cancelSeq !== translationCancelSeq || !results) results = targets.map(() => null);
             // 같은 메시지의 같은 대사 번역이므로 답 원문이 바뀌어(삽화 삽입 등) 아래에서 버려도 다음 준비가 저장본을 쓴다
+            const persistJobs = [];
             for (let k = 0; k < targets.length; k++) {
                 const text = results[k], t = targets[k];
-                if (t.s.storeKey && typeof text === 'string' && text.trim() && text !== TRANSLATION_ERROR_TEXT)
-                    void rememberTranslation(t.s.storeKey, t.speaker, t.text, options, config, text);
+                if (t.s.storeKey && typeof text === 'string' && text.trim() && text !== TRANSLATION_ERROR_TEXT) {
+                    const p = rememberTranslation(t.s.storeKey, t.speaker, t.text, options, config, text, !!force);
+                    if (force) persistJobs.push(p);
+                }
             }
+            if (persistJobs.length) await Promise.allSettled(persistJobs);
             if (!await current()) return false;
             let touched = false;
             for (let k = 0; k < targets.length; k++) {
@@ -4059,10 +4116,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
                     s.translationState = 'error';
                     delete transCache[target.key];
                 }
-                if (segments[target.idx] === s) {
-                    dropAudio(target.idx);
-                    updateOverlayMark(target.idx, s.translationState === 'error' ? '❌' : '');
-                    mark(target.idx, s.translationState === 'error' ? '❌' : '');
+                const segIdx = segments[target.idx] === s ? target.idx : segments.indexOf(s);
+                if (segIdx >= 0) {
+                    dropAudio(segIdx, false, !!force);
+                    updateOverlayMark(segIdx, s.translationState === 'error' ? '❌' : '');
+                    mark(segIdx, s.translationState === 'error' ? '❌' : '');
                 }
             }
             return touched;
@@ -4085,9 +4143,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const okay = await ensureTranslated([s], responseContext,
             async () => segments[i] === s && epoch === translationEpoch && await responseStillCurrent(), true);
         if (!okay || segments[i] !== s) return;
+        if (s.storeKey) void saveTurnLineMeta(s.storeKey, segments);
         if (typeof refreshOverlay === 'function') refreshOverlay();
-        if (panelOpen && typeof refresh === 'function') refresh();
-        if (isSpeechReady(s)) play(i, false);
+        if (panelOpen && typeof refreshAudioPanel === 'function') refreshAudioPanel(false);
+        if (typeof vnRefreshTtsOverlay === 'function') vnRefreshTtsOverlay();
+        if (isSpeechReady(s)) play(i, false, typeof vnActive !== 'undefined' && !!vnActive);
     }
     async function rerollTranslations() {
         if (!segments.length) return false;
@@ -4098,9 +4158,11 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         const okay = await ensureTranslated(source, responseContext,
             async () => segments === source && epoch === translationEpoch && await responseStillCurrent(), true);
         if (okay && segments === source) {
+            if (source[0]?.storeKey) void saveTurnLineMeta(source[0].storeKey, source);
             startAudioPreload();
             if (typeof refreshOverlay === 'function') refreshOverlay();
-            if (panelOpen && typeof refresh === 'function') refresh();
+            if (panelOpen && typeof refreshAudioPanel === 'function') refreshAudioPanel(false);
+            if (typeof vnRefreshTtsOverlay === 'function') vnRefreshTtsOverlay();
         }
         return okay;
     }
@@ -4854,12 +4916,14 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
         if (busy[i]) activeReqs = Math.max(0, activeReqs - 1);
         busy[i] = false;
         const s = segments[i];
+        let oldKey = null;
         if (s) {
             const key = cacheKeys[i] || segKey(s);
+            oldKey = key;
             const ctrl = audioControllers.get(key);
             if (ctrl) { try { ctrl.abort(); } catch (_) { } audioControllers.delete(key); }
             poolDrop(key);
-            if (forget) forgetStoredAudio(key);
+            if (forget) forgetStoredAudio(key, s);
         }
         delete cache[i]; delete cacheKeys[i]; uploaded[i] = false;
         if (applySettings && s) {
@@ -4868,6 +4932,13 @@ Format: [{"id":"u0","text":"first translated item"},{"id":"u1","text":"second tr
             s.voice = { ...voice, seed:s.seed };
             s.temperature = dynTemp(s.text, voice.temperature);
             s.synthesisSettings = captureSynthesisSettings();
+            if (forget) {
+                const nextKey = segKey(s);
+                if (nextKey !== oldKey) {
+                    poolDrop(nextKey);
+                    forgetStoredAudio(nextKey, s);
+                }
+            }
         }
         collectRetiredAudio();
     }
@@ -12962,17 +13033,38 @@ ${dbgOn ? `
                     row.setAttribute("data-tr", nextTr);
                     const trEl = row.querySelector(".ft-st-tr-txt");
                     if (trEl) trEl.textContent = '↳ ' + nextTr;
-                    await rememberTranslation(sk, spk, raw, translationOptions(), translationConfigKey(), nextTr);
+                    const curOpts = translationOptions(), curCfg = translationConfigKey(curOpts);
+                    await rememberTranslation(sk, spk, raw, curOpts, curCfg, nextTr, true);
                     const metaRows = (await st.getItem('s2dtts_meta_' + sk).catch(() => null)) || [];
-                    if (metaRows[ri]) { metaRows[ri].text = nextTr; await st.setItem('s2dtts_meta_' + sk, metaRows); _chatTtsPendingMeta.set(sk, metaRows); }
+                    if (metaRows[ri]) {
+                        if (metaRows[ri].auHash) {
+                            storeForgotten.add(metaRows[ri].auHash);
+                            if (storeIndex?.audio?.[metaRows[ri].auHash]) { delete storeIndex.audio[metaRows[ri].auHash]; saveStoreIndexSoon(true); }
+                            void st.removeItem('s2dtts_au_' + metaRows[ri].auHash).catch(() => {});
+                        }
+                        metaRows[ri].text = nextTr;
+                        metaRows[ri].auHash = '';
+                        await st.setItem('s2dtts_meta_' + sk, metaRows);
+                        _metaRowCache.set(sk, metaRows);
+                        _chatTtsPendingMeta.set(sk, metaRows);
+                    }
                     if (Array.isArray(segments)) {
-                        for (const seg of segments) {
+                        for (let si = 0; si < segments.length; si++) {
+                            const seg = segments[si];
                             if (seg && seg.storeKey === sk && (seg.rawText || seg.text) === raw) {
+                                dropAudio(si, true);
                                 seg.text = nextTr;
+                                seg.translationState = 'ready';
+                                seg.translationConfig = curCfg;
                                 seg.translationRevision = (seg.translationRevision || 0) + 1;
+                                const tKey = translationKey(seg.speaker, raw, seg.translationId, curCfg, translationScope);
+                                saveTranslation(tKey, nextTr);
                             }
                         }
                     }
+                    if (typeof refreshOverlay === 'function') refreshOverlay();
+                    if (panelOpen && typeof refreshAudioPanel === 'function') refreshAudioPanel(false);
+                    if (typeof vnRefreshTtsOverlay === 'function') vnRefreshTtsOverlay();
                     scheduleChatTtsFlush(true);
                     api.alertNormal("재번역 완료 및 채팅 할당 유지 완료!");
                 } catch (err) { api.alertError("재번역 실패: " + err.message); }
@@ -14136,7 +14228,8 @@ ${dbgOn ? `
         if (!snapshot) return api.alertError('AI 메시지 없음');
         const prepared = await prepareChatSegments(snapshot, false);
         if (!prepared?.length) return api.alertError('읽을 문장 없음');
-        for (let i = 0; i < prepared.length; i++) dropAudio(i, true);
+        for (let i = 0; i < segments.length; i++) dropAudio(i, true);
+        for (const seg of prepared) forgetStoredAudio(segKey(seg), seg);
         unlock(); clearAll(); purgePool();
         setSegments(prepared);
         const done = await generateAllAudio();
@@ -25184,7 +25277,7 @@ ${prodBannerHtml}
         ],
         plugin: [
             {
-                version: 'VMP.2.0.3',
+                version: 'VMP.2.0.4',
                 date: '2027-01-01',
                 title: 'Base64 음성 캐시(detached 오류 해결) · s3-pro-free 4병렬 · 부팅 TDZ 오류 수정',
                 items: [
@@ -27667,8 +27760,11 @@ ${prodBannerHtml}
                 vnShowToast('생성할 대사가 없어!');
                 return;
             }
-            for (let i = 0; i < prepared.length; i++) {
+            for (let i = 0; i < segments.length; i++) {
                 if (typeof dropAudio === 'function') dropAudio(i, true);
+            }
+            for (const seg of prepared) {
+                if (typeof forgetStoredAudio === 'function') forgetStoredAudio(segKey(seg), seg);
             }
             if (typeof clearAll === 'function') clearAll();
             if (typeof purgePool === 'function') purgePool();
@@ -36032,11 +36128,18 @@ ${ringActsHtml}
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const i = Number(btn.getAttribute('data-ovl-reroll'));
+                if (!Number.isFinite(i) || !segments[i]) return;
                 unlock?.(); halt?.();
                 if (typeof dropAudio === 'function') dropAudio(i, true);
-                if (typeof mark === 'function') mark(i, '');
+                if (typeof mark === 'function') mark(i, '⏳');
+                vnShowToast(`↻ #${i + 1} 대사 보이스 리롤 중...`);
+                vnRefreshTtsOverlay();
                 limitIdx = i;
-                void play(i, false, true).then(vnRefreshTtsOverlay).catch(() => { });
+                void play(i, false, true).then(() => {
+                    vnRefreshTtsOverlay();
+                }).catch(() => {
+                    vnRefreshTtsOverlay();
+                });
             });
         });
     }
