@@ -1,8 +1,8 @@
 {
   "plugin": "2.0.4",
   "pluginLabel": "VMP.2.0.4",
-  "litePlugin": "2.0.5",
-  "litePluginLabel": "VLP.2.0.5",
+  "litePlugin": "2.0.6",
+  "litePluginLabel": "VLP.2.0.6",
   "card": "",
   "cardLabel": "VM.2.0.0",
   "liteCardLabel": "VL.2.0.0",
@@ -15,9 +15,8 @@
   "url": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "cardUrl": "https://github.com/ultima-salvus/hatsuboshi-vn",
   "manualUrl": "https://ultima-salvus.github.io/hatsuboshi-vn/",
-  "liteNote": "음성 리롤 메타 역추적 부활 수정 · 특정 대사 재번역 되돌림 방지 및 즉시 저장",
+  "liteNote": "원격 업데이트 로그(R2 배경 에셋 업로드 내역) 실시간 동기화 연동",
   "liteChanges": [
-    "음성 리롤(개별·전체) 시 forgetStoredAudio 조기 리턴 및 s2dtts_meta_ 옛 auHash 역추적 부활 현상을 수정해 확실히 새 음성이 생성되도록 개선",
-    "특정 대사 재번역(retranslateSingle·저장소 재번역) 시 segments 인덱스 어긋남, 저장 지연, 메타 미갱신으로 원래 번역·음성이 되돌아오던 버그 수정"
+    "vn-config.json 원격 설정 적용기(vnApplyRemoteConfig)를 LiTE에도 연결하여 R2 신규 배경 에셋 업로드·원격 패치 내역이 플러그인 재설치 없이 [업데이트 로그 > ☁️ 원격 업데이트]에 실시간 표시되도록 개선"
   ]
 }

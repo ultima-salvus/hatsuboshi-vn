@@ -1,17 +1,17 @@
 //@name Hatsuboshi.Lite
 //@display-name 하츠보시 LiTE
 //@api 3.0
-//@version 2.0.5
+//@version 2.0.6
 //@update-url https://raw.githubusercontent.com/ultima-salvus/hatsuboshi-vn/main/hatsuboshi-lite.js
 //@link https://github.com/ultima-salvus/hatsuboshi-vn 하츠보시 LiTE GitHub
-//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.5). M@X 풀 TTS 엔진(Base64 음성 캐시·s3-pro-free 모바일/PC 4병렬·120초 타임아웃·AbortController·부팅 TDZ 수정) + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드 스트리밍 지원.
+//@description 하츠보시 학원 V2 LiTE 일반 채팅 전용 경량 플러그인 (VLP.2.0.6). M@X 풀 TTS 엔진 + 스크롤 중앙 연동 R2 동적 배경 + 원격 에셋 커맨드·업데이트 로그 실시간 스트리밍 지원.
 (async () => {
     /* ══════════════════════════════════════════════════
      *  0. 버전 · 표기 정보
      * ══════════════════════════════════════════════════ */
-    const VERSION = "VLP.2.0.5";
+    const VERSION = "VLP.2.0.6";
     const APP_NAME = "하츠보시 LiTE";
-    const APP_LABEL = "하츠보시 LiTE VLP.2.0.5";
+    const APP_LABEL = "하츠보시 LiTE VLP.2.0.6";
     const APP_TITLE = APP_NAME + " " + VERSION;
 
     let _logOpen = false;
@@ -15458,6 +15458,14 @@ ${dbgOn ? `
         ],
         plugin: [
             {
+                version: 'VLP.2.0.6',
+                date: '2027-01-01',
+                title: '원격 업데이트 로그(R2 배경 에셋 업로드 내역) 실시간 동기화 연동',
+                items: [
+                    'vn-config.json 원격 설정 적용기(vnApplyRemoteConfig)를 LiTE에도 연결하여, R2 신규 배경 에셋 업로드·원격 패치 내역이 플러그인 재설치 없이 [업데이트 로그 > ☁️ 원격 업데이트]에 실시간 표시되도록 개선'
+                ]
+            },
+            {
                 version: 'VLP.2.0.5',
                 date: '2027-01-01',
                 title: 'Base64 음성 캐시(detached 오류 해결) · s3-pro-free 4병렬 · 부팅 TDZ 오류 수정',
@@ -15510,6 +15518,26 @@ ${dbgOn ? `
         ],
         remote: []
     };
+    vnApplyRemoteConfig = function(cfg) {
+        if (!cfg || typeof cfg !== 'object') return;
+        const isPlain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+        if (isPlain(cfg.defaultVoices)) {
+            try { Object.assign(DEFAULT_HATSUBOSHI_CHARS, cfg.defaultVoices); } catch (_) { }
+        }
+        if (isPlain(cfg.changelog) && Array.isArray(cfg.changelog.remote) && cfg.changelog.remote.length) {
+            const remoteArr = cfg.changelog.remote;
+            const remoteVers = new Set(remoteArr.map(e => String(e?.version || '').trim()).filter(Boolean));
+            const localOnly = VN_CHANGELOG_DATA.remote.filter(e => {
+                const v = String(e?.version || '').trim();
+                return v && !remoteVers.has(v);
+            });
+            VN_CHANGELOG_DATA.remote.splice(0, VN_CHANGELOG_DATA.remote.length, ...localOnly, ...remoteArr);
+        }
+    };
+    if (vnRemoteConfig) {
+        try { vnApplyRemoteConfig(vnRemoteConfig); } catch (_) { }
+    }
+    setTimeout(() => { void vnSyncRemoteConfig(false); }, 2200);
     const VN_AUX_GLOBAL_FRAMING_DEFAULT = '';
     const VN_BOND_MILESTONES = [3, 6, 10];
     const VN_CAL_SEASONS = [];
