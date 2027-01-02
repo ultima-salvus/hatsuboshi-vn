@@ -1,6 +1,6 @@
 {
-  "version": "2027-01-01.2",
-  "updatedAt": "2027-01-01",
+  "version": "2027-01-02.1",
+  "updatedAt": "2027-01-02",
   "balance": {
     "trainOutingBond": 25,
     "trainLessonBond": 8,
@@ -2464,6 +2464,15 @@
       }
     ],
     "remote": [
+      {
+        "version": "bg-assets 2027-01-02.1",
+        "date": "2027-01-02",
+        "title": "2K 배경 에셋 R2 전량 업로드 완료 — 107/107 전 장소 100% 완성!",
+        "items": [
+          "버스 정류장(bus-stop 20종), 버스 내부(bus-inside 25종), 주차장(parkinglot 20종), 차 안(car 25종), 공항(airport 25종), 비행기 내부(plane 25종), 전망 엘리베이터(elevator 25종), 별하늘(starry 20종), 별똥별 밤하늘(starry-ss 20종) 총 205장 2K WebP R2 반영 완료",
+          "하츠보시 학원 전체 107개 장소(총 2,470장 2K WebP, 실내 암전 포함) R2 업로드 100% 달성"
+        ]
+      },
       {
         "version": "bg-assets 2027-01-01.2",
         "date": "2027-01-01",
